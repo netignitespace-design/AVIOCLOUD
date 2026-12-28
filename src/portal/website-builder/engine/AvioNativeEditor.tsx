@@ -307,6 +307,7 @@ export function AvioNativeEditor({
   const isDirty = externalDirty || JSON.stringify({ document, siteManifest }) !== savedSnapshot;
   React.useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
   const selectedNode = selectedId ? document.nodes[selectedId] : null;
+  const globalPartRootSelected = Boolean(globalPartEditingKind && selectedNode?.id === siteManifest.globalParts[globalPartEditingKind]?.rootId);
   const selectedDefinition = selectedNode ? getAvioComponent(selectedNode.type) : undefined;
 
   const clearLocalDraft = React.useCallback((targetSiteId = siteManifest.siteId, targetPageId = document.pageId) => {
@@ -1046,7 +1047,7 @@ export function AvioNativeEditor({
   };
 
   const copySelected = (): boolean => {
-    if (!selectedNode || selectedNode.id === document.rootNodeId || selectedNode.meta?.locked) return false;
+    if (!selectedNode || selectedNode.id === document.rootNodeId || globalPartRootSelected || selectedNode.meta?.locked) return false;
     const nodes: Record<string, AvioNode> = Object.create(null);
     const visit = (nodeId: string) => {
       const node = document.nodes[nodeId];
@@ -1073,7 +1074,7 @@ export function AvioNativeEditor({
     let parent: AvioNode | undefined;
     let slot: string | undefined;
     let index = 0;
-    if (selectedNode.id === document.rootNodeId) {
+    if (selectedNode.id === document.rootNodeId || globalPartRootSelected) {
       parent = selectedNode;
       slot = 'content';
       index = parent.slots[slot]?.length ?? 0;
@@ -1846,8 +1847,8 @@ export function AvioNativeEditor({
           {selectedNode ? (
             <>
               <div className="avio-native-inspector-actions">
-                <button type="button" onClick={() => moveSelected(-1)} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Move up (Alt+ArrowUp)">Move up</button>
-                <button type="button" onClick={() => moveSelected(1)} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Move down (Alt+ArrowDown)">Move down</button>
+                <button type="button" onClick={() => moveSelected(-1)} disabled={selectedNode.id === document.rootNodeId || globalPartRootSelected || selectedNode.meta?.locked} title="Move up (Alt+ArrowUp)">Move up</button>
+                <button type="button" onClick={() => moveSelected(1)} disabled={selectedNode.id === document.rootNodeId || globalPartRootSelected || selectedNode.meta?.locked} title="Move down (Alt+ArrowDown)">Move down</button>
               </div>
               {moveTargetOptions.length > 0 && (
                 <label className="avio-native-field">
@@ -1859,10 +1860,10 @@ export function AvioNativeEditor({
                 </label>
               )}
               <div className="avio-native-inspector-actions">
-                <button type="button" onClick={copySelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} aria-label="Copy selected element" title="Copy (Ctrl+C)">Copy</button>
+                <button type="button" onClick={copySelected} disabled={selectedNode.id === document.rootNodeId || globalPartRootSelected || selectedNode.meta?.locked} aria-label="Copy selected element" title="Copy (Ctrl+C)">Copy</button>
                 <button type="button" onClick={pasteCopied} disabled={!hasClipboard || selectedNode.meta?.locked} aria-label="Paste copied element" title="Paste (Ctrl+V)">Paste</button>
-                <button type="button" onClick={duplicateSelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Duplicate (Ctrl+D)">Duplicate</button>
-                <button type="button" onClick={removeSelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Delete">Delete</button>
+                <button type="button" onClick={duplicateSelected} disabled={selectedNode.id === document.rootNodeId || globalPartRootSelected || selectedNode.meta?.locked} title="Duplicate (Ctrl+D)">Duplicate</button>
+                <button type="button" onClick={removeSelected} disabled={selectedNode.id === document.rootNodeId || globalPartRootSelected || selectedNode.meta?.locked} title="Delete">Delete</button>
               </div>
               <label className="avio-native-field"><span>Layer name</span><input value={selectedNode.meta?.label ?? ''} onChange={(event) => commit({ type: 'set-meta', nodeId: selectedNode.id, patch: { label: event.target.value } }, 'Rename layer', selectedNode.id + ':meta:label')} /></label>
               {selectedNode.type === 'Navigation' && (
