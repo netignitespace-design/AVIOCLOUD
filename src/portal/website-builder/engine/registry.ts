@@ -292,7 +292,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     category: 'site',
     description: 'A site navigation bar with brand, links and an optional call to action.',
     defaultProps: { brand: 'Your brand', logoUrl: '/', links: [], buttonLabel: 'Contact', buttonUrl: '#contact', background: '#ffffff', textColor: '#172438', sticky: false, layout: 'split' },
-    slots: { content: { label: 'Content', accepts: ['Section', 'Container', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'Image', 'Spacer', 'Divider', 'Progress', 'VideoEmbed', 'MapEmbed'] } },
+    slots: { content: { label: 'Content', accepts: ['Section', 'Container', 'Row', 'Column', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'Image', 'Spacer', 'Divider', 'Progress', 'VideoEmbed', 'MapEmbed'] } },
     inlineEditableProps: ['brand', 'buttonLabel'],
     validateProps: (props) => {
       const issues = propsValidator(['brand'], {
@@ -317,7 +317,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     category: 'site',
     description: 'A site footer with brand information and useful links.',
     defaultProps: { brand: 'Your brand', description: '', links: [], copyright: '', background: '#101827', textColor: '#ffffff', layout: 'columns' },
-    slots: { content: { label: 'Content', accepts: ['Section', 'Container', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'Image', 'Spacer', 'Divider', 'Progress', 'VideoEmbed', 'MapEmbed'] } },
+    slots: { content: { label: 'Content', accepts: ['Section', 'Container', 'Row', 'Column', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'Image', 'Spacer', 'Divider', 'Progress', 'VideoEmbed', 'MapEmbed'] } },
     inlineEditableProps: ['brand', 'description', 'copyright'],
     validateProps: (props) => {
       const issues = propsValidator(['brand'], {
