@@ -271,7 +271,7 @@ assert.ok(parityMarkup.includes('avio-native-embed avio-native-embed--video avio
 assert.ok(parityMarkup.includes('avio-native-embed avio-native-embed--map avio-native-map'), 'MapEmbed must emit embed + map classes.');
 assert.ok(parityMarkup.includes('action="https://aviocloud.space/api/website-builder/enquiries"'), 'New published website enquiry forms must route to the tenant-aware enquiry endpoint.');
 assert.ok(parityMarkup.includes('name="fullName"') && parityMarkup.includes('name="email"') && parityMarkup.includes('name="phone"'), 'Contact forms must include required lead identity fields.');
-assert.ok(parityMarkup.includes('.avio-native-grid:not([data-avio-mobile-grid="true"]){grid-template-columns:minmax(0,1fr)!important'), 'Published styles must include mobile grid collapse fallback.');
+assert.ok(parityMarkup.includes('.avio-native-grid:not([data-avio-mobile-grid="true"]),.avio-native-grid-layout:not([data-avio-mobile-grid="true"]){grid-template-columns:minmax(0,1fr)!important'), 'Published styles must include mobile grid collapse fallback for Grid modules and nested Grid-enabled containers.');
 assert.ok(!parityMarkup.includes('data-avio-node-id="grid-auto" data-avio-mobile-grid="true"'));
 assert.ok(parityMarkup.includes('data-avio-mobile-grid="true"'), 'Explicit mobile gridTemplateColumns must opt out of auto collapse.');
 const collapsePos = parityMarkup.indexOf('not([data-avio-mobile-grid="true"])');
