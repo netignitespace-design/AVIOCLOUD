@@ -3459,7 +3459,7 @@ Playwright coverage now checks that all page layouts, section templates and comp
 ## Website Studio draft form safety — 2026-12-28
 
 - The native Contact form block is available in the Content blocks panel.
-- Contact forms rendered on the interactive editor canvas or in draft preview disable submission, omit the live action endpoint, and prevent submit events (including keyboard/requestSubmit paths).
+- Contact forms rendered on the interactive editor canvas or in draft preview render as a non-form field group with a disabled button. No form element, live action endpoint or submit-capable control exists in those modes, so both user-driven and programmatic form submission paths are unavailable.
 - Published rendering retains the allowlisted website enquiry endpoint and normal POST behaviour.
 - Added browser coverage to verify that an editor/draft-preview form cannot create a website enquiry.
 - No production form endpoint, database, migration, or enquiry data was changed.
