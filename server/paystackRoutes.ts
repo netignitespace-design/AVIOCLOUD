@@ -875,15 +875,24 @@ export async function handlePaystackWebhookRequest(
       });
     }
 
-    const signature = (req.headers?.['paystack-signature'] ||
-      req.headers?.['Paystack-Signature'] ||
-      req.headers?.['x-paystack-signature']) as string | undefined;
-    const rawBody = req.rawBody || JSON.stringify(req.body || {});
+    const signature = (req.headers?.['paystack-signature'] ??
+      req.headers?.['Paystack-Signature']) as string | undefined;
+    const legacySignature = req.headers?.['x-paystack-signature'] as string | undefined;
+    // The application-level JSON parser captures the exact incoming bytes in
+    // req.rawBody. Never reconstruct the body with JSON.stringify for HMAC
+    // verification: even harmless whitespace/escaping changes invalidate it.
+    if (!Buffer.isBuffer(req.rawBody)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Raw Paystack webhook request body is unavailable.',
+      });
+    }
+    const rawBody = req.rawBody as Buffer;
 
     const verifyWebhookFn =
       deps?.gateway?.verifyPaystackWebhook ||
       paystackPaymentGateway.verifyPaystackWebhook.bind(paystackPaymentGateway);
-    const verification = verifyWebhookFn(rawBody, signature);
+    const verification = verifyWebhookFn(rawBody, signature, legacySignature);
 
     if (!verification.valid) {
       console.warn('[PaystackWebhook] Rejected invalid webhook signature:', {
