@@ -1023,7 +1023,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.locator('.avio-native-section-template-grid button').first().click();
   const headerSection = page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section').first();
   await expect(headerSection).toHaveCount(1);
-  await headerSection.hover();
+  await headerSection.hover({ position: { x: 4, y: 4 } });
   await page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Delete element' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section')).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();

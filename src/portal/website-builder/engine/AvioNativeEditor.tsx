@@ -515,6 +515,7 @@ export function AvioNativeEditor({
   const isDirty = externalDirty || hasPendingLinkDrafts || JSON.stringify({ document, siteManifest }) !== savedSnapshot;
   React.useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
   const selectedNode = selectedId ? document.nodes[selectedId] : null;
+  const selectedNodeIsProtectedGlobalRoot = Boolean(globalPartEditingKind && selectedNode?.id === siteManifest.globalParts[globalPartEditingKind]?.rootId);
   const selectedDefinition = selectedNode ? getAvioComponent(selectedNode.type) : undefined;
   const accessibilityDiagnostics = React.useMemo(() => analyzeAvioAccessibility(document), [document]);
   const designSuggestions = React.useMemo(() => analyzeAvioDesign(document), [document]);
@@ -2393,8 +2394,8 @@ export function AvioNativeEditor({
           {selectedNode ? (
             <>
               <div className="avio-native-inspector-actions">
-                <button type="button" onClick={() => moveSelected(-1)} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Move up (Alt+ArrowUp)">Move up</button>
-                <button type="button" onClick={() => moveSelected(1)} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Move down (Alt+ArrowDown)">Move down</button>
+                <button type="button" onClick={() => moveSelected(-1)} disabled={selectedNode.id === document.rootNodeId || selectedNodeIsProtectedGlobalRoot || selectedNode.meta?.locked} title="Move up (Alt+ArrowUp)">Move up</button>
+                <button type="button" onClick={() => moveSelected(1)} disabled={selectedNode.id === document.rootNodeId || selectedNodeIsProtectedGlobalRoot || selectedNode.meta?.locked} title="Move down (Alt+ArrowDown)">Move down</button>
               </div>
               {moveTargetOptions.length > 0 && (
                 <label className="avio-native-field">
@@ -2406,10 +2407,10 @@ export function AvioNativeEditor({
                 </label>
               )}
               <div className="avio-native-inspector-actions">
-                <button type="button" onClick={copySelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} aria-label="Copy selected element" title="Copy (Ctrl+C)">Copy</button>
+                <button type="button" onClick={copySelected} disabled={selectedNode.id === document.rootNodeId || selectedNodeIsProtectedGlobalRoot || selectedNode.meta?.locked} aria-label="Copy selected element" title="Copy (Ctrl+C)">Copy</button>
                 <button type="button" onClick={pasteCopied} disabled={!hasClipboard || selectedNode.meta?.locked} aria-label="Paste copied element" title="Paste (Ctrl+V)">Paste</button>
-                <button type="button" onClick={duplicateSelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Duplicate (Ctrl+D)">Duplicate</button>
-                <button type="button" onClick={removeSelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Delete">Delete</button>
+                <button type="button" onClick={duplicateSelected} disabled={selectedNode.id === document.rootNodeId || selectedNodeIsProtectedGlobalRoot || selectedNode.meta?.locked} title="Duplicate (Ctrl+D)">Duplicate</button>
+                <button type="button" onClick={removeSelected} disabled={selectedNode.id === document.rootNodeId || selectedNodeIsProtectedGlobalRoot || selectedNode.meta?.locked} title="Delete">Delete</button>
               </div>
               <div className="avio-native-inspector-actions avio-native-inspector-style-actions">
                 <button type="button" onClick={copySelectedStyles} disabled={selectedNode.meta?.locked} title="Copy all responsive styles">Copy styles</button>
