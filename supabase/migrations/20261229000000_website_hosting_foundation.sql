@@ -26,7 +26,6 @@ create table if not exists public.website_hosting_instances (
   plan_code text,
   status text not null default 'pending'
     check (status in ('pending', 'provisioning', 'ready', 'degraded', 'suspended', 'failed', 'deleting', 'deleted')),
-  metadata jsonb not null default '{}'::jsonb check (jsonb_typeof(metadata) = 'object'),
   last_health_check_at timestamptz,
   created_by uuid references auth.users(id) on delete set null,
   updated_by uuid references auth.users(id) on delete set null,
@@ -87,7 +86,7 @@ grant all on table public.website_hosting_operations to service_role;
 comment on column public.website_sites.platform is
   'Website engine. Existing sites default to avio; wordpress uses the separate managed WordPress runtime.';
 comment on table public.website_hosting_instances is
-  'Server-only references to external website runtime resources. Never store provider credentials or database passwords here.';
+  'Server-only references to external website runtime resources. Never store provider credentials, database passwords or arbitrary provider metadata here.';
 comment on table public.website_hosting_operations is
   'Server-only idempotent lifecycle ledger for external website hosting operations. Error messages must be sanitized.';
 
