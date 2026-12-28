@@ -146,21 +146,30 @@ assert.ok(nativeEditor.includes('siteManifestEnabled ?'));
 assert.ok(nativeEditor.includes('editingPageSlug'));
 assert.ok(nativeEditor.includes('autosaveDelayMs'));
 assert.ok(nativePageRenderer.includes('onDrop={interactive') && nativePageRenderer.includes('onInsertComponent?.(componentType, targetId, position)'), 'Canvas drag-and-drop must route compatible block drops into the editor insertion command.');
+assert.ok(nativePageRenderer.includes("case 'Row':") && nativePageRenderer.includes("case 'Column':"), 'The native renderer must support explicit row and column layout nodes.');
 assert.ok(registry.includes('url: isSafeUrl'), 'Button destinations must be validated against safe URL protocols.');
 assert.ok(registry.includes('anchorId: isSafeAnchorId'), 'Section and container anchor IDs must be validated.');
 assert.ok(documentEngine.includes('duplicate_anchor_id'), 'A page must reject duplicate fragment anchor IDs.');
 assert.ok(nativePageRenderer.includes("id={stringProp(node, 'anchorId') || undefined}"), 'Section and container anchor IDs must render as real fragment targets.');
 assert.ok(nativeEditor.includes('Button destination') && nativeEditor.includes('HTML anchor ID'), 'The inspector must expose button destinations and section anchors.');
+assert.ok(nativeEditorCss.includes('.avio-native-canvas--interactive .avio-native-column:empty{min-height:'), 'Empty columns must expose a visible drop target in the editor.');
+assert.ok(nativeEditor.includes("['Section', 'Container', 'Row', 'Column', 'Stack'"), 'The block palette must expose row and column layout primitives.');
 assert.ok(nativePageRenderer.includes('data-avio-drop-position') && nativeEditorCss.includes('[data-avio-drop-position="inside"]'), 'Canvas drag-and-drop must show a visible insertion target.');
 assert.ok(nativeEditor.includes('latestDocumentRef.current') && nativeEditor.includes('latestSiteManifestRef.current'), 'Autosave must detect edits made while a save request is in flight.');
 assert.ok(nativeEditor.includes('if (latestSnapshot === savedSnapshot)') && nativeEditor.includes('New changes need saving'), 'Autosave must preserve newer local recovery drafts instead of clearing them after an older save completes.');
 assert.ok(nativeEditor.includes('evaluateAvioLocalDraftRecovery'));
 assert.ok(nativeEditor.includes('AvioSiteRenderer'));
+assert.ok(nativeEditor.includes('editablePartNodes'), 'Legacy global parts must be normalized with newly declared slots before entering the shared editor.');
+assert.ok(nativeEditor.includes('globalPartEditingKind && selectedId === document.rootNodeId') && nativeEditor.includes('(globalPartEditingKind && selectedNode.id === document.rootNodeId)'), 'The temporary page wrapper must never accept sibling insertions or pasted content during global-part editing.');
+assert.ok(nativeEditor.includes('onMoveNode={handleMoveNode}') && nativeEditor.includes('onInsertComponent={handleInsertComponent}'), 'Global parts must use the shared move and insert command handlers.');
+assert.ok(registry.includes("Navigation: component({") && registry.includes("Footer: component({"));
+assert.ok((registry.match(/slots: \{ content: \{ label: 'Content'/g) ?? []).length >= 2, 'Navigation and Footer must expose nested content slots.');
+assert.ok((nativePageRenderer.match(/childNodes\(node, document, 'content'/g) ?? []).length >= 4, 'Navigation and Footer must render their nested content in both global and page contexts.');
 assert.ok(nativeWorkspace.includes('onCreatePage'));
 assert.ok(nativeWorkspace.includes('onDeletePage'));
 assert.ok(nativeWorkspace.includes('previewPages={pages}'));
 
-for (const component of ['PageRoot', 'Section', 'Container', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'Image', 'Navigation', 'Footer']) {
+for (const component of ['PageRoot', 'Section', 'Container', 'Row', 'Column', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'Image', 'Navigation', 'Footer']) {
   assert.ok(registry.includes(component), 'Native component registry must include ' + component);
 }
 assert.ok(templates.includes('header'));
