@@ -3030,3 +3030,17 @@ html.light .avio-native-section-template-grid > button {
 .avio-native-diagnostic-card.is-low{border-left:3px solid #6c91cf;}
 .avio-native-diagnostic-card.is-info{border-left:3px solid var(--avio-studio-border-strong);}
 .avio-native-diagnostics-footnote{color:var(--avio-studio-muted);font-size:10px;line-height:1.5;}
+
+
+.avio-native-saved-sections{display:grid;gap:10px;margin:4px 0 18px;padding:13px;border:1px solid var(--avio-studio-border);border-radius:11px;background:var(--avio-studio-panel);}
+.avio-native-saved-section-create{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;}
+.avio-native-saved-section-create input{min-width:0;width:100%;padding:8px 10px;border:1px solid var(--avio-studio-border-strong);border-radius:7px;background:var(--avio-studio-input);color:var(--avio-studio-text);font:inherit;font-size:11px;}
+.avio-native-saved-section-create button,.avio-native-saved-section-card>button{padding:7px 9px;border:1px solid var(--avio-studio-accent-border);border-radius:7px;background:var(--avio-studio-accent-soft);color:var(--avio-studio-accent);font:600 10px/1.2 var(--avio-studio-font);cursor:pointer;}
+.avio-native-saved-section-create button:disabled,.avio-native-saved-section-card>button:disabled{opacity:.45;cursor:not-allowed;}
+.avio-native-saved-section-list{display:grid;gap:7px;}
+.avio-native-saved-section-card{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:7px;padding:9px;border:1px solid var(--avio-studio-border);border-radius:8px;background:var(--avio-studio-canvas);}
+.avio-native-saved-section-card>div{display:grid;min-width:0;gap:3px;}
+.avio-native-saved-section-card strong{overflow:hidden;color:var(--avio-studio-text);font-size:11px;text-overflow:ellipsis;white-space:nowrap;}
+.avio-native-saved-section-card small{color:var(--avio-studio-muted);font-size:9px;}
+.avio-native-saved-section-card .avio-native-saved-section-remove{width:28px;height:28px;padding:0;border-color:var(--avio-studio-border);background:transparent;color:var(--avio-studio-muted);font-size:17px;}
+@media(max-width:560px){.avio-native-saved-section-create{grid-template-columns:1fr;}.avio-native-saved-section-card{grid-template-columns:minmax(0,1fr) auto;}.avio-native-saved-section-card .avio-native-saved-section-remove{grid-column:2;grid-row:1;}}
