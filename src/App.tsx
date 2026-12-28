@@ -8,7 +8,6 @@ import { captureReferralCode } from './lib/referral';
 import { PortalLoadingScreen } from './components/portal-ui';
 import { SEOHead } from './components/SEOHead';
 import { ArrowLeft } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
 
 const PortalApp = lazy(() => import('./portal/PortalApp').then((module) => ({ default: module.PortalApp })));
 const AffiliatePortalApp = lazy(() => import('./affiliate/AffiliatePortalApp').then((module) => ({ default: module.AffiliatePortalApp })));
@@ -171,18 +170,9 @@ function AppContent() {
   return (
     <div className="min-h-screen flex flex-col bg-light-bg dark:bg-[#101827] text-light-text dark:text-[#F1F4F8] transition-colors duration-250 selection:bg-[#171717] selection:text-white dark:selection:bg-[#35577D] dark:selection:text-[#F1F4F8]">
       <Header />
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={path}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6 }}
-          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-          className="flex-grow flex flex-col"
-        >
-          <PageRouter />
-        </motion.div>
-      </AnimatePresence>
+      <div key={path} className="app-route-enter flex-grow flex flex-col">
+        <PageRouter />
+      </div>
       <Footer />
     </div>
   );
