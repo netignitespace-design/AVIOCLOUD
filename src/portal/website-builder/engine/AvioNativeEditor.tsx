@@ -2288,10 +2288,12 @@ export function AvioNativeEditor({
               <div className="avio-native-inspector-actions">
                 <button type="button" onClick={copySelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} aria-label="Copy selected element" title="Copy (Ctrl+C)">Copy</button>
                 <button type="button" onClick={pasteCopied} disabled={!hasClipboard || selectedNode.meta?.locked} aria-label="Paste copied element" title="Paste (Ctrl+V)">Paste</button>
-                <button type="button" onClick={copySelectedStyles} disabled={selectedNode.meta?.locked} title="Copy all responsive styles">Copy styles</button>
-                <button type="button" onClick={pasteSelectedStyles} disabled={!hasStyleClipboard || selectedNode.meta?.locked} title="Paste all responsive styles">Paste styles</button>
                 <button type="button" onClick={duplicateSelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Duplicate (Ctrl+D)">Duplicate</button>
                 <button type="button" onClick={removeSelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Delete">Delete</button>
+              </div>
+              <div className="avio-native-inspector-actions avio-native-inspector-style-actions">
+                <button type="button" onClick={copySelectedStyles} disabled={selectedNode.meta?.locked} title="Copy all responsive styles">Copy styles</button>
+                <button type="button" onClick={pasteSelectedStyles} disabled={!hasStyleClipboard || selectedNode.meta?.locked} title="Paste all responsive styles">Paste styles</button>
               </div>
               <label className="avio-native-field"><span>Layer name</span><input value={selectedNode.meta?.label ?? ''} onChange={(event) => commit({ type: 'set-meta', nodeId: selectedNode.id, patch: { label: event.target.value } }, 'Rename layer', selectedNode.id + ':meta:label')} /></label>
               {(selectedNode.type === 'Section' || selectedNode.type === 'Container') && (
