@@ -271,7 +271,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
           && typeof (item as Record<string, unknown>).caption === 'string'
           && String((item as Record<string, unknown>).caption).length <= 500),
       ),
-      columns: (value) => isOneOf(value, [2, 3, 4]),
+      columns: (value) => typeof value === 'number' && Number.isInteger(value) && [2, 3, 4].includes(value),
       gap: (value) => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 48,
       aspectRatio: (value) => isOneOf(value, ['auto', '1/1', '4/3', '16/9']),
     }),

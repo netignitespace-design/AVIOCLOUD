@@ -302,13 +302,12 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       return <a {...common} style={buttonStyle} className={`avio-native-button avio-native-button--${variant}`} href={href}>{label}</a>;
     }
     case 'Gallery': {
-      const images = Array.isArray(node.props.images)
-        ? node.props.images.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
-        : [];
+      const images = Array.isArray(node.props.images) ? node.props.images : [];
       const columns = [2, 3, 4].includes(Number(node.props.columns)) ? Number(node.props.columns) : 3;
       const gap = Number.isInteger(node.props.gap) && Number(node.props.gap) >= 0 && Number(node.props.gap) <= 48 ? Number(node.props.gap) : 16;
       const aspectRatio = ['auto', '1/1', '4/3', '16/9'].includes(String(node.props.aspectRatio)) ? String(node.props.aspectRatio) : '4/3';
       const renderedImages = images.map((item, index) => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
         const assetId = typeof item.assetId === 'string' ? item.assetId : '';
         const src = assetId ? resolveAsset?.(assetId) : undefined;
         if (!src) return null;
