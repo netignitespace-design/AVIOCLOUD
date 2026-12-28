@@ -404,6 +404,10 @@ assert.equal(isAvioAssetInUse('asset-shared', [pageWithoutMedia], mediaManifest)
 
 
 assert.ok(nativeEditor.includes('assetAltFilter'), 'Media Library must filter assets by alternative-text completeness.');
+assert.ok(!nativeEditor.includes("if (globalPartEditingKind) return;"), 'Global header/footer editing must not block shared layout commands.');
+assert.ok(nativeEditor.includes('onMoveNode={handleMoveNode}') && nativeEditor.includes('onInsertComponent={handleInsertComponent}') && nativeEditor.includes('externalDragType={draggingComponentType}'), 'Global parts must use the same canvas drag/drop command handlers as page content.');
+assert.ok(registry.includes("slots: { content: { label: 'Header content', accepts: globalPartContent } }") && registry.includes("slots: { content: { label: 'Footer content', accepts: globalPartContent } }"), 'Global header/footer roots must accept approved nested layout and content nodes.');
+assert.ok(nativePageRenderer.includes('avio-native-navigation__content') && nativePageRenderer.includes('avio-native-footer__content'), 'Nested header/footer content must render in both Studio and published page output.');
 assert.ok(nativeEditor.includes('filterAvioAssets(assetLibrary, assetSearch, assetAltFilter)'), 'Media Library must use the tested filename/alt-text search and completeness filter.');
 assert.ok(nativeEditor.includes('replace the selected image') && nativeEditor.includes('Replace selected image'), 'Media Library must make the selected-image replacement workflow explicit.');
 assert.ok(nativeEditor.includes('Dimensions unavailable') && nativeEditor.includes('asset.sizeBytes'), 'Media cards must expose image dimensions and file size where available.');
