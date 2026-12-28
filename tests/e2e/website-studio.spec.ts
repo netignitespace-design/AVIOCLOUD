@@ -341,6 +341,32 @@ async function openStudioTool(page: Page, label: string) {
 }
 
 test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
+  test('keeps contact forms non-submitting in the editor and draft preview', async ({ page }) => {
+    const { requests } = await installWebsiteStudioMocks(page);
+    await page.goto('/portal/website/studio/native-lab');
+    await expect(page.locator('.avio-native-editor')).toBeVisible();
+
+    await page.locator('.avio-native-canvas-scroll .avio-native-section').first().click();
+    await openStudioTool(page, 'Content blocks');
+    await page.locator('.avio-native-add-groups button').filter({ hasText: 'Contact form' }).click();
+
+    const editorForm = page.locator('.avio-native-canvas-scroll .avio-native-contact-form form');
+    await expect(editorForm.locator('button[type="submit"]')).toBeDisabled();
+    await expect(editorForm.getByRole('note')).toContainText('disabled in the editor');
+
+    await page.getByRole('button', { name: 'Preview website' }).click();
+    const previewForm = page.locator('.avio-native-preview-body .avio-native-contact-form form');
+    await expect(previewForm.locator('button[type="submit"]')).toBeDisabled();
+    await expect(previewForm.getByRole('note')).toContainText('disabled in draft preview');
+    await previewForm.locator('input[name="fullName"]').fill('Preview Test');
+    await previewForm.locator('input[name="email"]').fill('preview@example.com');
+    await previewForm.locator('input[name="phone"]').fill('0123456789');
+    await previewForm.locator('textarea[name="message"]').fill('This must not be submitted.');
+    await previewForm.evaluate((form: HTMLFormElement) => form.requestSubmit());
+
+    expect(requests.some((item) => item.method === 'POST' && item.path === '/api/website-builder/enquiries')).toBeFalsy();
+  });
+
   test('opens the AVIO-native editor, imports legacy pages, edits inline and saves the native document', async ({ page }) => {
     const { requests } = await installWebsiteStudioMocks(page, false);
 
