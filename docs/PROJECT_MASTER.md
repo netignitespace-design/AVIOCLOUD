@@ -3498,6 +3498,6 @@ Playwright coverage now checks that all page layouts, section templates and comp
 
 ## Website Studio nested drag-and-drop verification — 2026-12-28
 
-- Added browser coverage for moving an existing Heading node from a Section into a nested Row/Column slot by drag-and-drop.
+- Added browser coverage for moving an existing Heading in the global footer into a nested Row/Column slot by drag-and-drop.
 - The same test verifies Undo restores the original parent slot and Redo reapplies the move.
-- This validates moving existing content, not only dragging a new block from the palette.
+- This validates moving existing content in an editable global part, not only dragging a new block from the palette.
