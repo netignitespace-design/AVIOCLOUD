@@ -3051,3 +3051,9 @@ html.light .avio-native-section-template-grid > button {
   .avio-native-layout-insert{margin:8px auto -18px;}
 }
 .avio-native-section-insert:focus-visible,.avio-native-layout-insert:focus-visible{opacity:1;outline:2px solid var(--avio-studio-accent);outline-offset:3px;}
+
+
+.avio-native-layer-row.is-drop-target{outline:1px solid var(--avio-studio-accent);outline-offset:-1px;border-radius:7px;background:var(--avio-studio-accent-soft);}
+.avio-native-layer[draggable="true"]{cursor:grab;}
+.avio-native-layer[draggable="true"]:active{cursor:grabbing;}
+.avio-native-inspector-style-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
