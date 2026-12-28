@@ -2582,17 +2582,7 @@ export function AvioNativeEditor({
               {selectedNode.type === 'Image' && <label className="avio-native-field"><span>Image fit</span><select value={String(selectedNode.props.fit ?? 'cover')} onChange={(event) => updateProp('fit', event.target.value)}><option value="cover">Cover</option><option value="contain">Contain</option></select></label>
                             </>
               )}
-              <div className="avio-native-inspector-section">
-                <h3>Style · {activeBreakpoint === 'base' ? 'Desktop' : activeBreakpoint === 'tablet' ? 'Tablet' : 'Mobile'}</h3>
-                {activeBreakpoint !== 'base' && <p className="avio-native-inherited-help">Unset values inherit from {activeBreakpoint === 'mobile' ? 'tablet, then desktop' : 'desktop'}. Reset removes this breakpoint override.</p>}
-                {renderStyleField('Background', 'backgroundColor', 'Transparent')}
-                {renderStyleField('Text colour', 'color', 'Inherit')}
-                {renderStyleField('Vertical padding', 'paddingBlock', 'e.g. 48px')}
-                {renderStyleField('Font size', 'fontSize', 'e.g. 32px')}
-              </div>
-              {selectedNode.type === 'Grid' && (
-                <>
-                  <label className="avio-native-field"><span>Grid{inspectorTab === 'layout' && (
+              {inspectorTab === 'layout' && (
                 <div className="avio-native-inspector-tab-content">
                   <p className="avio-native-panel-copy">Control how this element is sized and how its children are arranged. Values apply to the selected device.</p>
                   {['Container', 'Column'].includes(selectedNode.type) && (
@@ -2648,10 +2638,7 @@ export function AvioNativeEditor({
                         onChange={(value) => updateStyle('justifyContent', value)}
                         columns={3}
                       />
-                      <label className="avio-native-field">
-                        <span>Gap between items</span>
-                        <CssLengthControl label="Gap" value={String(selectedStyle.gap ?? selectedNode.props.gap ?? '16px')} onChange={(value) => updateStyle('gap', value)} />
-                      </label>
+                      <CssLengthControl label="Gap between items" value={String(selectedStyle.gap ?? selectedNode.props.gap ?? '16px')} onChange={(value) => updateStyle('gap', value)} />
                       <InspectorChoiceGroup
                         label="Wrapping"
                         value={String(selectedStyle.flexWrap ?? (selectedNode.props.wrap === false ? 'nowrap' : 'wrap'))}
@@ -2678,7 +2665,7 @@ export function AvioNativeEditor({
                         <span>Custom grid tracks</span>
                         <input value={String(selectedStyle.gridTemplateColumns ?? '')} placeholder="repeat(3, minmax(0, 1fr))" onChange={(event) => updateStyle('gridTemplateColumns', event.target.value)} />
                       </label>
-                      <small className="avio-native-field-help">Use the column count for common layouts or customise the grid tracks for more precise arrangements.</small>
+                      <small className="avio-native-field-help">Use the column count for common layouts or customise grid tracks for more precise arrangements.</small>
                       <InspectorChoiceGroup
                         label="Align grid items"
                         value={String(selectedStyle.alignItems ?? 'stretch')}
@@ -2691,6 +2678,20 @@ export function AvioNativeEditor({
                         onChange={(value) => updateStyle('alignItems', value)}
                         columns={4}
                       />
+                      <InspectorChoiceGroup
+                        label="Distribute grid content"
+                        value={String(selectedStyle.justifyContent ?? 'start')}
+                        options={[
+                          { value: 'start', label: 'Start', shortLabel: 'Start' },
+                          { value: 'center', label: 'Centre', shortLabel: 'Centre' },
+                          { value: 'end', label: 'End', shortLabel: 'End' },
+                          { value: 'space-between', label: 'Between', shortLabel: 'Between' },
+                          { value: 'space-around', label: 'Around', shortLabel: 'Around' },
+                          { value: 'space-evenly', label: 'Evenly', shortLabel: 'Evenly' },
+                        ]}
+                        onChange={(value) => updateStyle('justifyContent', value)}
+                        columns={3}
+                      />
                     </>
                   )}
                   {selectedNode.type === 'Row' && (
@@ -2699,19 +2700,7 @@ export function AvioNativeEditor({
                   {selectedNode.type === 'Column' && (
                     <>
                       <CssLengthControl label="Column width" value={String(selectedStyle.width ?? selectedNode.props.width ?? '')} placeholder="Auto, 50%, 33.333%" onChange={(value) => updateStyle('width', value)} />
-                      <small className="avio-native-field-help">Set a custom width or leave it empty to share the available space equally. Columns stack on mobile unless you set a mobile override.</small>
-                      <InspectorChoiceGroup
-                        label="Align this column"
-                        value={String(selectedStyle.alignSelf ?? 'auto')}
-                        options={[
-                          { value: 'auto', label: 'Auto', shortLabel: 'Auto' },
-                          { value: 'flex-start', label: 'Start', shortLabel: 'Start' },
-                          { value: 'center', label: 'Centre', shortLabel: 'Centre' },
-                          { value: 'flex-end', label: 'End', shortLabel: 'End' },
-                          { value: 'stretch', label: 'Stretch', shortLabel: 'Stretch' },
-                        ]}
-                        onChange={(value) => updateStyle('alignSelf', value)}
-                      />
+                      <small className="avio-native-field-help">Set a custom width or leave it empty to share available space equally. Columns stack on mobile unless you set a mobile override.</small>
                     </>
                   )}
                   {selectedNode.type === 'Section' && (
@@ -2734,14 +2723,8 @@ export function AvioNativeEditor({
                       onChange={(value) => updateStyle('alignSelf', value)}
                     />
                   )}
-                  <label className="avio-native-field">
-                    <span>Width</span>
-                    <CssLengthControl label="Width" value={String(selectedStyle.width ?? '')} placeholder="Auto or 100%" onChange={(value) => updateStyle('width', value)} />
-                  </label>
-                  <label className="avio-native-field">
-                    <span>Minimum height</span>
-                    <CssLengthControl label="Minimum height" value={String(selectedStyle.minHeight ?? '')} placeholder="Auto or 320px" onChange={(value) => updateStyle('minHeight', value)} />
-                  </label>
+                  <CssLengthControl label="Width" value={String(selectedStyle.width ?? '')} placeholder="Auto or 100%" onChange={(value) => updateStyle('width', value)} />
+                  <CssLengthControl label="Minimum height" value={String(selectedStyle.minHeight ?? '')} placeholder="Auto or 320px" onChange={(value) => updateStyle('minHeight', value)} />
                 </div>
               )}
               {inspectorTab === 'style' && (
@@ -2799,7 +2782,6 @@ export function AvioNativeEditor({
                   {renderStyleField('Border', 'border', '1px solid #e2e8f0')}
                   {renderStyleField('Corner radius', 'borderRadius', 'e.g. 12px')}
                   {renderStyleField('Shadow', 'boxShadow', 'e.g. 0 8px 24px rgba(0,0,0,.12)')}
-                  {selectedNode.type === 'Image' && <label className="avio-native-field"><span>Image fit</span><select value={String(selectedNode.props.fit ?? 'cover')} onChange={(event) => updateProp('fit', event.target.value)}><option value="cover">Cover</option><option value="contain">Contain</option></select></label>}
                 </div>
               )}
               {inspectorTab === 'advanced' && (
