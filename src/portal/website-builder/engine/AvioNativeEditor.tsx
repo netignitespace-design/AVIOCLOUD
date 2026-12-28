@@ -1389,7 +1389,7 @@ export function AvioNativeEditor({
         const nextPresets = existing
           ? presets.map((preset) => preset.id === existing.id ? nextPreset : preset)
           : [...presets, nextPreset];
-        const nextSite = { ...currentSite, settings: { ...currentSite.settings, stylePresets: nextPresets } };
+        const nextSite = { ...currentSite, settings: { ...currentSite.settings, stylePresets: nextPresets as unknown as JsonValue } };
         const validation = validateAvioSiteManifest(nextSite);
         if (!validation.valid) throw new Error(validation.issues.map((item) => item.message).join(' '));
         setSaveError('');
@@ -1424,7 +1424,7 @@ export function AvioNativeEditor({
       const presets = readAvioStylePresets(currentSite.settings);
       const nextSite = {
         ...currentSite,
-        settings: { ...currentSite.settings, stylePresets: presets.filter((preset) => preset.id !== presetId) },
+        settings: { ...currentSite.settings, stylePresets: presets.filter((preset) => preset.id !== presetId) as unknown as JsonValue },
       };
       const validation = validateAvioSiteManifest(nextSite);
       if (!validation.valid) {
