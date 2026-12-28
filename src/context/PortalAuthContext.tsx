@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
 import { ClientUser } from '../portal/types';
-import { supabase, isClientSupabaseConfigured } from '../lib/supabase';
+import { useRouter } from '../router/RouterContext';
 import { clearSessionDashboardCache } from '../lib/sessionDashboardCache';
 
 interface LoginResult {
@@ -55,7 +55,36 @@ const PortalAuthContext = createContext<PortalAuthContextType | null>(null);
 
 const TOKEN_KEY = 'avio_portal_token';
 
+type SupabaseModule = typeof import('../lib/supabase');
+let supabaseModulePromise: Promise<SupabaseModule> | null = null;
+
+function loadSupabaseModule(): Promise<SupabaseModule> {
+  if (!supabaseModulePromise) {
+    supabaseModulePromise = import('../lib/supabase');
+  }
+  return supabaseModulePromise;
+}
+
+function hasStoredSupabaseSession(): boolean {
+  try {
+    return Object.keys(localStorage).some((key) => key.startsWith('sb-') && key.endsWith('-auth-token'));
+  } catch {
+    return false;
+  }
+}
+
+function isAuthBootstrapRoute(path: string): boolean {
+  return path.startsWith('/portal') ||
+    path.startsWith('/admin') ||
+    path.startsWith('/affiliate') ||
+    path === '/login' ||
+    path === '/reset-password' ||
+    path === '/affiliate-activate' ||
+    path === '/pending-activation';
+}
+
 export function PortalAuthProvider({ children }: { children: ReactNode }) {
+  const { path } = useRouter();
   const [user, setUser] = useState<ClientUser | null>(null);
   const [token, setToken] = useState<string | null>(() => {
     try {
@@ -101,11 +130,22 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // Listen to Supabase Auth State and restore session on mount
+  // Load the Supabase browser SDK only when authentication can be used.
+  // Public visitors without an existing session do not need this large dependency.
+  const shouldBootstrapAuth = Boolean(token) || hasStoredSupabaseSession() || isAuthBootstrapRoute(path);
+
   useEffect(() => {
     let isMounted = true;
+    let authListener: { unsubscribe: () => void } | null = null;
 
     async function initializeSession() {
+      if (!shouldBootstrapAuth) {
+        if (isMounted) setIsLoading(false);
+        return;
+      }
+
+      if (isMounted) setIsLoading(true);
+
       const storedToken = (() => {
         try {
           return localStorage.getItem(TOKEN_KEY);
@@ -113,11 +153,13 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
           return null;
         }
       })();
-
       const storedRole = getStoredPortalRole();
 
-      if (isClientSupabaseConfigured && supabase) {
-        try {
+      try {
+        const { supabase, isClientSupabaseConfigured } = await loadSupabaseModule();
+        if (!isMounted) return;
+
+        if (isClientSupabaseConfigured && supabase) {
           const { data: { session }, error: sessionError } = await supabase.auth.getSession();
           if (sessionError) {
             console.warn('Supabase getSession error:', sessionError.message);
@@ -143,7 +185,6 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
               setToken(null);
             }
           } else if (storedToken) {
-            // Check stored token if Supabase client storage has not loaded yet
             const profile = await fetchUserProfile(storedToken, storedRole);
             if (isMounted && profile) {
               setUser(profile);
@@ -158,76 +199,68 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
               setToken(null);
             }
           }
-        } catch (err) {
-          console.warn('Session restoration failed:', err);
-        } finally {
+        } else {
+          if (storedToken) {
+            try {
+              localStorage.removeItem(TOKEN_KEY);
+            } catch {
+              // ignore
+            }
+          }
           if (isMounted) {
-            setIsLoading(false);
+            setUser(null);
+            setToken(null);
           }
         }
-      } else {
-        // When Supabase is not configured, clear stale local session
-        if (storedToken) {
-          try {
-            localStorage.removeItem(TOKEN_KEY);
-          } catch {
-            // ignore
-          }
+
+        if (isMounted && isClientSupabaseConfigured && supabase) {
+          const { data } = supabase.auth.onAuthStateChange(async (event, session) => {
+            if (!isMounted) return;
+
+            if (event === 'PASSWORD_RECOVERY') {
+              setIsRecoveryMode(true);
+            }
+
+            if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+              if (session?.access_token) {
+                setToken(session.access_token);
+                try {
+                  localStorage.setItem(TOKEN_KEY, session.access_token);
+                } catch {
+                  // ignore
+                }
+                const profile = await fetchUserProfile(session.access_token, getStoredPortalRole());
+                if (isMounted && profile) {
+                  setUser(profile);
+                }
+              }
+            } else if (event === 'SIGNED_OUT') {
+              setUser(null);
+              setToken(null);
+              try {
+                localStorage.removeItem(TOKEN_KEY);
+                localStorage.removeItem(SELECTED_PORTAL_ROLE_KEY);
+              } catch {
+                // ignore
+              }
+            }
+          });
+          authListener = data.subscription;
         }
-        if (isMounted) {
-          setUser(null);
-          setToken(null);
-          setIsLoading(false);
-        }
+      } catch (err) {
+        console.warn('Session restoration failed:', err);
+      } finally {
+        if (isMounted) setIsLoading(false);
       }
     }
 
     initializeSession();
 
-    // Supabase Auth Event Subscription
-    let authListener: { unsubscribe: () => void } | null = null;
-    if (isClientSupabaseConfigured && supabase) {
-      const { data } = supabase.auth.onAuthStateChange(async (event, session) => {
-        if (!isMounted) return;
-
-        if (event === 'PASSWORD_RECOVERY') {
-          setIsRecoveryMode(true);
-        }
-
-        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
-          if (session?.access_token) {
-            setToken(session.access_token);
-            try {
-              localStorage.setItem(TOKEN_KEY, session.access_token);
-            } catch {
-              // ignore
-            }
-            const profile = await fetchUserProfile(session.access_token, getStoredPortalRole());
-            if (isMounted && profile) {
-              setUser(profile);
-            }
-          }
-        } else if (event === 'SIGNED_OUT') {
-          setUser(null);
-          setToken(null);
-          try {
-            localStorage.removeItem(TOKEN_KEY);
-            localStorage.removeItem(SELECTED_PORTAL_ROLE_KEY);
-          } catch {
-            // ignore
-          }
-        }
-      });
-      authListener = data.subscription;
-    }
-
     return () => {
       isMounted = false;
-      if (authListener) {
-        authListener.unsubscribe();
-      }
+      if (authListener) authListener.unsubscribe();
     };
-  }, [fetchUserProfile]);
+  }, [fetchUserProfile, shouldBootstrapAuth]);
 
   const login = async (
     email: string,
@@ -238,15 +271,15 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
       return { success: false, error: 'Please enter both your email address and password.' };
     }
 
-    if (!isClientSupabaseConfigured || !supabase) {
-      return {
-        success: false,
-        error: 'Live Supabase project is not connected. Please configure SUPABASE_URL and SUPABASE_ANON_KEY in your environment variables.',
-      };
-    }
-
     try {
       setIsLoading(true);
+      const { supabase, isClientSupabaseConfigured } = await loadSupabaseModule();
+      if (!isClientSupabaseConfigured || !supabase) {
+        return {
+          success: false,
+          error: 'Live Supabase project is not connected. Please configure SUPABASE_URL and SUPABASE_ANON_KEY in your environment variables.',
+        };
+      }
 
       // Route credentials through AVIO's protected endpoint so the application
       // limiter and Cloudflare edge rule are applied.
@@ -326,6 +359,7 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
     if (token) clearSessionDashboardCache(token);
     setIsLoading(true);
     try {
+      const { supabase, isClientSupabaseConfigured } = await loadSupabaseModule();
       if (isClientSupabaseConfigured && supabase) {
         await supabase.auth.signOut();
       }
@@ -384,6 +418,7 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
     }
 
     try {
+      const { supabase, isClientSupabaseConfigured } = await loadSupabaseModule();
       if (isClientSupabaseConfigured && supabase) {
         const { error } = await supabase.auth.updateUser({
           password: newPassword,
