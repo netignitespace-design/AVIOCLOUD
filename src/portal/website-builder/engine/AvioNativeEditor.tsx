@@ -2802,7 +2802,6 @@ export function AvioNativeEditor({
                     <button type="button" className="avio-native-add-layout-button" onClick={addColumnToRow}>＋ Add column</button>
                   )}
                   {selectedNode.type === 'Spacer' && <NumericRangeControl label="Spacer size (px)" min={0} max={600} value={Number(selectedNode.props.size ?? 32)} onChange={(value) => updateProp('size', value)} />}
-                  {selectedNode.type === 'Divider' && <NumericRangeControl label="Divider thickness (px)" min={1} max={12} value={Number(selectedNode.props.thickness ?? 1)} onChange={(value) => updateProp('thickness', value)} />}
                   {selectedNode.type === 'Grid' && <small className="avio-native-field-help">The grid automatically adapts its tracks at smaller breakpoints. Use the device selector to set a different column count or track definition.</small>}
                   {(selectedNode.type === 'Navigation' || selectedNode.type === 'Footer') && (
                     <label className="avio-native-field">
@@ -2960,6 +2959,7 @@ export function AvioNativeEditor({
                   </div>
                   {selectedNode.type === 'Image' && <label className="avio-native-field"><span>Image fit</span><select value={String(selectedNode.props.fit ?? 'cover')} onChange={(event) => updateProp('fit', event.target.value)}><option value="cover">Cover</option><option value="contain">Contain</option></select></label>}
                   {selectedNode.type === 'Divider' && <ColorControl label="Divider colour" value={String(selectedNode.props.color ?? '#e2e8f0')} onChange={(value) => updateProp('color', value)} />}
+                  {selectedNode.type === 'Divider' && <NumericRangeControl label="Divider thickness (px)" min={1} max={12} value={Number(selectedNode.props.thickness ?? 1)} onChange={(value) => updateProp('thickness', value)} />}
                   {selectedNode.type === 'Progress' && <ColorControl label="Progress colour" value={String(selectedNode.props.color ?? '#e65a25')} onChange={(value) => updateProp('color', value)} />}
                   {selectedNode.type === 'Progress' && <NumericRangeControl label="Progress thickness (px)" min={2} max={40} value={Number(selectedNode.props.height ?? 8)} onChange={(value) => updateProp('height', value)} />}
                   {selectedNode.type === 'Section' && (
