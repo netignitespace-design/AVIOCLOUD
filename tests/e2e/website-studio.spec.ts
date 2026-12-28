@@ -798,6 +798,35 @@ test('resizes columns directly on the canvas and supports keyboard precision', a
   await expect(savedWidth).not.toHaveValue('');
 });
 
+test('resizes grid tracks directly on the canvas and through keyboard controls', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: /^Grid/ }).click();
+
+  const grid = page.locator('.avio-native-canvas-scroll .avio-native-grid').last();
+  const handles = grid.locator('.avio-native-grid-resize');
+  await expect(handles).toHaveCount(2);
+  const handle = handles.first();
+  const before = await grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns);
+  const bounds = await handle.boundingBox();
+  expect(bounds).not.toBeNull();
+
+  await page.mouse.move((bounds?.x ?? 0) + (bounds?.width ?? 14) / 2, (bounds?.y ?? 0) + (bounds?.height ?? 48) / 2);
+  await page.mouse.down();
+  await page.mouse.move((bounds?.x ?? 0) + (bounds?.width ?? 14) / 2 + 44, (bounds?.y ?? 0) + (bounds?.height ?? 48) / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns)).not.toBe(before);
+
+  await handle.focus();
+  const beforeKeyboard = await grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns)).not.toBe(beforeKeyboard);
+
+  await page.getByRole('tab', { name: 'Layout' }).click();
+  await expect(page.getByRole('textbox', { name: 'Custom grid tracks' })).not.toHaveValue('');
+});
+
 test('provides visual text alignment, edge spacing and reusable responsive style presets', async ({ page }) => {
   const { requests } = await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
