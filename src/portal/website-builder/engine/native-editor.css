@@ -2946,3 +2946,5 @@ html.light .avio-native-section-template-grid > button {
 .avio-native-global-part-content{display:block;min-width:0;}
 
 @media(max-width:767px){.avio-native-row{flex-direction:column!important;}}
+
+.avio-native-canvas--interactive .avio-native-column:empty{min-height:72px;border:1px dashed rgba(40,120,255,.45);border-radius:8px;background:rgba(40,120,255,.035);}
