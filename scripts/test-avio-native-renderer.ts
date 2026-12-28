@@ -5,6 +5,7 @@ import React from 'react';
 import { createEmptyAvioPageDocument } from '../src/portal/website-builder/engine/document';
 import { AvioPageRenderer, renderAvioDocumentToHtml, renderAvioSiteToHtml } from '../src/portal/website-builder/engine/renderer';
 import { createEmptyAvioSiteManifest } from '../src/portal/website-builder/engine/site';
+import { createAvioTemplateSubtree } from '../src/portal/website-builder/engine/templates';
 import { getAvioComponent } from '../src/portal/website-builder/engine/registry';
 import type { AvioNode } from '../src/portal/website-builder/engine/types';
 
@@ -50,6 +51,36 @@ assert.ok(markup.includes('font-size:32px'));
 assert.ok(markup.includes('href="#contact"'), 'Valid local links must be preserved.');
 assert.ok(!markup.includes('javascript:alert'));
 assert.ok(markup.includes('Choose an image'), 'Unsafe image sources should render a safe placeholder.');
+
+const headerTemplate = createAvioTemplateSubtree('header-clean-split', id);
+const headerDocumentBase = createEmptyAvioPageDocument('renderer-header', id);
+const headerDocument = {
+  ...headerDocumentBase,
+  nodes: {
+    ...headerDocumentBase.nodes,
+    ...headerTemplate.nodes,
+    [headerDocumentBase.rootNodeId]: { ...headerDocumentBase.nodes[headerDocumentBase.rootNodeId], slots: { content: [headerTemplate.rootId] } },
+  },
+};
+const headerMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: headerDocument }));
+assert.ok(headerMarkup.includes('avio-native-navigation--builder'), 'Header templates must use the editable global-part layout renderer.');
+assert.ok(headerMarkup.includes('class="avio-native-navigation-link"'), 'Header navigation items must render as individual link modules.');
+assert.ok(headerMarkup.includes('href="/services"'), 'Individual header link destinations must be preserved.');
+assert.ok(headerMarkup.includes('Get in touch'), 'Header CTA must render as an ordinary editable button module.');
+
+const footerTemplate = createAvioTemplateSubtree('footer-columns', id);
+const footerDocumentBase = createEmptyAvioPageDocument('renderer-footer', id);
+const footerDocument = {
+  ...footerDocumentBase,
+  nodes: {
+    ...footerDocumentBase.nodes,
+    ...footerTemplate.nodes,
+    [footerDocumentBase.rootNodeId]: { ...footerDocumentBase.nodes[footerDocumentBase.rootNodeId], slots: { content: [footerTemplate.rootId] } },
+  },
+};
+const footerMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: footerDocument }));
+assert.ok(footerMarkup.includes('avio-native-footer--builder'), 'Footer templates must use the editable global-part layout renderer.');
+assert.ok((footerMarkup.match(/avio-native-navigation-link/g) ?? []).length >= 3, 'Footer links must be separate editable navigation link modules.');
 
 const privateAssetDocument = {
   ...document,
