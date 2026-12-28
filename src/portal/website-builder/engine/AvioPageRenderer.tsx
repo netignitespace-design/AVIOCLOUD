@@ -273,7 +273,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
     case 'Flex': {
       const direction = stringProp(node, 'direction', 'row');
       const gap = node.props.gap ?? '16px';
-      const align = stringProp(node, 'align', 'center');
+      const align = String(baseStyle(node).textAlign ?? stringProp(node, 'align', 'center'));
       const justify = stringProp(node, 'justify', 'start');
       const alignItems = align === 'start' ? 'flex-start' : align === 'end' ? 'flex-end' : align === 'center' ? 'center' : 'stretch';
       const justifyContent = justify === 'between' ? 'space-between' : justify === 'around' ? 'space-around' : justify === 'center' ? 'center' : justify === 'end' ? 'flex-end' : 'flex-start';
