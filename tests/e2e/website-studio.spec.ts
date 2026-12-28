@@ -367,7 +367,9 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(page.getByLabel('Section background')).toBeVisible();
     await expect(page.getByLabel('Section background color picker')).toBeVisible();
     await page.getByLabel('Section background').fill('#0f172a');
-    const sectionWidth = page.getByRole('textbox', { name: 'Content width' });
+    await page.getByRole('tab', { name: 'Layout' }).click();
+    await page.getByRole('tab', { name: 'Layout' }).click();
+  const sectionWidth = page.getByRole('textbox', { name: 'Content width' });
     const sectionWidthSlider = page.getByRole('slider', { name: 'Content width slider' });
     await setRangeValue(sectionWidthSlider, '960');
     await expect(sectionWidth).toHaveValue('960px');
@@ -377,6 +379,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await openStudioTool(page, 'Content blocks');
     await page.locator('.avio-native-add-groups button').filter({ hasText: 'Container' }).click();
     const container = page.locator('.avio-native-canvas-scroll .avio-native-container').last();
+    await page.getByRole('tab', { name: 'Layout' }).click();
     await expect(page.getByLabel('Maximum content width')).toBeVisible();
     const containerWidth = page.getByRole('textbox', { name: 'Maximum content width' });
     await setRangeValue(page.getByRole('slider', { name: 'Maximum content width slider' }), '720');
@@ -385,29 +388,30 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
 
     await openStudioTool(page, 'Content blocks');
     await page.locator('.avio-native-add-groups button').filter({ hasText: 'Grid' }).click();
+    await page.getByRole('tab', { name: 'Layout' }).click();
     await page.getByLabel('Grid columns').selectOption('2');
     const gridGap = page.getByRole('textbox', { name: 'Grid gap' });
     await setRangeValue(page.getByRole('slider', { name: 'Grid gap slider' }), '32');
     await expect(gridGap).toHaveValue('32px');
     const grid = page.locator('.avio-native-grid').last();
     await expect(grid).toHaveCSS('gap', '32px');
-    await page.locator('.avio-native-inspector-advanced summary').click();
+    await page.getByRole('tab', { name: 'Advanced' }).click();
     await page.getByRole('textbox', { name: 'Grid columns', exact: true }).fill('repeat(2, minmax(0, 1fr))');
     await expect.poll(() => grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(2);
 
     await openStudioTool(page, 'Content blocks');
     await page.locator('.avio-native-add-groups button').filter({ hasText: 'Flex' }).click();
-    await page.locator('.avio-native-inspector-advanced summary').click();
-    await page.getByRole('textbox', { name: 'Flex direction', exact: true }).fill('column');
+    await page.getByRole('tab', { name: 'Layout' }).click();
+    await page.getByRole('group', { name: 'Direction' }).getByRole('button', { name: 'Vertical' }).click();
     await expect(page.locator('.avio-native-flex').last()).toHaveCSS('flex-direction', 'column');
-    await page.locator('.avio-native-inspector-advanced summary').click();
 
     await openStudioTool(page, 'Content blocks');
     await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
-    await page.locator('.avio-native-inspector-advanced summary').click();
+    await page.getByRole('tab', { name: 'Layout' }).click();
     const elementWidth = page.getByRole('textbox', { name: 'Width', exact: true });
     await setRangeValue(page.getByRole('slider', { name: 'Width slider' }), '640');
     await expect(elementWidth).toHaveValue('640px');
+    await page.getByRole('tab', { name: 'Style' }).click();
     const cornerRadius = page.getByRole('textbox', { name: 'Corner radius', exact: true });
     await setRangeValue(page.getByRole('slider', { name: 'Corner radius slider' }), '18');
     await expect(cornerRadius).toHaveValue('18px');
@@ -539,6 +543,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(page.getByRole('button', { name: 'Paste copied element' })).toBeVisible();
 
     await page.getByRole('heading', { name: 'A stronger AVIO-native headline', exact: true }).click();
+    await page.getByRole('tab', { name: 'Style' }).click();
     await page.getByRole('button', { name: 'tablet' }).click();
     const fontSize = page.getByRole('textbox', { name: 'Font size' });
     const fontSizeSlider = page.getByRole('slider', { name: 'Font size slider' });
@@ -550,7 +555,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await fontSize.fill('24px');
     await page.getByRole('button', { name: 'Reset Font size to inherited' }).click();
     await expect(fontSize).toHaveValue('40px');
-    await page.getByText('Advanced layout & styling', { exact: true }).click();
+    await page.getByRole('tab', { name: 'Advanced' }).click();
     const mobileMinWidth = page.getByRole('textbox', { name: 'Minimum width' });
     await mobileMinWidth.fill('320px');
     await expect(mobileMinWidth).toHaveValue('320px');
@@ -744,6 +749,7 @@ test('creates responsive row and column layouts from the section insertion contr
   await expect(row).toHaveCSS('flex-direction', 'row');
 
   await row.locator('.avio-native-column').first().click();
+  await page.getByRole('tab', { name: 'Layout' }).click();
   const width = page.getByRole('textbox', { name: 'Column width' });
   await expect(width).toBeVisible();
   await width.fill('35%');
@@ -788,6 +794,7 @@ test('native inspector exposes editable properties for layout and content compon
   await expect(sectionWidthSlider).toHaveValue('0');
 
   await addBlock('Container');
+  await page.getByRole('tab', { name: 'Layout' }).click();
   await expect(page.getByLabel('Maximum content width')).toBeVisible();
   const containerWidth = page.getByRole('textbox', { name: 'Maximum content width' });
   const containerWidthSlider = page.getByRole('slider', { name: 'Maximum content width slider' });
@@ -942,6 +949,7 @@ test('copies and pastes responsive styles between selected elements', async ({ p
 
   await openStudioTool(page, 'Content blocks');
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
+  await page.getByRole('tab', { name: 'Style' }).click();
   await expect(page.getByRole('textbox', { name: 'Font size' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Font size' }).fill('42px');
   await page.getByRole('button', { name: 'Copy styles' }).click();
