@@ -530,7 +530,7 @@ test('native inspector exposes editable properties for layout and content compon
   await page.getByLabel('Maximum content width').fill('1080px');
 
   await addBlock('Grid');
-  await page.getByLabel('Grid columns').selectOption('2');
+  await page.getByRole('combobox', { name: 'Grid columns' }).selectOption('2');
   await page.getByLabel('Grid gap').fill('32px');
   const grid = page.locator('.avio-native-grid').last();
   await expect(grid).toHaveCSS('gap', '32px');
