@@ -154,6 +154,8 @@ export function PortalWebsiteStudioNativeBeta() {
   const [manifest, setManifest] = React.useState<AvioSiteManifest | null>(null);
   const [manifestBaseline, setManifestBaseline] = React.useState<string>('');
   const [assets, setAssets] = React.useState<AvioAsset[]>([]);
+  const [assetLoading, setAssetLoading] = React.useState(false);
+  const [assetLoadError, setAssetLoadError] = React.useState('');
   const [hasChanges, setHasChanges] = React.useState(false);
   const dirtyRef = React.useRef(false);
   const savingRef = React.useRef(false);
@@ -174,6 +176,26 @@ export function PortalWebsiteStudioNativeBeta() {
     setSaveMessage('All changes saved');
   }, []);
 
+  const fetchSiteAssets = async (siteId: string, loadId: number) => {
+    setAssetLoading(true);
+    setAssetLoadError('');
+    try {
+      const result = await websiteBuilderRequest<{ assets: AvioAsset[] }>('/website-builder/sites/' + siteId + '/assets');
+      if (workspaceLoadIdRef.current !== loadId) return;
+      setAssets(result.assets || []);
+    } catch (error) {
+      if (workspaceLoadIdRef.current !== loadId) return;
+      setAssetLoadError(error instanceof Error ? error.message : 'Unable to load website images. Check your connection and retry.');
+    } finally {
+      if (workspaceLoadIdRef.current === loadId) setAssetLoading(false);
+    }
+  };
+
+  const retrySiteAssets = React.useCallback(() => {
+    if (!site || site.status === 'archived') return;
+    return fetchSiteAssets(site.id, workspaceLoadIdRef.current);
+  }, [site]);
+
   const loadSiteWorkspace = React.useCallback(async (selectedSite: SiteRecord) => {
     const loadId = ++workspaceLoadIdRef.current;
     setLoading(true);
@@ -184,6 +206,8 @@ export function PortalWebsiteStudioNativeBeta() {
     setDocument(null);
     setManifest(null);
     setAssets([]);
+    setAssetLoading(false);
+    setAssetLoadError('');
     dirtyRef.current = false;
     setHasChanges(false);
     setErrorMessage('');
@@ -196,9 +220,8 @@ export function PortalWebsiteStudioNativeBeta() {
       return;
     }
     try {
-      const assetResult = await websiteBuilderRequest<{ assets: AvioAsset[] }>('/website-builder/sites/' + selectedSite.id + '/assets').catch(() => ({ assets: [] }));
+      await fetchSiteAssets(selectedSite.id, loadId);
       if (workspaceLoadIdRef.current !== loadId) return;
-      setAssets(assetResult.assets || []);
       const pagesResult = await websiteBuilderRequest<{ pages: PageRecord[] }>('/website-builder/sites/' + selectedSite.id + '/pages');
       if (workspaceLoadIdRef.current !== loadId) return;
       const loadedPages = pagesResult.pages || [];
@@ -1004,6 +1027,9 @@ export function PortalWebsiteStudioNativeBeta() {
       onArchiveSite={archiveWebsite}
       onDeleteSite={deleteWebsite}
       assets={assets}
+      assetLoading={assetLoading}
+      assetLoadError={assetLoadError}
+      onRetryAssets={retrySiteAssets}
       onUploadAsset={site.manifest_revision !== undefined ? uploadAsset : undefined}
       onUpdateAssetAlt={site.manifest_revision !== undefined ? updateAssetAlt : undefined}
       onDeleteAsset={site.manifest_revision !== undefined ? deleteAsset : undefined}
