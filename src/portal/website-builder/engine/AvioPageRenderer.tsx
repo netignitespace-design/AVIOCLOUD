@@ -1,6 +1,7 @@
 "use client";
 
 import React from 'react';
+import { Copy, MoveDown, MoveUp, Settings2, Trash2 } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { AvioNode, AvioPageDocument, AvioSiteTheme, AvioStyleProperty } from './types';
 import { createAvioThemeCssVariables, validateAvioSiteTheme } from './theme.js';
@@ -12,7 +13,11 @@ export type AvioPageRendererProps = {
   interactive?: boolean;
   previewMode?: boolean;
   selectedNodeId?: string | null;
-  onSelectNode?: (nodeId: string) => void;
+  onSelectNode?: (nodeId: string, globalPartKind?: 'header' | 'footer') => void;
+  onDeleteNode?: (nodeId: string) => void;
+  onDuplicateNode?: (nodeId: string) => void;
+  onMoveNodeBy?: (nodeId: string, direction: -1 | 1) => void;
+  protectedNodeIds?: string[];
   resolveAsset?: (assetId: string) => string | undefined;
   onInlineEdit?: (nodeId: string, property: string, value: string) => void;
   editing?: { nodeId: string; property: string; value: string } | null;
@@ -573,6 +578,10 @@ export function AvioPageRenderer({
   previewMode = false,
   selectedNodeId = null,
   onSelectNode,
+  onDeleteNode,
+  onDuplicateNode,
+  onMoveNodeBy,
+  protectedNodeIds = [],
   resolveAsset,
   onInlineEdit,
   editing,
@@ -599,7 +608,36 @@ export function AvioPageRenderer({
   }, [theme, document.settings?.linkColor]);
   const nodeIndexes = React.useMemo(() => new Map(Object.keys(document.nodes).map((id, index) => [id, index])), [document.nodes]);
   const draggingNodeRef = React.useRef<string | null>(null);
+  const canvasRef = React.useRef<HTMLDivElement>(null);
   const [dropTarget, setDropTarget] = React.useState<{ nodeId: string; position: 'inside' | 'before' | 'after' } | null>(null);
+  const [toolbarTarget, setToolbarTarget] = React.useState<{ nodeId: string; top: number; left: number } | null>(null);
+  const handleCanvasMouseMove = (event: React.MouseEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('.avio-native-node-toolbar')) return;
+    const element = target?.closest<HTMLElement>('[data-avio-node-id]');
+    const nodeId = element?.dataset.avioNodeId;
+    const node = nodeId ? document.nodes[nodeId] : undefined;
+    if (!element || !node || nodeId === document.rootNodeId || node.meta?.hidden) {
+      setToolbarTarget(null);
+      return;
+    }
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const canvasRect = canvas.getBoundingClientRect();
+    const nodeRect = element.getBoundingClientRect();
+    const scaleX = canvas.offsetWidth > 0 ? canvasRect.width / canvas.offsetWidth : 1;
+    const scaleY = canvas.offsetHeight > 0 ? canvasRect.height / canvas.offsetHeight : 1;
+    const left = Math.min(
+      Math.max(4, (nodeRect.left - canvasRect.left) / (scaleX || 1)),
+      Math.max(4, canvas.offsetWidth - 176),
+    );
+    const top = Math.max(4, (nodeRect.top - canvasRect.top) / (scaleY || 1) - 38);
+    setToolbarTarget((current) => current?.nodeId === nodeId
+      && Math.abs(current.left - left) < 2
+      && Math.abs(current.top - top) < 2
+      ? current
+      : { nodeId, top, left });
+  };
   const responsiveStyles = React.useMemo(() => responsiveCss(document, nodeIndexes), [document, nodeIndexes]);
   const root = document.nodes[document.rootNodeId];
 
@@ -615,7 +653,10 @@ export function AvioPageRenderer({
     <div className={['avio-native-renderer', className].filter(Boolean).join(' ')} data-avio-renderer style={themeVariables as React.CSSProperties}>
       <style>{`.avio-native-canvas--interactive [data-avio-node-id]{cursor:pointer;transition:outline-color 120ms ease;}.avio-native-canvas--interactive [data-avio-node-id]:hover{outline:1px dashed rgba(34,119,255,.65);outline-offset:2px;}.avio-native-canvas--interactive [data-avio-drop-position=\"before\"]{box-shadow:inset 0 3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"after\"]{box-shadow:inset 0 -3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"inside\"]{outline:2px solid #2878ff!important;outline-offset:-2px;}.avio-native-canvas--interactive [data-avio-selected=\"true\"]{outline:2px solid #2878ff;outline-offset:2px;}.avio-native-inline-editor{box-sizing:border-box;width:100%;max-width:100%;min-height:2.5em;border:1px solid #2878ff!important;border-radius:4px;background:#fff;color:#172438;padding:8px;font:inherit;resize:vertical;outline:none;}.avio-native-page-root a:not(.avio-native-button){color:var(--avio-color-link,inherit);}.avio-native-page-root .avio-native-navigation a,.avio-native-page-root .avio-native-footer a{color:inherit;text-decoration:none;}@media (max-width:767px){.avio-native-grid:not([data-avio-mobile-grid=\"true\"]){grid-template-columns:minmax(0,1fr)!important;}}\n@media(max-width:767px){.avio-native-row:not([data-avio-mobile-direction="custom"]){flex-direction:column!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column:not([data-avio-mobile-width="custom"]){flex:1 1 auto!important;width:100%!important;max-width:100%!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}.avio-native-row[data-avio-mobile-direction="custom"]>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}}\n${responsiveStyles}`}</style>
       <div
+        ref={canvasRef}
         className={interactive ? 'avio-native-canvas avio-native-canvas--interactive' : 'avio-native-canvas'}
+        onMouseMove={interactive ? handleCanvasMouseMove : undefined}
+        onMouseLeave={interactive ? () => setToolbarTarget(null) : undefined}
         onClick={interactive ? (event) => {
           const target = event.target as HTMLElement | null;
           const element = target?.closest<HTMLElement>('[data-avio-node-id]');
@@ -700,6 +741,29 @@ export function AvioPageRenderer({
         } : undefined}
       >
         {renderTree(root)}
+        {interactive && toolbarTarget && document.nodes[toolbarTarget.nodeId] && (() => {
+          const targetNode = document.nodes[toolbarTarget.nodeId];
+          const protectedNode = protectedNodeIds.includes(targetNode.id) || targetNode.type === 'PageRoot';
+          const locked = Boolean(targetNode.meta?.locked);
+          return (
+            <div
+              className="avio-native-node-toolbar"
+              style={{ top: toolbarTarget.top, left: toolbarTarget.left }}
+              role="toolbar"
+              aria-label={(targetNode.meta?.label || getAvioComponent(targetNode.type)?.label || targetNode.type) + ' controls'}
+              onMouseDown={(event) => event.stopPropagation()}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <button type="button" aria-label="Edit element" title="Edit settings" onClick={() => onSelectNode?.(targetNode.id)}><Settings2 size={14} /></button>
+              {!protectedNode && <>
+                <button type="button" aria-label="Duplicate element" title="Duplicate" disabled={locked || !onDuplicateNode} onClick={() => onDuplicateNode?.(targetNode.id)}><Copy size={14} /></button>
+                <button type="button" aria-label="Move element up" title="Move up" disabled={locked || !onMoveNodeBy} onClick={() => onMoveNodeBy?.(targetNode.id, -1)}><MoveUp size={14} /></button>
+                <button type="button" aria-label="Move element down" title="Move down" disabled={locked || !onMoveNodeBy} onClick={() => onMoveNodeBy?.(targetNode.id, 1)}><MoveDown size={14} /></button>
+                <button type="button" className="is-danger" aria-label="Delete element" title="Delete" disabled={locked || !onDeleteNode} onClick={() => onDeleteNode?.(targetNode.id)}><Trash2 size={14} /></button>
+              </>}
+            </div>
+          );
+        })()}
       </div>
       {interactive && selectedNodeId && <span className="sr-only" aria-live="polite">Selected element {selectedNodeId}</span>}
     </div>

@@ -779,15 +779,22 @@ export function AvioNativeEditor({
     setInlineEdit(null);
   };
 
-  const moveSelected = (direction: -1 | 1) => {
-    if (!selectedNode || selectedNode.id === document.rootNodeId) return;
-    const parent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(selectedNode.id)));
-    const slot = parent && Object.entries(parent.slots).find(([, ids]) => ids.includes(selectedNode.id))?.[0];
+  const moveNodeBy = (nodeId: string, direction: -1 | 1) => {
+    const target = document.nodes[nodeId];
+    if (!target || target.id === document.rootNodeId || target.meta?.locked
+      || (globalPartEditingKind && target.id === siteManifest.globalParts[globalPartEditingKind]?.rootId)) return;
+    const parent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(nodeId)));
+    const slot = parent && Object.entries(parent.slots).find(([, ids]) => ids.includes(nodeId))?.[0];
     if (!parent || !slot) return;
-    const index = parent.slots[slot].indexOf(selectedNode.id);
+    const index = parent.slots[slot].indexOf(nodeId);
     const nextIndex = index + direction;
     if (nextIndex < 0 || nextIndex >= parent.slots[slot].length) return;
-    commit({ type: 'move-node', nodeId: selectedNode.id, parentId: parent.id, slot, index: nextIndex }, direction < 0 ? 'Move element up' : 'Move element down');
+    const result = commit({ type: 'move-node', nodeId, parentId: parent.id, slot, index: nextIndex }, direction < 0 ? 'Move element up' : 'Move element down');
+    if (result) setSelectedId(nodeId);
+  };
+
+  const moveSelected = (direction: -1 | 1) => {
+    if (selectedNode) moveNodeBy(selectedNode.id, direction);
   };
 
   React.useEffect(() => {
@@ -1458,11 +1465,17 @@ export function AvioNativeEditor({
     commit({ type: 'set-styles', nodeId: selectedNode.id, breakpoint: activeBreakpoint, styles: base }, 'Change ' + property, selectedNode.id + ':style:' + property);
   };
 
+  const removeNode = (nodeId: string) => {
+    const target = document.nodes[nodeId];
+    if (!target || target.id === document.rootNodeId || target.meta?.locked
+      || (globalPartEditingKind && target.id === siteManifest.globalParts[globalPartEditingKind]?.rootId)) return;
+    const parentId = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(nodeId)))?.id;
+    const result = commit({ type: 'remove-node', nodeId }, 'Delete element');
+    if (result) setSelectedId(parentId ?? document.rootNodeId);
+  };
+
   const removeSelected = () => {
-    if (!selectedNode || selectedNode.id === document.rootNodeId || (globalPartEditingKind && selectedNode.id === siteManifest.globalParts[globalPartEditingKind]?.rootId)) return;
-    const parentId = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(selectedNode.id)))?.id;
-    commit({ type: 'remove-node', nodeId: selectedNode.id }, 'Delete element');
-    setSelectedId(parentId ?? document.rootNodeId);
+    if (selectedNode) removeNode(selectedNode.id);
   };
 
   const copySelectedStyles = () => {
@@ -1554,18 +1567,24 @@ export function AvioNativeEditor({
     return true;
   };
 
-  const duplicateSelected = () => {
-    if (!selectedNode || selectedNode.id === document.rootNodeId || (globalPartEditingKind && selectedNode.id === siteManifest.globalParts[globalPartEditingKind]?.rootId)) return;
-    const parent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(selectedNode.id)));
+  const duplicateNode = (nodeId: string) => {
+    const target = document.nodes[nodeId];
+    if (!target || target.id === document.rootNodeId || target.meta?.locked
+      || (globalPartEditingKind && target.id === siteManifest.globalParts[globalPartEditingKind]?.rootId)) return;
+    const parent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(nodeId)));
     if (!parent) return;
-    const slot = Object.entries(parent.slots).find(([, ids]) => ids.includes(selectedNode.id))?.[0];
+    const slot = Object.entries(parent.slots).find(([, ids]) => ids.includes(nodeId))?.[0];
     if (!slot) return;
-    const index = parent.slots[slot].indexOf(selectedNode.id);
-    const result = commit({ type: 'duplicate-node', nodeId: selectedNode.id, parentId: parent.id, slot, index: index + 1 }, 'Duplicate element', undefined, makeId);
+    const index = parent.slots[slot].indexOf(nodeId);
+    const result = commit({ type: 'duplicate-node', nodeId, parentId: parent.id, slot, index: index + 1 }, 'Duplicate element', undefined, makeId);
     if (result?.normalized.type === 'restore-subtree') {
       const duplicatedRoot = Object.values(result.normalized.nodes)[0];
       if (duplicatedRoot) setSelectedId(duplicatedRoot.id);
     }
+  };
+
+  const duplicateSelected = () => {
+    if (selectedNode) duplicateNode(selectedNode.id);
   };
 
   const handleMoveNode = (sourceId: string, targetId: string, position: 'inside' | 'before' | 'after') => {
@@ -2365,7 +2384,7 @@ export function AvioNativeEditor({
         <main className="avio-native-main">
           <div className={`avio-native-canvas-scroll avio-native-canvas-scroll--${viewport}`}>
             <div className="avio-native-canvas-frame" style={{ width: viewportWidth, transform: `scale(${zoom})`, transformOrigin: 'top center' }}>
-              {globalPartEditingKind ? <AvioPageRenderer document={document} theme={theme} interactive selectedNodeId={selectedId} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onInsertRowAt={openLayoutPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} /> : <AvioSiteRenderer page={document} site={siteManifest} interactive selectedNodeId={selectedId} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onInsertSectionAt={openSectionPicker} onInsertRowAt={openLayoutPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} />}
+              {globalPartEditingKind ? <AvioPageRenderer document={document} theme={theme} interactive selectedNodeId={selectedId} protectedNodeIds={[siteManifest.globalParts[globalPartEditingKind]?.rootId ?? '']} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onDeleteNode={removeNode} onDuplicateNode={duplicateNode} onMoveNodeBy={moveNodeBy} onInsertRowAt={openLayoutPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} /> : <AvioSiteRenderer page={document} site={siteManifest} interactive selectedNodeId={selectedId} onSelectNode={(nodeId, globalKind) => { if (globalKind) { enterGlobalPartEdit(globalKind); return; } setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onDeleteNode={removeNode} onDuplicateNode={duplicateNode} onMoveNodeBy={moveNodeBy} onInsertSectionAt={openSectionPicker} onInsertRowAt={openLayoutPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} />}
             </div>
           </div>
         </main>
