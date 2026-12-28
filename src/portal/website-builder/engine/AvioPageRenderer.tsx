@@ -5,7 +5,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { AvioNode, AvioPageDocument, AvioSiteTheme, AvioStyleProperty } from './types';
 import { createAvioThemeCssVariables, validateAvioSiteTheme } from './theme.js';
 import { isSafeAvioCssColor, validateAvioPageDocument } from './document.js';
-import { getAvioComponent } from './registry.js';
+import { getAvioComponent, isSafeAvioAnchorId } from './registry.js';
 
 export type AvioPageRendererProps = {
   document: AvioPageDocument;
@@ -159,6 +159,7 @@ type NodeViewProps = {
 
 function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsset, editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, interactive = false, dropTarget, onInsertSectionAt }: NodeViewProps) {
   const common = {
+    id: isSafeAvioAnchorId(node.props.anchorId) && node.props.anchorId ? node.props.anchorId : undefined,
     'data-avio-node-id': node.id,
     'data-avio-node-index': nodeIndexes.get(node.id),
     'data-avio-selected': selectedNodeId === node.id ? 'true' : undefined,
