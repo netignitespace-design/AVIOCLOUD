@@ -47,13 +47,14 @@ Supabase Postgres is not the WordPress database. WordPress core requires a suppo
 
 ### 3.2 Initial provider candidate
 
-**Preferred candidate to validate first: HostAfrica VPS.**
+**Preferred pilot stack to validate first: HostAfrica Linux VPS + CloudPanel Community Edition + WP-CLI.**
 
 Reasons:
 - Existing AVIO operational familiarity with HostAfrica's domain services.
-- HostAfrica documents South African Johannesburg infrastructure.
-- Its public API supports VPS catalogue/order and management, firewall rules, monitoring, snapshots and scheduled backups.
-- The API has a documented TypeScript SDK and can be called from AVIO server-side services.
+- HostAfrica lists South African VPS locations and its C4 plan at 2 vCPU, 4 GB RAM and 100 GB NVMe for R430/month recurring (the current first-month promotion shows R215 until 31 December 2026; verify checkout price and VAT before ordering).
+- HostAfrica's public API supports VPS catalogue/order, encrypted root-password retrieval, service details, firewall rules, monitoring, snapshots and scheduled backups.
+- CloudPanel Community Edition is free and supports Ubuntu 24.04, PHP, MySQL/MariaDB, per-site users, WordPress and CLI site/database/certificate management. WP-CLI can complete the WordPress install after CloudPanel creates the site and database.
+- This avoids introducing a paid control-panel licence or a Vercel/Supabase plan upgrade for the first pilot.
 
 Important limits:
 - API access requires a HostAfrica account and bearer token. The token has the same privileges as the account owner; it must be treated as a high-privilege secret.
@@ -157,7 +158,9 @@ Vercel Hobby functions are not a durable long-running worker. Provisioning must 
 - [x] Confirm current website tables and native publishing architecture.
 - [x] Verify Cloudflare Containers entitlement and disk lifecycle.
 - [x] Verify Cloudflare for SaaS quota is not currently allocated.
-- [x] Research local VPS provider API options.
+- [x] Confirm Cloudflare R2 is not enabled on the current account; dashboard activation is required before backup-bucket provisioning.
+- [x] Research local VPS provider API options and HostAfrica's published recurring plan prices.
+- [x] Validate CloudPanel Community Edition support for Ubuntu 24.04, site-level users, WordPress and CLI management.
 - [x] Confirm HostAfrica publishes VPS ordering, encrypted root-credential retrieval, firewall, monitoring, snapshot and scheduled-backup API operations.
 - [ ] Confirm HostAfrica account/API access, product catalogue, region, pricing and automated-payment prerequisites.
 - [ ] Select the first pilot server size and monthly operating budget.
@@ -174,7 +177,8 @@ Vercel Hobby functions are not a durable long-running worker. Provisioning must 
 
 ### Phase 2 — isolated WordPress pilot
 - Build and harden the server bootstrap image.
-- Install reverse proxy, PHP runtime, database service and per-site isolation.
+- Install Ubuntu 24.04, CloudPanel, Nginx, PHP-FPM and MariaDB; restrict CloudPanel/SSH administration.
+- Install a small AVIO host agent for allowlisted, resumable CloudPanel/WP-CLI operations.
 - Provision one AVIO-owned test WordPress site on a non-customer hostname.
 - Verify upgrades, resource limits, origin TLS, file persistence, database isolation, logs and recovery.
 - Do not use customer data or existing production domains for the pilot.
@@ -205,3 +209,13 @@ Vercel Hobby functions are not a durable long-running worker. Provisioning must 
 - Do not use Cloudflare Containers as the initial production WordPress runtime.
 - Do not purchase a VPS, enable paid services, add payment methods, change provider plans, create customer hosting resources, change customer DNS or apply production migrations without the relevant owner approval.
 - Do not deploy this programme to the live AVIO CLOUD application until a separate release approval is given.
+
+
+## 10. Pilot cost and backup assumptions
+
+- **HostAfrica C4:** public pricing currently lists R430/month recurring for 2 vCPU, 4 GB RAM and 100 GB NVMe. The page shows a first-month promotional price of R215 through 31 December 2026. Treat R430/month as the recurring budget figure and confirm final checkout amount/VAT before ordering.
+- **CloudPanel Community Edition:** no licence fee. Server capacity, backups, support and operations remain chargeable/operational costs.
+- **HostAfrica backups/snapshots:** the VPS page lists backup storage as an add-on and snapshots as separately priced. Do not assume they are included in C4.
+- **Cloudflare R2:** current free tier is 10 GB-month, 1 million Class A and 10 million Class B operations monthly, with no egress fee. The connected account currently returns an API error instructing that R2 must first be enabled in the dashboard. Standard storage pricing changes to $0.0185/GB-month for new pay-as-you-go subscriptions on/after 1 January 2027. Set storage limits/alerts before storing customer backups.
+- The C4 machine is a **single pilot server**, not a promised production capacity for a fixed number of customer sites. Measure real CPU, RAM, storage and database load before selling shared capacity. A larger C5 (4 vCPU, 8 GB RAM, 200 GB NVMe) is listed at R860/month recurring and is a later scale option, not the initial order.
+- No VPS, paid add-on, R2 bucket, subscription or payment method has been created or changed.
