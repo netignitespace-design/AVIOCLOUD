@@ -654,7 +654,9 @@ export function AvioNativeEditor({
   };
 
   const handleInsertComponent = (type: string, targetId: string, position: 'inside' | 'before' | 'after') => {
-    if (globalPartEditingKind && (targetId === document.rootNodeId || (position !== 'inside' && targetId === siteManifest.globalParts[globalPartEditingKind]?.rootId))) return;
+    const globalRootId = globalPartEditingKind ? siteManifest.globalParts[globalPartEditingKind]?.rootId : undefined;
+    if (globalPartEditingKind && targetId === document.rootNodeId) return;
+    if (globalPartEditingKind && targetId === globalRootId && position !== 'inside') position = 'inside';
     if (type.startsWith('template:')) {
       insertTemplateAtTarget(type.slice('template:'.length), targetId, position);
       return;
@@ -1132,6 +1134,7 @@ export function AvioNativeEditor({
     // The temporary PageRoot exists only to satisfy the page-document engine.
     // Never allow a global part's root to be moved outside that wrapper.
     if (globalPartEditingKind && targetId === document.rootNodeId) return;
+    if (globalPartEditingKind && targetId === protectedGlobalRootId && position !== 'inside') position = 'inside';
     if (position === 'inside') {
       const definition = getAvioComponent(target.type);
       const destination = definition && Object.entries(definition.slots).find(([, slot]) => slot.accepts.includes(source.type));
