@@ -607,6 +607,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
     'data-avio-inline-prop': node.type === 'Heading' ? 'text' : node.type === 'RichText' ? 'content' : node.type === 'Button' ? 'label' : undefined,
     'data-avio-drop-position': dropTarget?.nodeId === node.id ? dropTarget.position : undefined,
     'data-avio-drop-axis': dropTarget?.nodeId === node.id ? dropTarget.axis : undefined,
+    'data-avio-drop-allowed': dropTarget?.nodeId === node.id ? String(dropTarget.allowed) : undefined,
     style: { ...baseStyle(node), ...(node.meta?.hidden ? { display: 'none' } : {}) },
   } as const;
 
@@ -1087,7 +1088,7 @@ export function AvioPageRenderer({
   const nodeIndexes = React.useMemo(() => new Map(Object.keys(document.nodes).map((id, index) => [id, index])), [document.nodes]);
   const draggingNodeRef = React.useRef<string | null>(null);
   const canvasRef = React.useRef<HTMLDivElement>(null);
-  const [dropTarget, setDropTarget] = React.useState<{ nodeId: string; position: 'inside' | 'before' | 'after'; axis?: 'horizontal' | 'vertical' } | null>(null);
+  const [dropTarget, setDropTarget] = React.useState<{ nodeId: string; position: 'inside' | 'before' | 'after'; axis?: 'horizontal' | 'vertical'; allowed: boolean } | null>(null);
   const [toolbarTarget, setToolbarTarget] = React.useState<{ nodeId: string; top: number; left: number } | null>(null);
   const handleCanvasMouseMove = (event: React.MouseEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement | null;
@@ -1186,9 +1187,31 @@ export function AvioPageRenderer({
             ? (rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0.5)
             : (rect.height > 0 ? (event.clientY - rect.top) / rect.height : 0.5);
           const position = acceptsInside && ratio > 0.2 && ratio < 0.8 ? 'inside' : ratio < 0.5 ? 'before' : 'after';
+          const destination = position === 'inside'
+            ? targetNode
+            : parentElement?.dataset.avioNodeId ? document.nodes[parentElement.dataset.avioNodeId] : undefined;
+          const destinationAccepts = destination && Object.entries(destination.slots).some(([slotName, ids]) => {
+            const definition = getAvioComponent(destination.type);
+            return Boolean(definition?.slots[slotName]?.accepts.includes(sourceType));
+          });
+          let createsCycle = false;
+          if (sourceId) {
+            let ancestorId: string | undefined = targetId;
+            const visited = new Set<string>();
+            while (ancestorId && !visited.has(ancestorId)) {
+              if (ancestorId === sourceId) { createsCycle = true; break; }
+              visited.add(ancestorId);
+              ancestorId = Object.values(document.nodes).find((candidate) =>
+                Object.values(candidate.slots).some((ids) => ids.includes(ancestorId!))
+              )?.id;
+            }
+          }
+          const allowed = Boolean(destinationAccepts) && !createsCycle && targetId !== document.rootNodeId;
           event.preventDefault();
-          event.dataTransfer.dropEffect = componentType ? 'copy' : 'move';
-          setDropTarget((current) => current?.nodeId === targetId && current.position === position && current.axis === axis ? current : { nodeId: targetId, position, axis });
+          event.dataTransfer.dropEffect = allowed ? (componentType ? 'copy' : 'move') : 'none';
+          setDropTarget((current) => current?.nodeId === targetId && current.position === position && current.axis === axis && current.allowed === allowed
+            ? current
+            : { nodeId: targetId, position, axis, allowed });
         } : undefined}
         onDrop={interactive ? (event) => {
           event.preventDefault();
@@ -1215,9 +1238,29 @@ export function AvioPageRenderer({
               ? (rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0.5)
               : (rect.height > 0 ? (event.clientY - rect.top) / rect.height : 0.5);
             const position = acceptsInside && ratio > 0.2 && ratio < 0.8 ? 'inside' : ratio < 0.5 ? 'before' : 'after';
-            if (sourceId && sourceId !== targetId) {
+            const destination = position === 'inside'
+              ? targetNode
+              : parentElement?.dataset.avioNodeId ? document.nodes[parentElement.dataset.avioNodeId] : undefined;
+            const destinationAccepts = destination && Object.entries(destination.slots).some(([slotName]) => {
+              const definition = getAvioComponent(destination.type);
+              return Boolean(definition?.slots[slotName]?.accepts.includes(sourceType));
+            });
+            let createsCycle = false;
+            if (sourceId) {
+              let ancestorId: string | undefined = targetId;
+              const visited = new Set<string>();
+              while (ancestorId && !visited.has(ancestorId)) {
+                if (ancestorId === sourceId) { createsCycle = true; break; }
+                visited.add(ancestorId);
+                ancestorId = Object.values(document.nodes).find((candidate) =>
+                  Object.values(candidate.slots).some((ids) => ids.includes(ancestorId!))
+                )?.id;
+              }
+            }
+            const allowed = Boolean(destinationAccepts) && !createsCycle && targetId !== document.rootNodeId;
+            if (allowed && sourceId && sourceId !== targetId) {
               onMoveNode?.(sourceId, targetId, position);
-            } else if (componentType) {
+            } else if (allowed && componentType) {
               onInsertComponent?.(componentType, targetId, position);
             }
           }
