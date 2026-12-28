@@ -3600,5 +3600,5 @@ The 28 December read-only source audit confirmed the native AVIO document engine
 
 - The latest Website Studio feature batch is in draft PR #159. It includes global section insertion, site-scoped section image backgrounds, button hover/focus styling, Call to action and Testimonial modules.
 - Vercel preview deployment `dpl_AX5Mi615jUJ3cqFehv1vRe51Cdth` for commit `6bfbc6d647fb0e393527a9025af1f3ce1619aa9e` reached READY; `tsc --noEmit && vite build` completed successfully.
-- The build reports a 618.73 kB minified main JS chunk (179.27 kB gzip), above Vite's 500 kB warning threshold. A targeted app-shell change is underway to remove the motion runtime from the initial bundle while preserving route transition behaviour and reduced-motion support.
+- Replaced the app shell's JavaScript motion runtime with a lightweight CSS route transition that honours `prefers-reduced-motion`. The Vercel preview build reduced the main JS chunk from 618.73 kB (179.27 kB gzip) to 493.36 kB (138.28 kB gzip), a 125.37 kB / 40.99 kB gzip reduction. The main chunk is now below Vite's 500 kB warning threshold; the full build completed successfully.
 - GitHub Actions CI and encrypted-backup validation continue to fail before job steps/logs are available. Unit/regression and Playwright suites remain unverified; no production release is authorised by this workstream.

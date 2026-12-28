@@ -191,3 +191,5 @@ Both modules use the normal AVIO document registry, slot validation, inspector e
 ## Follow-up implementation batch — app-shell performance
 
 The public app shell no longer imports the JavaScript animation runtime just to animate route transitions. The transition is now a small CSS keyframe on the keyed route wrapper and respects `prefers-reduced-motion`. This keeps the existing short fade/slide effect while allowing the animation package to remain in route chunks that actually use it, instead of forcing it into the initial application bundle.
+
+**Measured result:** the Vercel build reduced the main JavaScript chunk from 618.73 kB (179.27 kB gzip) to 493.36 kB (138.28 kB gzip), a 125.37 kB reduction (40.99 kB gzip). The main chunk is below Vite's 500 kB warning threshold.
