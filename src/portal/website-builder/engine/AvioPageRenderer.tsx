@@ -546,7 +546,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const styles = baseStyle(node);
       const isGrid = styles.display === 'grid';
       return (
-        <div {...common} id={stringProp(node, 'anchorId') || undefined} className={`avio-native-container${isGrid ? ' avio-native-grid-layout' : ''}`} style={{ width: '100%', minWidth: 0, maxWidth: stringProp(node, 'maxWidth', '1200px'), marginInline: 'auto', ...styles, ...(isGrid ? { position: styles.position ?? 'relative' } : {}) }}>
+        <div {...common} id={stringProp(node, 'anchorId') || undefined} data-avio-mobile-grid={node.styles?.mobile?.gridTemplateColumns ? 'true' : undefined} className={`avio-native-container${isGrid ? ' avio-native-grid-layout' : ''}`} style={{ width: '100%', minWidth: 0, maxWidth: stringProp(node, 'maxWidth', '1200px'), marginInline: 'auto', ...styles, ...(isGrid ? { position: styles.position ?? 'relative' } : {}) }}>
           {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid }, interactive, dropTarget)}
           {interactive && isGrid && onResizeGrid && !node.meta?.locked && <GridResizeHandles nodeId={node.id} onResize={onResizeGrid} />}
         </div>
@@ -569,7 +569,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const nextColumn = nextColumnId ? document.nodes[nextColumnId] : undefined;
       const isGrid = styles.display === 'grid';
       return (
-        <div {...common} data-avio-mobile-width={node.styles?.mobile?.width ? 'custom' : undefined} className={`avio-native-column${isGrid ? ' avio-native-grid-layout' : ''}`} style={{ ...styles, flex: width && width !== 'auto' ? '0 1 ' + width : '1 1 0', minWidth: 0, ...(isGrid ? { position: styles.position ?? 'relative' } : {}) }}>
+        <div {...common} data-avio-mobile-width={node.styles?.mobile?.width ? 'custom' : undefined} data-avio-mobile-grid={node.styles?.mobile?.gridTemplateColumns ? 'true' : undefined} className={`avio-native-column${isGrid ? ' avio-native-grid-layout' : ''}`} style={{ ...styles, flex: width && width !== 'auto' ? '0 1 ' + width : '1 1 0', minWidth: 0, ...(isGrid ? { position: styles.position ?? 'relative' } : {}) }}>
           {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid }, interactive, dropTarget)}
           {interactive && isGrid && onResizeGrid && !node.meta?.locked && <GridResizeHandles nodeId={node.id} onResize={onResizeGrid} />}
           {interactive && onResizeColumn && nextColumn?.type === 'Column' && !node.meta?.locked && !nextColumn.meta?.locked && <ColumnResizeHandle nodeId={node.id} nextNodeId={nextColumn.id} onResize={onResizeColumn} />}
