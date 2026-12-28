@@ -2938,3 +2938,7 @@ html.light .avio-native-section-template-grid > button {
 .avio-native-canvas--interactive [data-avio-drop-position="after"] {
   box-shadow: inset 0 -3px 0 #3984ff;
 }
+
+.avio-native-field-help{display:block;margin-top:5px;color:#7b8798;font-size:10px;line-height:1.5;}
+
+.avio-native-section[id],.avio-native-container[id]{scroll-margin-top:96px;}
