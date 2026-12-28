@@ -12,7 +12,7 @@ import { createAvioTemplateSubtree, getAvioTemplates, type AvioTemplateCategory 
 import { AVIO_PAGE_LAYOUTS, AVIO_SITE_STARTERS } from './siteStarters';
 import { createAvioGlobalPartFromTemplate, createEmptyAvioSiteManifest, validateAvioSiteManifest } from './site';
 import { createEmptyAvioPageDocument, validateAvioPageDocument } from './document';
-import type { AvioAsset, AvioNode, AvioPageDocument, AvioSiteManifest, AvioSiteTheme, AvioStyleProperty, JsonValue } from './types';
+import type { AvioAsset, AvioNode, AvioPageDocument, AvioResponsiveStyles, AvioSiteManifest, AvioSiteTheme, AvioStyleProperty, JsonValue } from './types';
 import { filterAvioAssets, isAvioAssetInUse, validateAvioAsset, validateAvioAssetFile } from './assets';
 import { validateAvioSiteTheme } from './theme';
 import { analyzeAvioAccessibility, analyzeAvioDesign, analyzeAvioPerformance } from './diagnostics';
@@ -399,6 +399,8 @@ export function AvioNativeEditor({
   const inlineEditRef = React.useRef<{ nodeId: string; property: string; value: string } | null>(null);
   const clipboardRef = React.useRef<{ rootId: string; nodes: Record<string, AvioNode> } | null>(null);
   const [hasClipboard, setHasClipboard] = React.useState(false);
+  const styleClipboardRef = React.useRef<AvioResponsiveStyles | null>(null);
+  const [hasStyleClipboard, setHasStyleClipboard] = React.useState(false);
   const [historyItems, setHistoryItems] = React.useState<AvioNativeRevisionOption[]>([]);
   const [historyLoading, setHistoryLoading] = React.useState(false);
   const [restoringRevision, setRestoringRevision] = React.useState<number | null>(null);
@@ -1366,6 +1368,26 @@ export function AvioNativeEditor({
     setSelectedId(parentId ?? document.rootNodeId);
   };
 
+  const copySelectedStyles = () => {
+    if (!selectedNode || selectedNode.meta?.locked) return;
+    styleClipboardRef.current = JSON.parse(JSON.stringify(selectedNode.styles)) as AvioResponsiveStyles;
+    setHasStyleClipboard(true);
+    setStatus('Element styles copied');
+    setSaveError('');
+  };
+
+  const pasteSelectedStyles = () => {
+    if (!selectedNode || selectedNode.meta?.locked || !styleClipboardRef.current) return;
+    const styles = styleClipboardRef.current;
+    const commands: AvioCommand[] = (['base', 'tablet', 'mobile'] as const).map((breakpoint) => ({
+      type: 'set-styles',
+      nodeId: selectedNode.id,
+      breakpoint,
+      styles: styles[breakpoint] ?? null,
+    }));
+    commit({ type: 'batch', commands }, 'Paste styles');
+  };
+
   const copySelected = (): boolean => {
     if (!selectedNode || selectedNode.id === document.rootNodeId || selectedNode.meta?.locked) return false;
     const nodes: Record<string, AvioNode> = Object.create(null);
@@ -2266,6 +2288,8 @@ export function AvioNativeEditor({
               <div className="avio-native-inspector-actions">
                 <button type="button" onClick={copySelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} aria-label="Copy selected element" title="Copy (Ctrl+C)">Copy</button>
                 <button type="button" onClick={pasteCopied} disabled={!hasClipboard || selectedNode.meta?.locked} aria-label="Paste copied element" title="Paste (Ctrl+V)">Paste</button>
+                <button type="button" onClick={copySelectedStyles} disabled={selectedNode.meta?.locked} title="Copy all responsive styles">Copy styles</button>
+                <button type="button" onClick={pasteSelectedStyles} disabled={!hasStyleClipboard || selectedNode.meta?.locked} title="Paste all responsive styles">Paste styles</button>
                 <button type="button" onClick={duplicateSelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Duplicate (Ctrl+D)">Duplicate</button>
                 <button type="button" onClick={removeSelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Delete">Delete</button>
               </div>
