@@ -346,7 +346,12 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.goto('/portal/website/studio/native-lab');
     await expect(page.locator('.avio-native-editor')).toBeVisible();
 
+    // The native-lab fixture is not guaranteed to contain a standalone Section node;
+    // create one explicitly so this test exercises the Section anchor inspector.
+    await page.getByRole('button', { name: 'Add section at top' }).click();
+    await page.getByRole('button', { name: 'Blank section' }).click();
     await page.locator('.avio-native-canvas-scroll .avio-native-section').first().click();
+    await expect(page.getByLabel('HTML anchor ID')).toBeVisible();
     await page.getByLabel('HTML anchor ID').fill('contact');
     await openStudioTool(page, 'Content blocks');
     await page.locator('.avio-native-add-groups button').filter({ hasText: 'Button' }).click();
@@ -366,7 +371,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
   });
 
   test('opens the AVIO-native editor, imports legacy pages, edits inline and saves the native document', async ({ page }) => {
-    const { requests } = await installWebsiteStudioMocks(page, false);
+    const { requests, getPages } = await installWebsiteStudioMocks(page, false);
 
     await page.goto('/portal/website/studio');
     await expect(page.getByText('AVIO Website Studio', { exact: true })).toBeVisible();
@@ -398,7 +403,9 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
       { timeout: 5_000 },
     ).toBeTruthy();
     expect(deleteDialogSeen).toBeTruthy();
-    await expect(page.locator('.avio-native-page-list')).not.toContainText('Contact');
+    // Deleting the active page closes the Pages panel; assert against the mock API state
+    // rather than requiring a hidden panel to remain mounted.
+    await expect.poll(() => getPages().some((item) => item.title === 'Contact')).toBe(false);
 
     await openStudioTool(page, 'Pages');
     const homePageButton = page.getByRole('button', { name: 'Open page Home' });
