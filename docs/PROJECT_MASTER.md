@@ -3637,3 +3637,14 @@ The 28 December read-only source audit confirmed the native AVIO document engine
 - The full eight-group Website Studio regression suite then passed on the source commit. The normal build command was restored and the final preview build completed successfully.
 
 **Validation:** Preview deployment `dpl_761BdGPy5SR79VSbGrN8J4aBnjd2` for commit `4211ff365997888b277d4b817cab813fe87b6f03` reached READY with the normal command `tsc --noEmit && vite build`. The main JS bundle is 493.36 kB (138.29 kB gzip). All eight targeted regression groups passed on the same source code in temporary test mode. Browser-level Playwright remains blocked by unavailable OS browser dependencies in Vercel; GitHub Actions jobs still fail before job steps/logs. Package build command is restored; test scripts remain available. PR #159 remains draft, not merged or deployed to production.
+
+
+## Follow-up batch — Divi-style canvas controls and direct global-part editing (28 December 2026)
+
+- Added a compact contextual toolbar that appears when hovering a canvas element. It provides Edit, Duplicate, Move up, Move down and Delete actions, with accessible labels and keyboard focus styling.
+- Routed selection of shared header/footer elements on the normal page canvas into the correct global-part editor. This removes the previous selection barrier that made those site-wide elements feel uneditable from the canvas.
+- Kept shared global-part nodes protected from destructive actions on the composed page. Inside the dedicated header/footer editor, nested sections and elements can be edited, duplicated, reordered and deleted while the global Navigation/Footer root remains protected.
+- Canvas deletion uses the existing document command/history path, so it remains undoable. No database schema, production data or customer records were changed.
+- Added Playwright assertions for direct header/footer entry and undoable deletion of a section from the canvas.
+
+**Validation:** Preview deployment dpl_AkrPK3pJJDKhE2ty7qEbYJor8Fs7 for source commit 088a7628befcec937b04fd09be1d3ee1f4602519 reached READY. The standard TypeScript and Vite production build passed. GitHub Actions CI failed before exposing runner steps or logs, and the available Vercel build image cannot launch Chromium because required OS libraries are missing; the new Playwright interactions are therefore added but not yet executed. This change remains in draft PR #160 and has not been deployed to production.

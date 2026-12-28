@@ -228,3 +228,14 @@ Both use the existing document registry and inspector; destinations use the exis
 The Content blocks catalogue now includes an editable Accordion (up to 20 Q&A items, native details/summary, optional single-open mode) and a Pricing table (plan, price, billing period, description, features, CTA and featured badge). Both use the shared registry, inspector and renderer. Renderer regression assertions cover their semantic and visible output.
 
 **Validation:** all eight Website Studio regression groups passed after these additions. The standard TypeScript/Vite production build passed on the final source commit. Playwright browser tests remain blocked by missing system libraries in the Vercel build image; GitHub Actions is still failing before runner steps.
+
+
+## Follow-up batch — Divi-style canvas controls and direct global-part editing (28 December 2026)
+
+- Added a compact contextual toolbar that appears when hovering a canvas element. It provides Edit, Duplicate, Move up, Move down and Delete actions, with accessible labels and keyboard focus styling.
+- Routed selection of shared header/footer elements on the normal page canvas into the correct global-part editor. This removes the previous selection barrier that made those site-wide elements feel uneditable from the canvas.
+- Kept shared global-part nodes protected from destructive actions on the composed page. Inside the dedicated header/footer editor, nested sections and elements can be edited, duplicated, reordered and deleted while the global Navigation/Footer root remains protected.
+- Canvas deletion uses the existing document command/history path, so it remains undoable. No database schema, production data or customer records were changed.
+- Added Playwright assertions for direct header/footer entry and undoable deletion of a section from the canvas.
+
+**Validation:** Preview deployment dpl_AkrPK3pJJDKhE2ty7qEbYJor8Fs7 for source commit 088a7628befcec937b04fd09be1d3ee1f4602519 reached READY. The standard TypeScript and Vite production build passed. GitHub Actions CI failed before exposing runner steps or logs, and the available Vercel build image cannot launch Chromium because required OS libraries are missing; the new Playwright interactions are therefore added but not yet executed. This change remains in draft PR #160 and has not been deployed to production.
