@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { isAvioAssetInUse } from '../src/portal/website-builder/engine/assets';
 import React from 'react';
 import { createEmptyAvioPageDocument } from '../src/portal/website-builder/engine/document';
 import { AvioPageRenderer, renderAvioDocumentToHtml, renderAvioSiteToHtml } from '../src/portal/website-builder/engine/renderer';
@@ -64,6 +65,79 @@ const privateAssetMarkup = renderToStaticMarkup(React.createElement(AvioPageRend
 assert.ok(privateAssetMarkup.includes('src="https://fresh.example/signed-image"'), 'The editor must render the freshly signed private asset URL.');
 assert.ok(!privateAssetMarkup.includes('expired.example'), 'An expired stored preview URL must never override a fresh private asset URL.');
 assert.ok(markup.includes('data-avio-node-id="button"'));
+const ctaNode = node('CallToAction', 'cta', { title: 'Make the next move', description: 'A clear action helps visitors know what to do.', buttonLabel: 'Contact us', buttonUrl: '#contact' });
+const testimonialNode = node('Testimonial', 'testimonial', { quote: 'The process was clear and the result was excellent.', author: 'Alex Morgan', role: 'Founder', company: 'Example Co.' });
+const contentModuleDocument = {
+  ...document,
+  nodes: {
+    ...document.nodes,
+    [rootId]: { ...document.nodes[rootId], slots: { content: ['section', 'cta', 'testimonial'] } },
+    cta: ctaNode,
+    testimonial: testimonialNode,
+  },
+};
+const galleryNode = node('Gallery', 'gallery', { images: [{ assetId: 'asset-gallery-1', alt: 'Office interior', caption: 'Our workspace' }], columns: 3, gap: 12, aspectRatio: '4/3' });
+const galleryDocument = {
+  ...contentModuleDocument,
+  nodes: { ...contentModuleDocument.nodes, section: { ...section, slots: { content: ['heading', 'button', 'image', 'gallery'] } }, gallery: galleryNode },
+};
+const galleryMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, {
+  document: galleryDocument,
+  resolveAsset: (assetId) => assetId === 'asset-gallery-1' ? 'https://fresh.example/gallery.webp' : undefined,
+}));
+assert.ok(galleryMarkup.includes('https://fresh.example/gallery.webp'), 'Gallery items must resolve through the website media library.');
+assert.ok(galleryMarkup.includes('alt="Office interior"'), 'Gallery items must preserve alternative text.');
+assert.ok(galleryMarkup.includes('Our workspace'), 'Gallery items must render captions.');
+const contentModuleMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: contentModuleDocument }));
+assert.ok(contentModuleMarkup.includes('Make the next move'), 'Call to action modules must render their heading.');
+assert.ok(contentModuleMarkup.includes('href="#contact"'), 'Call to action modules must preserve safe button destinations.');
+assert.ok(contentModuleMarkup.includes('Alex Morgan'), 'Testimonials must render customer attribution.');
+assert.ok(contentModuleMarkup.includes('<blockquote>'), 'Testimonials must use semantic blockquote markup.');
+const accordionNode = node('Accordion', 'accordion', { items: [{ title: 'Can I change plans?', body: 'Yes, at any time.' }], singleOpen: true });
+const pricingNode = node('PricingTable', 'pricing', { title: 'Growth', price: 'R 1,499', billingPeriod: 'per month', features: ['More pages', 'Priority support'], buttonLabel: 'Choose Growth', buttonUrl: '#plans', featured: true, badgeText: 'Recommended' });
+const businessModulesDocument = {
+  ...contentModuleDocument,
+  nodes: {
+    ...contentModuleDocument.nodes,
+    [rootId]: { ...contentModuleDocument.nodes[rootId], slots: { content: ['section', 'cta', 'testimonial', 'accordion', 'pricing'] } },
+    accordion: accordionNode,
+    pricing: pricingNode,
+  },
+};
+const businessModulesMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: businessModulesDocument }));
+assert.ok(businessModulesMarkup.includes('<details'), 'Accordion modules must use native accessible disclosure elements.');
+assert.ok(businessModulesMarkup.includes('Can I change plans?'), 'Accordion question titles must render.');
+assert.ok(businessModulesMarkup.includes('R 1,499'), 'Pricing tables must render their price.');
+assert.ok(businessModulesMarkup.includes('Priority support'), 'Pricing tables must render their feature list.');
+assert.ok(businessModulesMarkup.includes('Recommended'), 'Featured pricing tables must render their badge.');
+const hoverButtonDocument = {
+  ...document,
+  nodes: {
+    ...document.nodes,
+    button: { ...button, props: { ...button.props, hoverBackground: '#0f766e', hoverTextColor: '#ffffff' } },
+  },
+};
+const hoverButtonMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: hoverButtonDocument }));
+assert.ok(hoverButtonMarkup.includes('--avio-button-hover-background:#0f766e'), 'Button hover background must be rendered as a validated style token.');
+assert.ok(hoverButtonMarkup.includes('--avio-button-hover-color:#ffffff'), 'Button hover text colour must be rendered as a validated style token.');
+
+const sectionWithBackground = {
+  ...document,
+  nodes: {
+    ...document.nodes,
+    section: { ...section, props: { ...section.props, backgroundAssetId: 'asset-section-bg', backgroundSize: 'cover', backgroundPosition: 'center' } },
+  },
+};
+const sectionBackgroundMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, {
+  document: sectionWithBackground,
+  resolveAsset: (assetId) => assetId === 'asset-section-bg' ? 'https://fresh.example/section-background.webp' : undefined,
+}));
+assert.ok(sectionBackgroundMarkup.includes('background-image:url'), 'Section background images must be rendered from the current asset URL.');
+assert.ok(sectionBackgroundMarkup.includes('https://fresh.example/section-background.webp'), 'Section backgrounds must resolve from the current site asset library.');
+assert.ok(sectionBackgroundMarkup.includes('background-size:cover'), 'Section background sizing must be respected.');
+const backgroundAssetSite = createEmptyAvioSiteManifest('renderer-site', document.pageId);
+assert.equal(isAvioAssetInUse('asset-section-bg', [sectionWithBackground], backgroundAssetSite), true, 'Section background assets must be protected from deletion while in use.');
+assert.equal(isAvioAssetInUse('asset-gallery-1', [galleryDocument], backgroundAssetSite), true, 'Gallery assets must be protected from deletion while in use.');
 
 const html = renderAvioDocumentToHtml(document);
 assert.ok(html.startsWith('<!doctype html>'));

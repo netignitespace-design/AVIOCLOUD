@@ -1,4 +1,4 @@
-import type { AvioAsset, AvioPageDocument, AvioSiteManifest } from './types';
+import type { AvioAsset, AvioNode, AvioPageDocument, AvioSiteManifest } from './types';
 
 export const AVIO_ASSET_MAX_BYTES = 20 * 1024 * 1024;
 export const AVIO_ASSET_ALLOWED_MIME_TYPES = [
@@ -86,12 +86,16 @@ export function isAvioAssetInUse(
   siteManifest: AvioSiteManifest,
 ): boolean {
   if (!assetId) return false;
-  const pageReferences = pages.some((page) =>
-    Object.values(page.nodes).some((node) => node.type === 'Image' && node.props.assetId === assetId),
-  );
+  const referencesAsset = (node: AvioNode) =>
+    (node.type === 'Image' && node.props.assetId === assetId)
+    || (node.type === 'Section' && node.props.backgroundAssetId === assetId)
+    || (node.type === 'Gallery' && Array.isArray(node.props.images) && node.props.images.some((item) =>
+      Boolean(item && typeof item === 'object' && (item as Record<string, unknown>).assetId === assetId),
+    ));
+  const pageReferences = pages.some((page) => Object.values(page.nodes).some(referencesAsset));
   if (pageReferences) return true;
   return Object.values(siteManifest.globalParts).some((part) =>
-    Boolean(part && Object.values(part.nodes).some((node) => node.type === 'Image' && node.props.assetId === assetId)),
+    Boolean(part && Object.values(part.nodes).some(referencesAsset)),
   );
 }
 

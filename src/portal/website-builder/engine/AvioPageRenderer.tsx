@@ -191,15 +191,33 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
         </div>
       );
     }
-    case 'Section':
+    case 'Section': {
+      const backgroundAssetId = stringProp(node, 'backgroundAssetId');
+      const resolvedBackgroundUrl = backgroundAssetId ? resolveAsset?.(backgroundAssetId) : undefined;
+      const safeBackgroundUrl = resolvedBackgroundUrl && /^(https:\/\/|\/(?!\/))[^\s"'()<>\\]+$/i.test(resolvedBackgroundUrl)
+        ? resolvedBackgroundUrl
+        : undefined;
+      const backgroundImage = safeBackgroundUrl
+        ? 'url("' + safeBackgroundUrl.replace(/["\\\n\r]/g, '') + '")'
+        : undefined;
       return (
-        <section {...common} id={stringProp(node, 'anchorId') || undefined} className="avio-native-section" style={{ background: stringProp(node, 'background', 'transparent'), ...baseStyle(node) }}>
+        <section {...common} id={stringProp(node, 'anchorId') || undefined} className="avio-native-section" style={{
+          background: stringProp(node, 'background', 'transparent'),
+          ...baseStyle(node),
+          ...(backgroundImage ? {
+            backgroundImage,
+            backgroundSize: stringProp(node, 'backgroundSize', 'cover'),
+            backgroundPosition: stringProp(node, 'backgroundPosition', 'center'),
+            backgroundRepeat: 'no-repeat',
+          } : {}),
+        }}>
           <div className="avio-native-section__inner" style={{ width: '100%', minWidth: 0, maxWidth: stringProp(node, 'contentWidth', '1200px'), marginInline: 'auto' }}>
             {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt }, interactive, dropTarget)}
             {interactive && onInsertRowAt && <button type="button" className="avio-native-layout-insert" onClick={(event) => { event.stopPropagation(); onInsertRowAt(node.id); }} aria-label="Add columns to section" title="Add columns"><span aria-hidden="true">＋</span></button>}
           </div>
         </section>
       );
+    }
     case 'Container':
       return (
         <div {...common} id={stringProp(node, 'anchorId') || undefined} className="avio-native-container" style={{ width: '100%', minWidth: 0, maxWidth: stringProp(node, 'maxWidth', '1200px'), marginInline: 'auto', ...baseStyle(node) }}>
@@ -266,8 +284,131 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const href = safeUrl(node.props.url);
       const variant = stringProp(node, 'variant', 'primary');
       const label = stringProp(node, 'label', 'Get started');
-      if (!href) return <span {...common} className={`avio-native-button avio-native-button--${variant}`}>{label}</span>;
-      return <a {...common} className={`avio-native-button avio-native-button--${variant}`} href={href}>{label}</a>;
+      const hoverBackground = stringProp(node, 'hoverBackground');
+      const hoverTextColor = stringProp(node, 'hoverTextColor');
+      const buttonBaseStyle = { ...common.style };
+      const buttonBackground = typeof buttonBaseStyle.backgroundColor === 'string' ? buttonBaseStyle.backgroundColor : undefined;
+      const buttonColor = typeof buttonBaseStyle.color === 'string' ? buttonBaseStyle.color : undefined;
+      delete buttonBaseStyle.backgroundColor;
+      delete buttonBaseStyle.color;
+      const buttonStyle = {
+        ...buttonBaseStyle,
+        ...(buttonBackground ? { '--avio-button-default-background': buttonBackground } : {}),
+        ...(buttonColor ? { '--avio-button-default-color': buttonColor } : {}),
+        ...(isSafeAvioCssColor(hoverBackground) ? { '--avio-button-hover-background': hoverBackground } : {}),
+        ...(isSafeAvioCssColor(hoverTextColor) ? { '--avio-button-hover-color': hoverTextColor } : {}),
+      } as CSSProperties;
+      if (!href) return <span {...common} style={buttonStyle} className={`avio-native-button avio-native-button--${variant}`}>{label}</span>;
+      return <a {...common} style={buttonStyle} className={`avio-native-button avio-native-button--${variant}`} href={href}>{label}</a>;
+    }
+    case 'Accordion': {
+      const items = Array.isArray(node.props.items) ? node.props.items : [];
+      const singleOpen = node.props.singleOpen === true;
+      return (
+        <div {...common} className="avio-native-accordion">
+          {items.map((item, index) => {
+            if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+            const title = typeof item.title === 'string' ? item.title : '';
+            const body = typeof item.body === 'string' ? item.body : '';
+            if (!title.trim()) return null;
+            return (
+              <details key={node.id + '-' + index} name={singleOpen ? 'avio-accordion-' + node.id : undefined} className="avio-native-accordion__item">
+                <summary>{title}</summary>
+                <div className="avio-native-accordion__body">{body}</div>
+              </details>
+            );
+          })}
+        </div>
+      );
+    }
+    case 'PricingTable': {
+      const title = stringProp(node, 'title', 'Starter plan');
+      const price = stringProp(node, 'price', 'R 999');
+      const billingPeriod = stringProp(node, 'billingPeriod');
+      const description = stringProp(node, 'description');
+      const features = Array.isArray(node.props.features) ? node.props.features.filter((item): item is string => typeof item === 'string') : [];
+      const buttonLabel = stringProp(node, 'buttonLabel', 'Choose plan');
+      const buttonUrl = safeUrl(node.props.buttonUrl);
+      const featured = node.props.featured === true;
+      const badgeText = stringProp(node, 'badgeText', 'Popular');
+      return (
+        <article {...common} className={`avio-native-pricing-card${featured ? ' avio-native-pricing-card--featured' : ''}`} aria-labelledby={'avio-pricing-' + node.id}>
+          {featured && badgeText && <span className="avio-native-pricing-card__badge">{badgeText}</span>}
+          <h3 id={'avio-pricing-' + node.id}>{title}</h3>
+          <p className="avio-native-pricing-card__price"><strong>{price}</strong>{billingPeriod && <span>{billingPeriod}</span>}</p>
+          {description && <p className="avio-native-pricing-card__description">{description}</p>}
+          <ul>{features.map((feature, index) => <li key={node.id + '-feature-' + index}>{feature}</li>)}</ul>
+          {buttonLabel && buttonUrl && <a className="avio-native-button avio-native-button--primary" href={buttonUrl}>{buttonLabel}</a>}
+        </article>
+      );
+    }
+    case 'Gallery': {
+      const images = Array.isArray(node.props.images) ? node.props.images : [];
+      const columns = [2, 3, 4].includes(Number(node.props.columns)) ? Number(node.props.columns) : 3;
+      const gap = Number.isInteger(node.props.gap) && Number(node.props.gap) >= 0 && Number(node.props.gap) <= 48 ? Number(node.props.gap) : 16;
+      const aspectRatio = ['auto', '1/1', '4/3', '16/9'].includes(String(node.props.aspectRatio)) ? String(node.props.aspectRatio) : '4/3';
+      const renderedImages = images.map((item, index) => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+        const assetId = typeof item.assetId === 'string' ? item.assetId : '';
+        const src = assetId ? resolveAsset?.(assetId) : undefined;
+        if (!src) return null;
+        const alt = typeof item.alt === 'string' ? item.alt : '';
+        const caption = typeof item.caption === 'string' ? item.caption : '';
+        return (
+          <figure key={assetId + '-' + index} className="avio-native-gallery__item">
+            <img src={src} alt={alt} loading="lazy" decoding="async" />
+            {caption && <figcaption>{caption}</figcaption>}
+          </figure>
+        );
+      }).filter(Boolean);
+      return (
+        <div {...common} className="avio-native-gallery" style={{
+          ...common.style,
+          '--avio-gallery-columns': columns,
+          '--avio-gallery-gap': gap + 'px',
+          '--avio-gallery-aspect-ratio': aspectRatio,
+        } as CSSProperties}>
+          {renderedImages.length > 0 ? renderedImages : <p className="avio-native-gallery__empty">Add images from this website’s media library.</p>}
+        </div>
+      );
+    }
+    case 'CallToAction': {
+      const title = stringProp(node, 'title', 'Ready to take the next step?');
+      const description = stringProp(node, 'description');
+      const buttonLabel = stringProp(node, 'buttonLabel', 'Get started');
+      const buttonUrl = safeUrl(node.props.buttonUrl);
+      const align = stringProp(node, 'align', 'center');
+      return (
+        <section {...common} className={`avio-native-cta avio-native-cta--${align}`} style={{
+          backgroundColor: stringProp(node, 'background', '#f3f6fa'),
+          color: stringProp(node, 'textColor', '#172438'),
+          ...baseStyle(node),
+        }}>
+          <div className="avio-native-cta__inner">
+            <h2>{title}</h2>
+            {description && <p>{description}</p>}
+            {buttonLabel && buttonUrl && <a className="avio-native-button avio-native-button--primary" href={buttonUrl}>{buttonLabel}</a>}
+            {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt }, interactive, dropTarget)}
+          </div>
+        </section>
+      );
+    }
+    case 'Testimonial': {
+      const quote = stringProp(node, 'quote', 'A clear, useful customer story goes here.');
+      const author = stringProp(node, 'author');
+      const role = stringProp(node, 'role');
+      const company = stringProp(node, 'company');
+      return (
+        <figure {...common} className="avio-native-testimonial" style={baseStyle(node)}>
+          <blockquote>{quote}</blockquote>
+          {(author || role || company) && (
+            <figcaption>
+              {author && <strong>{author}</strong>}
+              {(role || company) && <span>{[role, company].filter(Boolean).join(' · ')}</span>}
+            </figcaption>
+          )}
+        </figure>
+      );
     }
     case 'ContactForm': {
       const endpoint = safeUrl(node.props.endpoint) || 'https://aviocloud.space/api/website-builder/enquiries';

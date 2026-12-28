@@ -3,7 +3,7 @@
 **Date:** 28 December 2026  
 **Status:** Owner-approved programme; implementation in progress  
 **Workstream:** WEB-08 — Visual layout system and professional editor workflow  
-**Branch:** `feat/website-studio-visual-layout-system-2026-12-28`  
+**Branch:** `feat/website-studio-professional-builder-2026-12-28`  
 **Production boundary:** Source and preview work only. No production deployment, database migration, production data mutation, DNS/provider operation, payment, customer email, secret or Vercel project-setting change is included.
 
 ## Owner-approved product direction
@@ -141,3 +141,90 @@ The Layers navigator now supports drag-and-drop: compatible container targets ac
 ## Validation checkpoint — 28 December 2026
 
 Vercel preview deployment for source commit `40c23fed3f517d12699165320ff788aac3b45012` reached READY, with TypeScript validation and the Vite production build successful. The preview route is protected by Vercel authentication and AVIO client portal sign-in, so external browser inspection did not reach the editor. GitHub Actions CI run `52297703358` failed before exposing steps; its job-log endpoint returned 404 and retry reproduced the pre-step failure. Unit/regression and Playwright suites remain unverified. PR #158 remains draft; no merge or production deployment.
+
+
+## Follow-up implementation batch — global header and footer layout insertion
+
+Global header and footer editing now has an explicit **Add section or layout** action in the inspector. It opens the same section picker used by page editing, with both blank sections and the existing section templates. The insertion target is the selected global Navigation/Footer root's content slot, not the temporary PageRoot wrapper. This preserves the global-part root contract while allowing the shared header/footer to contain nested Section → Row → Column → Module layouts. The resulting edits continue through the existing document command/history and site-manifest validation path; no database migration is required.
+
+**Validation status:** Source change committed for review. TypeScript, unit and browser tests still need to run against this exact commit before the feature is considered verified.
+
+
+## Regression coverage — global section and row insertion
+
+The Website Studio Playwright flow now exercises the global header's **Add section or layout** action, inserts a section template, adds a two-column row, and asserts the resulting nested structure remains inside the Navigation root. This protects against accidentally inserting global content beside the temporary editor PageRoot wrapper.
+
+
+## Follow-up implementation batch — section image backgrounds
+
+Sections can now use images from the current website's media library as backgrounds. The editor exposes background-image selection, cover/contain sizing, and focal positioning. Asset references remain site-scoped, resolve through the existing signed-asset resolver in both editor and published rendering, and are included in the asset-in-use check so a background image cannot be deleted while a page or global part still references it. No arbitrary URL field or schema migration was added.
+
+**Validation status:** Renderer and asset-lifecycle regression assertions added. Exact-head build and test execution are pending.
+
+
+## Follow-up implementation batch — button hover and keyboard-focus styling
+
+The Button module now supports explicit hover background and text colours, edited through a collapsed **Hover colours** section so the inspector remains compact. Values are restricted to supported hex colours by the component registry. The renderer applies them as per-button CSS custom properties; the shared button styles include a visible keyboard focus ring and respect reduced-motion preferences. Existing normal-state styling remains available through the standard responsive style controls.
+
+**Validation status:** Renderer assertions added for both hover values. Exact-head Vercel build and test execution are pending.
+
+
+## Current implementation branch — PR #159 (28 December 2026)
+
+The active implementation branch is `feat/website-studio-professional-builder-2026-12-28`. In addition to the earlier five-phase foundation, the current batch adds:
+- A section-template insertion flow inside global Navigation/Footer roots, preserving the temporary editor PageRoot wrapper.
+- Site-scoped Section background images with cover/contain sizing and focal-position controls, resolved through the existing asset library and protected from deletion while referenced.
+- Per-button hover background/text colours, a keyboard-visible focus ring, and reduced-motion-aware transitions.
+
+Vercel preview deployment for commit `4f3724de84e7adac3b81d15abd4e42ed37ddb034` reached READY. Its production build command completed TypeScript validation and Vite bundling successfully. The exact-head Vercel preview deployment for commit `56f8b5a166f4ff080f1f76f352e5112fe8444fa3` reached READY; `tsc --noEmit && vite build` completed successfully. GitHub Actions runs `52311410870` and `52311410858` failed before exposing job steps; rerunning both reproduced the failure, and no downloadable job logs were available. Unit/regression and Playwright suites remain unverified. The work remains in draft PR #159 and has not been merged or deployed to production.
+
+
+## Follow-up implementation batch — core conversion content modules
+
+The content block catalogue now includes two additional reusable modules:
+- **Call to action:** heading, supporting copy, button label/destination, left/center alignment, background and text colour, plus an optional nested content slot for approved supporting elements.
+- **Testimonial:** semantic blockquote with customer name, role and company attribution.
+
+Both modules use the normal AVIO document registry, slot validation, inspector editing and renderer path. The button destination uses the existing safe-URL policy. Renderer regression assertions cover the content and semantic output.
+
+
+## Follow-up implementation batch — app-shell performance
+
+The public app shell no longer imports the JavaScript animation runtime just to animate route transitions. The transition is now a small CSS keyframe on the keyed route wrapper and respects `prefers-reduced-motion`. This keeps the existing short fade/slide effect while allowing the animation package to remain in route chunks that actually use it, instead of forcing it into the initial application bundle.
+
+**Measured result:** the Vercel build reduced the main JavaScript chunk from 618.73 kB (179.27 kB gzip) to 493.36 kB (138.28 kB gzip), a 125.37 kB reduction (40.99 kB gzip). The main chunk is below Vite's 500 kB warning threshold.
+
+
+## Follow-up implementation batch — responsive image gallery
+
+The Content blocks panel now includes a responsive Gallery module. Users can add multiple images from the active website's media library, set 2–4 columns, adjust spacing and choose original, square, 4:3 or 16:9 image ratios. Each image has editable alternative text and a caption. The gallery renders with lazy-loaded images and collapses to fewer columns on smaller screens.
+
+Gallery assets are site-scoped, participate in asset-deletion protection for page and global-part documents, and are included in accessibility checks for missing alternative text and performance checks for large files.
+
+
+## Follow-up implementation batch — Gallery and asset lifecycle
+
+The responsive Gallery module is now implemented in the registry, renderer, inspector and Content blocks panel. It selects images only from the current website's media library, supports alt text and captions, offers column/gap/aspect-ratio settings, and adapts its grid for tablet and mobile. Asset-deletion protection includes Gallery items and Section background images in both pages and global parts. Accessibility diagnostics identify missing Gallery alt text; performance diagnostics include Gallery file sizes and large-image warnings.
+
+**Validation:** exact-head preview build for commit `2ac2f57a8c692bc1a05d51c206727bfaabad2643` reached READY. TypeScript and Vite production build passed. GitHub Actions again failed before any job steps were exposed; unit/regression and Playwright execution remain unverified.
+
+
+## Regression and browser validation
+
+A dedicated `test:website-studio` script now runs the eight Website Studio unit/regression groups. All eight passed in a temporary Vercel build. A focused `test:e2e:website-studio` command is also available. The 21-test Playwright run was attempted, but Chromium could not start in Vercel's build image because required OS libraries are missing and that image has no `apt-get`; browser-level results remain unverified. The normal build command has been restored to `tsc --noEmit && vite build`.
+
+
+## Follow-up implementation batch — Accordion and Pricing table modules
+
+The Content blocks panel now includes:
+- **Accordion:** up to 20 editable question/answer items, with native details/summary disclosure semantics and an optional single-open mode.
+- **Pricing table:** plan title, editable price and billing period, description, feature list, button destination, and optional featured badge.
+
+Both use the existing document registry and inspector; destinations use the existing safe-URL validation. Renderer regression assertions cover native disclosure markup and pricing content.
+
+
+## Follow-up implementation batch — Accordion and Pricing table
+
+The Content blocks catalogue now includes an editable Accordion (up to 20 Q&A items, native details/summary, optional single-open mode) and a Pricing table (plan, price, billing period, description, features, CTA and featured badge). Both use the shared registry, inspector and renderer. Renderer regression assertions cover their semantic and visible output.
+
+**Validation:** all eight Website Studio regression groups passed after these additions. The standard TypeScript/Vite production build passed on the final source commit. Playwright browser tests remain blocked by missing system libraries in the Vercel build image; GitHub Actions is still failing before runner steps.

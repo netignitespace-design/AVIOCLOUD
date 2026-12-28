@@ -1,7 +1,7 @@
 import type { AvioComponentDefinition, AvioComponentRegistry, JsonObject } from './types';
 
 const noSlots = {} as const;
-const anyContent = ['Section', 'Container', 'Row', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'ContactForm', 'Image', 'Spacer', 'Divider', 'Navigation', 'Footer', 'Progress', 'VideoEmbed', 'MapEmbed'] as const;
+const anyContent = ['Section', 'Container', 'Row', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'CallToAction', 'Testimonial', 'Gallery', 'Accordion', 'PricingTable', 'ContactForm', 'Image', 'Spacer', 'Divider', 'Navigation', 'Footer', 'Progress', 'VideoEmbed', 'MapEmbed'] as const;
 
 const isString = (value: unknown): value is string => typeof value === 'string';
 const isSafeCssValue = (value: unknown): boolean =>
@@ -89,12 +89,15 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     label: 'Section',
     category: 'structure',
     description: 'A full-width page section with its own background and spacing.',
-    defaultProps: { background: 'transparent', contentWidth: '1200px', anchorId: '' },
+    defaultProps: { background: 'transparent', contentWidth: '1200px', anchorId: '', backgroundAssetId: '', backgroundSize: 'cover', backgroundPosition: 'center' },
     slots: { content: { label: 'Section content', accepts: anyContent } },
     validateProps: propsValidator([], {
       background: isSafeCssValue,
       contentWidth: isSafeCssValue,
       anchorId: isSafeAnchorId,
+      backgroundAssetId: (value) => value === '' || (typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(value)),
+      backgroundSize: (value) => isOneOf(value, ['cover', 'contain']),
+      backgroundPosition: (value) => isOneOf(value, ['center', 'top', 'bottom', 'left', 'right', 'top left', 'top center', 'top right', 'center left', 'center right', 'bottom left', 'bottom center', 'bottom right']),
     }),
   }),
   Container: component({
@@ -207,12 +210,110 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     label: 'Button',
     category: 'content',
     description: 'A link styled as a button.',
-    defaultProps: { label: 'Get started', url: '#contact', variant: 'primary' },
+    defaultProps: { label: 'Get started', url: '#contact', variant: 'primary', hoverBackground: '', hoverTextColor: '' },
     slots: noSlots,
     inlineEditableProps: ['label'],
     validateProps: propsValidator(['label', 'url'], {
       url: isSafeUrl,
       variant: (value) => isOneOf(value, ['primary', 'secondary', 'outline', 'text']),
+      hoverBackground: (value) => value === '' || (typeof value === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value)),
+      hoverTextColor: (value) => value === '' || (typeof value === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value)),
+    }),
+  }),
+  CallToAction: component({
+    type: 'CallToAction',
+    version: 1,
+    label: 'Call to action',
+    category: 'content',
+    description: 'A focused conversion section with a clear heading, supporting copy and action.',
+    defaultProps: { title: 'Ready to take the next step?', description: 'Tell visitors what to do next and why it matters.', buttonLabel: 'Get started', buttonUrl: '#contact', align: 'center', background: '#f3f6fa', textColor: '#172438' },
+    slots: { content: { label: 'Additional content', accepts: ['Heading', 'RichText', 'Button', 'Image', 'Divider', 'Spacer'] } },
+    validateProps: propsValidator(['title'], {
+      title: isString,
+      description: isString,
+      buttonLabel: isString,
+      buttonUrl: isSafeUrlOrEmpty,
+      align: (value) => isOneOf(value, ['left', 'center']),
+      background: isSafeCssValue,
+      textColor: isSafeCssValue,
+    }),
+  }),
+  Testimonial: component({
+    type: 'Testimonial',
+    version: 1,
+    label: 'Testimonial',
+    category: 'content',
+    description: 'A customer quote with attribution.',
+    defaultProps: { quote: 'A clear, useful customer story goes here.', author: 'Customer name', role: '', company: '' },
+    slots: noSlots,
+    validateProps: propsValidator(['quote'], {
+      quote: isString,
+      author: isString,
+      role: isString,
+      company: isString,
+    }),
+  }),
+  Gallery: component({
+    type: 'Gallery',
+    version: 1,
+    label: 'Gallery',
+    category: 'content',
+    description: 'A responsive image gallery sourced from this website’s media library.',
+    defaultProps: { images: [], columns: 3, gap: 16, aspectRatio: '4/3' },
+    slots: noSlots,
+    validateProps: propsValidator([], {
+      images: (value) => Array.isArray(value) && value.length <= 24 && value.every((item) =>
+        Boolean(item && typeof item === 'object'
+          && typeof (item as Record<string, unknown>).assetId === 'string'
+          && /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(String((item as Record<string, unknown>).assetId))
+          && typeof (item as Record<string, unknown>).alt === 'string'
+          && String((item as Record<string, unknown>).alt).length <= 500
+          && typeof (item as Record<string, unknown>).caption === 'string'
+          && String((item as Record<string, unknown>).caption).length <= 500),
+      ),
+      columns: (value) => typeof value === 'number' && Number.isInteger(value) && [2, 3, 4].includes(value),
+      gap: (value) => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 48,
+      aspectRatio: (value) => isOneOf(value, ['auto', '1/1', '4/3', '16/9']),
+    }),
+  }),
+  Accordion: component({
+    type: 'Accordion',
+    version: 1,
+    label: 'Accordion',
+    category: 'content',
+    description: 'Accessible expandable question and answer panels.',
+    defaultProps: { items: [{ title: 'What is included?', body: 'Describe the main details here.' }, { title: 'How do I get started?', body: 'Explain the next step here.' }], singleOpen: false },
+    slots: noSlots,
+    validateProps: propsValidator([], {
+      items: (value) => Array.isArray(value) && value.length <= 20 && value.every((item) =>
+        Boolean(item && typeof item === 'object'
+          && typeof (item as Record<string, unknown>).title === 'string'
+          && String((item as Record<string, unknown>).title).trim().length > 0
+          && String((item as Record<string, unknown>).title).length <= 240
+          && typeof (item as Record<string, unknown>).body === 'string'
+          && String((item as Record<string, unknown>).body).length <= 3000),
+      ),
+      singleOpen: (value) => typeof value === 'boolean',
+    }),
+  }),
+  PricingTable: component({
+    type: 'PricingTable',
+    version: 1,
+    label: 'Pricing table',
+    category: 'content',
+    description: 'A plan card with price, features and a clear action.',
+    defaultProps: { title: 'Starter plan', price: 'R 999', billingPeriod: 'per month', description: 'A good starting point for growing teams.', features: ['Core features', 'Email support', 'Easy setup'], buttonLabel: 'Choose plan', buttonUrl: '#contact', featured: false, badgeText: 'Popular' },
+    slots: noSlots,
+    validateProps: propsValidator(['title', 'price'], {
+      title: isString,
+      price: isString,
+      billingPeriod: isString,
+      description: isString,
+      features: (value) => Array.isArray(value) && value.length <= 20 && value.every((item) => typeof item === 'string' && item.length <= 240),
+      buttonLabel: isString,
+      buttonUrl: isSafeUrlOrEmpty,
+      featured: (value) => typeof value === 'boolean',
+      badgeText: isString,
     }),
   }),
   ContactForm: component({

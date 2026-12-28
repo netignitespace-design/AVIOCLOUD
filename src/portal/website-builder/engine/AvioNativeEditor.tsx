@@ -918,6 +918,44 @@ export function AvioNativeEditor({
       setSaveError(validation.issues.join(' '));
       return;
     }
+    if (asset.siteId !== siteManifest.siteId) {
+      setSaveError('Choose an image from this website’s media library.');
+      return;
+    }
+    if (selectedNode?.type === 'Gallery') {
+      const currentImages = Array.isArray(selectedNode.props.images)
+        ? selectedNode.props.images as Array<{ assetId: string; alt: string; caption: string }>
+        : [];
+      if (currentImages.some((item) => item.assetId === asset.id)) {
+        setSaveError('That image is already in this gallery.');
+        return;
+      }
+      commit({
+        type: 'set-prop',
+        nodeId: selectedNode.id,
+        path: ['images'],
+        value: [...currentImages, { assetId: asset.id, alt: asset.altText, caption: '' }],
+      }, 'Add gallery image');
+      setActivePanel('assets');
+      setPanelOpen(true);
+      setInspectorOpen(false);
+      setDesktopPanelCollapsed(false);
+      return;
+    }
+    if (selectedNode?.type === 'Section') {
+      commit({
+        type: 'batch',
+        commands: [
+          { type: 'set-prop', nodeId: selectedNode.id, path: ['backgroundAssetId'], value: asset.id },
+          { type: 'set-prop', nodeId: selectedNode.id, path: ['backgroundSize'], value: selectedNode.props.backgroundSize ?? 'cover' },
+          { type: 'set-prop', nodeId: selectedNode.id, path: ['backgroundPosition'], value: selectedNode.props.backgroundPosition ?? 'center' },
+        ],
+      }, 'Choose section background image');
+      setActivePanel('layers');
+      setPanelOpen(false);
+      setInspectorOpen(true);
+      return;
+    }
     if (selectedNode?.type === 'Image') {
       commit({
         type: 'batch',
@@ -1184,8 +1222,13 @@ export function AvioNativeEditor({
   };
 
   const openSectionPicker = (index: number) => {
-    if (globalPartEditingKind || saving) return;
-    setSectionInsertIndex(Math.max(0, Math.min(index, document.nodes[document.rootNodeId]?.slots.content?.length ?? 0)));
+    if (saving) return;
+    const insertionParentId = globalPartEditingKind
+      ? siteManifest.globalParts[globalPartEditingKind]?.rootId
+      : document.rootNodeId;
+    const insertionParent = insertionParentId ? document.nodes[insertionParentId] : undefined;
+    if (!insertionParent || !Object.prototype.hasOwnProperty.call(insertionParent.slots, 'content')) return;
+    setSectionInsertIndex(Math.max(0, Math.min(index, insertionParent.slots.content?.length ?? 0)));
     setSectionPickerOpen(true);
     setInspectorOpen(false);
     setPanelOpen(false);
@@ -1195,19 +1238,28 @@ export function AvioNativeEditor({
   const insertSectionTemplate = (templateId: string) => {
     try {
       const subtree = createAvioTemplateSubtree(templateId, makeId);
-      const root = document.nodes[document.rootNodeId];
-      const index = sectionInsertIndex ?? root.slots.content.length;
-      const result = commit({ type: 'restore-subtree', parentId: root.id, slot: 'content', index, nodes: subtree.nodes }, 'Add section');
+      const parentId = globalPartEditingKind
+        ? siteManifest.globalParts[globalPartEditingKind]?.rootId
+        : document.rootNodeId;
+      const parent = parentId ? document.nodes[parentId] : undefined;
+      if (!parent || !Object.prototype.hasOwnProperty.call(parent.slots, 'content')) {
+        throw new Error('The selected area cannot contain a section.');
+      }
+      const index = sectionInsertIndex ?? parent.slots.content.length;
+      const result = commit({ type: 'restore-subtree', parentId: parent.id, slot: 'content', index, nodes: subtree.nodes }, 'Add section');
       if (result) { setSelectedId(subtree.rootId); setSectionPickerOpen(false); setSectionInsertIndex(null); }
     } catch (error) { setSaveError(error instanceof Error ? error.message : 'This section could not be added.'); }
   };
 
   const insertBlankSection = () => {
     const node = defaultNode('Section');
-    const root = document.nodes[document.rootNodeId];
-    const index = sectionInsertIndex ?? root.slots.content.length;
-    if (!node) return;
-    const result = commit({ type: 'insert-node', node, parentId: root.id, slot: 'content', index }, 'Add blank section');
+    const parentId = globalPartEditingKind
+      ? siteManifest.globalParts[globalPartEditingKind]?.rootId
+      : document.rootNodeId;
+    const parent = parentId ? document.nodes[parentId] : undefined;
+    if (!node || !parent || !Object.prototype.hasOwnProperty.call(parent.slots, 'content')) return;
+    const index = sectionInsertIndex ?? parent.slots.content.length;
+    const result = commit({ type: 'insert-node', node, parentId: parent.id, slot: 'content', index }, 'Add blank section');
     if (result) { setSelectedId(node.id); setSectionPickerOpen(false); setSectionInsertIndex(null); }
   };
 
@@ -1821,7 +1873,7 @@ export function AvioNativeEditor({
                   <h3>Structure</h3>
                   {['Section', 'Container', 'Row', 'Column', 'Stack', 'Grid', 'Flex', 'Spacer', 'Divider'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
                   <h3>Content</h3>
-                  {['Heading', 'RichText', 'Button', 'ContactForm', 'Image', 'Progress', 'VideoEmbed', 'MapEmbed'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
+                  {['Heading', 'RichText', 'Button', 'CallToAction', 'Testimonial', 'Gallery', 'Accordion', 'PricingTable', 'ContactForm', 'Image', 'Progress', 'VideoEmbed', 'MapEmbed'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
                 </div>
               </>
             )}
@@ -2075,9 +2127,13 @@ export function AvioNativeEditor({
             )}{activePanel === 'assets' && (
               <>
                 <p className="avio-native-panel-copy">
-                  {selectedNode?.type === 'Image'
-                    ? 'Choose an image to replace the selected image. The page layout stays in place.'
-                    : 'Choose an image already stored for this website to insert it into the selected section, or upload a new one.'}
+                  {selectedNode?.type === 'Gallery'
+                    ? 'Choose images from this website’s media library to add them to the selected gallery.'
+                    : selectedNode?.type === 'Section'
+                      ? 'Choose an image from this website’s media library to use as the section background.'
+                      : selectedNode?.type === 'Image'
+                      ? 'Choose an image to replace the selected image. The page layout stays in place.'
+                      : 'Choose an image already stored for this website to insert it into the selected section, or upload a new one.'}
                 </p>
                 {onUploadAsset && (
                   <label className="avio-native-field">
@@ -2344,6 +2400,16 @@ export function AvioNativeEditor({
               {(selectedNode.type === 'Section' || selectedNode.type === 'Container') && (
                 <label className="avio-native-field"><span>HTML anchor ID</span><input aria-label="HTML anchor ID" value={String(selectedNode.props.anchorId ?? '')} onChange={(event) => updateProp('anchorId', event.target.value)} placeholder="contact" maxLength={64} /></label>
               )}
+              {(selectedNode.type === 'Navigation' || selectedNode.type === 'Footer') && globalPartEditingKind && (
+                <button
+                  type="button"
+                  className="avio-native-add-layout-button"
+                  onClick={() => openSectionPicker(selectedNode.slots.content?.length ?? 0)}
+                  disabled={saving}
+                >
+                  ＋ Add section or layout
+                </button>
+              )}
               {selectedNode.type === 'Navigation' && (
                 <>
                   <label className="avio-native-field"><span>Brand name</span><input aria-label={selectedNode.type === 'Navigation' ? 'Navigation brand name' : 'Footer brand name'} value={String(selectedNode.props.brand ?? '')} onChange={(event) => updateProp('brand', event.target.value)} /></label>
@@ -2387,6 +2453,15 @@ export function AvioNativeEditor({
               {selectedNode.type === 'Section' && (
                 <>
                   <ColorControl label="Section background" value={String(selectedNode.props.background ?? 'transparent')} onChange={(value) => updateProp('background', value)} />
+                  <button type="button" className="avio-native-site-part" onClick={() => { setActivePanel('assets'); setPanelOpen(true); setInspectorOpen(false); setDesktopPanelCollapsed(false); }}>Choose background image</button>
+                  {String(selectedNode.props.backgroundAssetId ?? '') && (
+                    <>
+                      <small className="avio-native-field-help">Background: {assetLibrary.find((asset) => asset.id === selectedNode.props.backgroundAssetId)?.fileName ?? 'Saved media image'}</small>
+                      <label className="avio-native-field"><span>Image sizing</span><select value={String(selectedNode.props.backgroundSize ?? 'cover')} onChange={(event) => updateProp('backgroundSize', event.target.value)}><option value="cover">Cover section</option><option value="contain">Contain</option></select></label>
+                      <label className="avio-native-field"><span>Image position</span><select value={String(selectedNode.props.backgroundPosition ?? 'center')} onChange={(event) => updateProp('backgroundPosition', event.target.value)}>{['center', 'top', 'bottom', 'left', 'right', 'top left', 'top center', 'top right', 'center left', 'center right', 'bottom left', 'bottom center', 'bottom right'].map((value) => <option key={value} value={value}>{value.replace(/\b\w/g, (letter) => letter.toUpperCase())}</option>)}</select></label>
+                      <button type="button" className="avio-native-reset-style" onClick={() => updateProp('backgroundAssetId', '')}>Remove background image</button>
+                    </>
+                  )}
                   <div><CssLengthControl label="Content width" value={String(selectedNode.props.contentWidth ?? '1200px')} onChange={(value) => updateProp('contentWidth', value)} /><small className="avio-native-field-help">The section stays full width; this limits the width of its inner content.</small></div>
                   <button type="button" className="avio-native-add-layout-button" onClick={() => openLayoutPicker(selectedNode.id)}>＋ Add row and columns</button>
                 </>
@@ -2420,8 +2495,80 @@ export function AvioNativeEditor({
                   <NumericRangeControl label="Map height (px)" min={180} max={800} value={Number(selectedNode.props.height ?? 360)} onChange={(value) => updateProp('height', value)} />
                 </>
               )}
-              {selectedNode.type === 'Button' && <><label className="avio-native-field"><span>Button label</span><input value={String(selectedNode.props.label ?? '')} onChange={(event) => updateProp('label', event.target.value)} /></label><label className="avio-native-field"><span>Destination</span><input aria-label="Button destination" value={String(selectedNode.props.url ?? '')} onChange={(event) => updateProp('url', event.target.value)} placeholder="/page, #section, mailto:, tel:, https://" /><small className="avio-native-field-help">Use /page, #section, mailto:name@example.com, tel:+27123456789 or a full https:// URL.</small></label></>}
-              {selectedNode.type === 'Image' && <><button type="button" className="avio-native-site-part" onClick={() => setActivePanel('assets')}>Choose from media library</button><label className="avio-native-field"><span>Image URL</span><input value={String(selectedNode.props.src ?? '')} onChange={(event) => updateProp('src', event.target.value)} /></label><label className="avio-native-field"><span>Alternative text</span><input value={String(selectedNode.props.alt ?? '')} onChange={(event) => updateProp('alt', event.target.value)} /></label></>}
+              {selectedNode.type === 'CallToAction' && (
+                <>
+                  <label className="avio-native-field"><span>Heading</span><input value={String(selectedNode.props.title ?? '')} onChange={(event) => updateProp('title', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Description</span><textarea rows={3} value={String(selectedNode.props.description ?? '')} onChange={(event) => updateProp('description', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Button label</span><input value={String(selectedNode.props.buttonLabel ?? '')} onChange={(event) => updateProp('buttonLabel', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Button destination</span><input value={String(selectedNode.props.buttonUrl ?? '')} onChange={(event) => updateProp('buttonUrl', event.target.value)} placeholder="/page, #section, mailto:, tel:, https://" /></label>
+                  <label className="avio-native-field"><span>Alignment</span><select value={String(selectedNode.props.align ?? 'center')} onChange={(event) => updateProp('align', event.target.value)}><option value="left">Left</option><option value="center">Centre</option></select></label>
+                  <ColorControl label="Background" value={String(selectedNode.props.background ?? '#f3f6fa')} onChange={(value) => updateProp('background', value)} />
+                  <ColorControl label="Text colour" value={String(selectedNode.props.textColor ?? '#172438')} onChange={(value) => updateProp('textColor', value)} />
+                </>
+              )}
+              {selectedNode.type === 'Accordion' && (
+                <>
+                  <label className="avio-native-field"><span>Open one at a time</span><select value={String(selectedNode.props.singleOpen ?? false)} onChange={(event) => updateProp('singleOpen', event.target.value === 'true')}><option value="false">Allow multiple open</option><option value="true">Only one open</option></select></label>
+                  {Array.isArray(selectedNode.props.items) && (selectedNode.props.items as Array<{title: string; body: string}>).map((item, index, items) => (
+                    <div className="avio-native-accordion-editor-item" key={index}>
+                      <label className="avio-native-field"><span>Question {index + 1}</span><input value={item.title ?? ''} onChange={(event) => updateProp('items', items.map((entry, itemIndex) => itemIndex === index ? { ...entry, title: event.target.value } : entry))} /></label>
+                      <label className="avio-native-field"><span>Answer</span><textarea rows={3} value={item.body ?? ''} onChange={(event) => updateProp('items', items.map((entry, itemIndex) => itemIndex === index ? { ...entry, body: event.target.value } : entry))} /></label>
+                      <button type="button" className="avio-native-reset-style" onClick={() => updateProp('items', items.filter((_, itemIndex) => itemIndex !== index))}>Remove question</button>
+                    </div>
+                  ))}
+                  <button type="button" className="avio-native-site-part" onClick={() => updateProp('items', [...(Array.isArray(selectedNode.props.items) ? selectedNode.props.items as Array<{title: string; body: string}> : []), { title: 'New question', body: 'Add an answer.' }])}>＋ Add question</button>
+                </>
+              )}
+              {selectedNode.type === 'PricingTable' && (
+                <>
+                  <label className="avio-native-field"><span>Plan name</span><input value={String(selectedNode.props.title ?? '')} onChange={(event) => updateProp('title', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Price</span><input value={String(selectedNode.props.price ?? '')} onChange={(event) => updateProp('price', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Billing period</span><input value={String(selectedNode.props.billingPeriod ?? '')} onChange={(event) => updateProp('billingPeriod', event.target.value)} placeholder="per month, once-off, per year" /></label>
+                  <label className="avio-native-field"><span>Description</span><textarea rows={2} value={String(selectedNode.props.description ?? '')} onChange={(event) => updateProp('description', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Features (one per line)</span><textarea rows={5} value={Array.isArray(selectedNode.props.features) ? (selectedNode.props.features as string[]).join('\n') : ''} onChange={(event) => updateProp('features', event.target.value.split('\n').slice(0, 20))} /></label>
+                  <label className="avio-native-field"><span>Button label</span><input value={String(selectedNode.props.buttonLabel ?? '')} onChange={(event) => updateProp('buttonLabel', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Button destination</span><input value={String(selectedNode.props.buttonUrl ?? '')} onChange={(event) => updateProp('buttonUrl', event.target.value)} placeholder="/page, #section, mailto:, tel:, https://" /></label>
+                  <label className="avio-native-field"><span>Featured plan</span><select value={String(selectedNode.props.featured ?? false)} onChange={(event) => updateProp('featured', event.target.value === 'true')}><option value="false">No</option><option value="true">Yes</option></select></label>
+                  {selectedNode.props.featured === true && <label className="avio-native-field"><span>Badge text</span><input value={String(selectedNode.props.badgeText ?? 'Popular')} onChange={(event) => updateProp('badgeText', event.target.value)} /></label>}
+                </>
+              )}
+              {selectedNode.type === 'Gallery' && (
+                <>
+                  <button type="button" className="avio-native-site-part" onClick={() => { setActivePanel('assets'); setPanelOpen(true); setInspectorOpen(false); setDesktopPanelCollapsed(false); }}>＋ Add images from media library</button>
+                  <label className="avio-native-field"><span>Columns</span><select value={String(selectedNode.props.columns ?? 3)} onChange={(event) => updateProp('columns', Number(event.target.value))}><option value="2">2 columns</option><option value="3">3 columns</option><option value="4">4 columns</option></select></label>
+                  <NumericRangeControl label="Image gap (px)" min={0} max={48} value={Number(selectedNode.props.gap ?? 16)} onChange={(value) => updateProp('gap', value)} />
+                  <label className="avio-native-field"><span>Image ratio</span><select value={String(selectedNode.props.aspectRatio ?? '4/3')} onChange={(event) => updateProp('aspectRatio', event.target.value)}><option value="auto">Original ratio</option><option value="1/1">Square</option><option value="4/3">4:3</option><option value="16/9">16:9</option></select></label>
+                  {Array.isArray(selectedNode.props.images) && (selectedNode.props.images as Array<{assetId: string; alt: string; caption: string}>).map((item, index, items) => (
+                    <div className="avio-native-gallery-editor-item" key={item.assetId}>
+                      <span>{assetLibrary.find((asset) => asset.id === item.assetId)?.fileName ?? 'Gallery image ' + (index + 1)}</span>
+                      <label className="avio-native-field"><span>Alternative text</span><input value={item.alt ?? ''} onChange={(event) => updateProp('images', items.map((image, imageIndex) => imageIndex === index ? { ...image, alt: event.target.value } : image))} /></label>
+                      <label className="avio-native-field"><span>Caption</span><input value={item.caption ?? ''} onChange={(event) => updateProp('images', items.map((image, imageIndex) => imageIndex === index ? { ...image, caption: event.target.value } : image))} /></label>
+                      <button type="button" className="avio-native-reset-style" onClick={() => updateProp('images', items.filter((_, imageIndex) => imageIndex !== index))}>Remove image</button>
+                    </div>
+                  ))}
+                </>
+              )}
+              {selectedNode.type === 'Testimonial' && (
+                <>
+                  <label className="avio-native-field"><span>Customer quote</span><textarea rows={5} value={String(selectedNode.props.quote ?? '')} onChange={(event) => updateProp('quote', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Customer name</span><input value={String(selectedNode.props.author ?? '')} onChange={(event) => updateProp('author', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Role</span><input value={String(selectedNode.props.role ?? '')} onChange={(event) => updateProp('role', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Company</span><input value={String(selectedNode.props.company ?? '')} onChange={(event) => updateProp('company', event.target.value)} /></label>
+                </>
+              )}
+              {selectedNode.type === 'Button' && (
+                <>
+                  <label className="avio-native-field"><span>Button label</span><input value={String(selectedNode.props.label ?? '')} onChange={(event) => updateProp('label', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Destination</span><input aria-label="Button destination" value={String(selectedNode.props.url ?? '')} onChange={(event) => updateProp('url', event.target.value)} placeholder="/page, #section, mailto:, tel:, https://" /><small className="avio-native-field-help">Use /page, #section, mailto:name@example.com, tel:+27123456789 or a full https:// URL.</small></label>
+                  <details className="avio-native-inspector-advanced">
+                    <summary>Hover colours</summary>
+                    <ColorControl label="Hover background" value={String(selectedNode.props.hoverBackground ?? '')} onChange={(value) => updateProp('hoverBackground', value)} />
+                    <ColorControl label="Hover text colour" value={String(selectedNode.props.hoverTextColor ?? '')} onChange={(value) => updateProp('hoverTextColor', value)} />
+                    <small className="avio-native-field-help">These colours apply on pointer hover and keyboard focus. Leave blank to keep the normal button colours.</small>
+                  </details>
+                </>
+              )}
+              {selectedNode.type === 'Image' && <><button type="button" className="avio-native-site-part" onClick={() => { setActivePanel('assets'); setPanelOpen(true); setInspectorOpen(false); setDesktopPanelCollapsed(false); }}>Choose from media library</button><label className="avio-native-field"><span>Image URL</span><input value={String(selectedNode.props.src ?? '')} onChange={(event) => updateProp('src', event.target.value)} /></label><label className="avio-native-field"><span>Alternative text</span><input value={String(selectedNode.props.alt ?? '')} onChange={(event) => updateProp('alt', event.target.value)} /></label></>}
               <div className="avio-native-inspector-section">
                 <h3>Style · {activeBreakpoint === 'base' ? 'Desktop' : activeBreakpoint === 'tablet' ? 'Tablet' : 'Mobile'}</h3>
                 {activeBreakpoint !== 'base' && <p className="avio-native-inherited-help">Unset values inherit from {activeBreakpoint === 'mobile' ? 'tablet, then desktop' : 'desktop'}. Reset removes this breakpoint override.</p>}
@@ -2495,7 +2642,7 @@ export function AvioNativeEditor({
       {sectionPickerOpen && (
         <div className="avio-native-section-picker-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) { setSectionPickerOpen(false); setSectionInsertIndex(null); } }}>
           <section className="avio-native-section-picker" role="dialog" aria-modal="true" aria-labelledby="avio-section-picker-title">
-            <header><div><span>PAGE BUILDER</span><h2 id="avio-section-picker-title">Add a section</h2><p>Choose a ready-made layout or start with a blank section.</p></div><button type="button" onClick={() => { setSectionPickerOpen(false); setSectionInsertIndex(null); }} aria-label="Close section picker">×</button></header>
+            <header><div><span>{globalPartEditingKind ? 'SITE BUILDER' : 'PAGE BUILDER'}</span><h2 id="avio-section-picker-title">Add a section</h2><p>{globalPartEditingKind ? 'Add a section inside the shared ' + globalPartEditingKind + '. It will appear across this website.' : 'Choose a ready-made layout or start with a blank section.'}</p></div><button type="button" onClick={() => { setSectionPickerOpen(false); setSectionInsertIndex(null); }} aria-label="Close section picker">×</button></header>
             <button type="button" className="avio-native-section-blank" onClick={insertBlankSection}><span className="avio-native-section-blank-icon">＋</span><span><strong>Blank section</strong><small>Start simple and add your own content.</small></span></button>
             <div className="avio-native-section-template-grid">
               {getAvioTemplates('section').map((template) => <button type="button" key={template.id} onClick={() => insertSectionTemplate(template.id)}><span className="avio-native-section-template-preview" aria-hidden="true"><i/><i/><i/><b/></span><strong>{template.name}</strong><small>{template.description}</small></button>)}

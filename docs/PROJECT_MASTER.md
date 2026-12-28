@@ -3579,3 +3579,61 @@ The 28 December read-only source audit confirmed the native AVIO document engine
 - Preview route access is protected by Vercel authentication and the AVIO client portal sign-in; no browser-level editor interaction was completed in the external inspection session.
 - GitHub Actions CI run `52297703358` failed before the job exposed any steps. The job log endpoint returned 404 because no downloadable log blob exists. A retry reproduced the same pre-step failure.
 - Unit/regression and Playwright suites therefore remain unverified. Keep PR #158 in draft; do not merge or deploy to production until GitHub Actions execution is restored and browser acceptance tests pass.
+
+
+## Website Studio follow-up implementation — 28 December 2026 (WEB-08)
+
+**Active branch:** `feat/website-studio-professional-builder-2026-12-28`  
+**Pull request:** [#159 — global header/footer layout editing and design controls](https://github.com/netignitespace-design/AVIOCLOUD/pull/159)  
+**Current implementation commit:** `56f8b5a166f4ff080f1f76f352e5112fe8444fa3`
+
+- Added a direct **Add section or layout** action while editing a shared global header/footer. It inserts blank or templated sections into the global Navigation/Footer content slot, never beside the temporary PageRoot wrapper.
+- Added site-scoped section background image selection from the website media library, with cover/contain and focal-position settings. The renderer uses the existing asset resolver and asset deletion guards now account for background references in page and global-part documents.
+- Added button hover background/text colour controls, validated hex values, visible keyboard focus, and reduced-motion-aware transitions. Normal button styles remain controlled by the responsive style inspector.
+- Added/updated renderer and asset-lifecycle regression assertions and Playwright coverage for creating a nested section/two-column layout inside a global header.
+- No database migration, production data change, provider/DNS/payment change, secret exposure, or production deployment.
+
+**Validation checkpoint:** Vercel preview deployment `dpl_4fyvHv7vhLkvjCQumqQPm6xRpbXP` for exact head commit `56f8b5a166f4ff080f1f76f352e5112fe8444fa3` reached READY. The build executed `tsc --noEmit && vite build` successfully. GitHub Actions runs `52311410870` (CI) and `52311410858` (encrypted-backup validation) failed before exposing any job steps; both were rerun and failed the same way, and the job-log endpoint returned no downloadable log blob. Unit/regression and Playwright execution are therefore not confirmed. Keep PR #159 in draft and do not merge or deploy to production until the GitHub Actions runner issue is resolved and browser/regression validation passes.
+
+
+## Website Studio and app-shell performance follow-up — 28 December 2026
+
+- The latest Website Studio feature batch is in draft PR #159. It includes global section insertion, site-scoped section image backgrounds, button hover/focus styling, Call to action and Testimonial modules.
+- Vercel preview deployment `dpl_AX5Mi615jUJ3cqFehv1vRe51Cdth` for commit `6bfbc6d647fb0e393527a9025af1f3ce1619aa9e` reached READY; `tsc --noEmit && vite build` completed successfully.
+- Replaced the app shell's JavaScript motion runtime with a lightweight CSS route transition that honours `prefers-reduced-motion`. The Vercel preview build reduced the main JS chunk from 618.73 kB (179.27 kB gzip) to 493.36 kB (138.28 kB gzip), a 125.37 kB / 40.99 kB gzip reduction. The main chunk is now below Vite's 500 kB warning threshold; the full build completed successfully.
+- GitHub Actions CI and encrypted-backup validation continue to fail before job steps/logs are available. Unit/regression and Playwright suites remain unverified; no production release is authorised by this workstream.
+
+
+### WEB-08 — Gallery module and current validation checkpoint (28 December 2026)
+
+- Added a responsive Gallery content module with 2–4 columns, image spacing, original/square/4:3/16:9 ratios, and mobile/tablet layout changes.
+- Gallery images are selected from the active website's media library; each item supports alt text and captions. Duplicate assets are blocked within one gallery.
+- Asset lifecycle checks now include Section background and Gallery references in both page documents and global site parts, preventing deletion of referenced images.
+- Accessibility diagnostics flag missing Gallery image alt text. Performance diagnostics count Gallery image bytes and flag oversized files.
+- Added renderer assertions for Gallery asset resolution, alt text, caption rendering and deletion protection, plus diagnostics assertions for missing alt text and large gallery images.
+- Fixed Gallery registry/renderer typing after the first preview build exposed strict TypeScript errors; the corrected source passes the subsequent Vercel build.
+
+**Validation:** Vercel preview deployment `dpl_EGNmBAa6e6VnuzLmDZ9YdSVGwir4` for commit `2ac2f57a8c692bc1a05d51c206727bfaabad2643` reached READY. The build command `tsc --noEmit && vite build` completed successfully. Main JavaScript remains 493.36 kB minified (138.27 kB gzip), below the 500 kB warning threshold. GitHub Actions runs `52313510817` (CI) and `52313510857` (encrypted-backup validation) failed before any steps/logs were available. Regression and Playwright suites remain unverified. PR #159 remains draft; no production deployment.
+
+
+### WEB-08 — regression and browser-validation checkpoint (28 December 2026)
+
+- Added `test:website-studio` to run the Website Studio document contract, archive lifecycle, native engine/commands, renderer, export, diagnostics and reusable-section suites.
+- Added `test:e2e:website-studio` as a focused Playwright command for the Website Studio browser spec.
+- Ran all eight targeted unit/regression groups in a temporary Vercel preview build. All eight reported PASS, including Gallery rendering, asset deletion protection, missing-alt diagnostics and large-image performance checks.
+- Attempted the 21-test Playwright Website Studio spec in the Vercel build environment. Chromium downloaded, but browser processes closed during launch because the build image lacks required OS libraries. `playwright install --with-deps` cannot install them because `apt-get` is not available in that environment. Browser assertions were therefore not executed.
+- Restored the normal package build command to `tsc --noEmit && vite build`. The two test scripts remain available; no temporary test/browser install command remains in the production build.
+- Final normal preview deployment `dpl_6BjRwaB1pgyniWRSzo6ojuBrRnex` for source commit `b8c541361de4bccfe41d4d8f1fed852f49e84c26` reached READY. TypeScript and Vite production build passed; main JS remains 493.36 kB (138.27 kB gzip).
+- GitHub Actions CI and encrypted-backup validation continue to fail before job steps/logs are available. PR #159 remains draft and has not been merged or deployed to production.
+
+
+### WEB-08 — Accordion and Pricing table modules (28 December 2026)
+
+- Added an Accordion module with up to 20 editable question/answer items. It uses native details/summary elements and supports independent or single-open behaviour.
+- Added a Pricing table module with plan name, price, billing period, description, feature list, validated action URL, and optional featured badge.
+- Added both modules to the Content blocks panel, inspector editing, registry validation, responsive renderer and styles.
+- Added renderer assertions for accessible disclosure markup, question text, pricing content, feature list and featured badge.
+- Fixed two missing boolean-validator references found by the targeted regression suite and corrected the test fixture to include its existing CTA/Testimonial nodes.
+- The full eight-group Website Studio regression suite then passed on the source commit. The normal build command was restored and the final preview build completed successfully.
+
+**Validation:** Preview deployment `dpl_761BdGPy5SR79VSbGrN8J4aBnjd2` for commit `4211ff365997888b277d4b817cab813fe87b6f03` reached READY with the normal command `tsc --noEmit && vite build`. The main JS bundle is 493.36 kB (138.29 kB gzip). All eight targeted regression groups passed on the same source code in temporary test mode. Browser-level Playwright remains blocked by unavailable OS browser dependencies in Vercel; GitHub Actions jobs still fail before job steps/logs. Package build command is restored; test scripts remain available. PR #159 remains draft, not merged or deployed to production.

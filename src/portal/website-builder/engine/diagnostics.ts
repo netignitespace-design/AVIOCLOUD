@@ -85,6 +85,22 @@ export function analyzeAvioAccessibility(document: AvioPageDocument): AvioStudio
       });
     }
 
+    if (node.type === 'Gallery' && Array.isArray(node.props.images)) {
+      node.props.images.forEach((item, index) => {
+        const alt = item && typeof item === 'object' ? (item as Record<string, unknown>).alt : '';
+        if (typeof alt !== 'string' || !alt.trim()) {
+          issues.push({
+            id: 'gallery-image-alt:' + node.id + ':' + index,
+            category: 'accessibility',
+            severity: 'high',
+            title: 'Gallery image needs alternative text',
+            message: 'Add a short description for each gallery image so screen-reader users understand its content.',
+            nodeId: node.id,
+          });
+        }
+      });
+    }
+
     if (node.type === 'Button' && !stringProp(node, 'label')) {
       issues.push({
         id: 'button-label:' + node.id,
@@ -215,6 +231,28 @@ export function analyzeAvioPerformance(document: AvioPageDocument, assets: reado
     deepestLevel = Math.max(deepestLevel, depth);
     if (node.type === 'VideoEmbed') videoCount += 1;
     if (node.type === 'MapEmbed') mapCount += 1;
+
+    if (node.type === 'Gallery' && Array.isArray(node.props.images)) {
+      node.props.images.forEach((item, index) => {
+        const assetId = item && typeof item === 'object' && typeof (item as Record<string, unknown>).assetId === 'string'
+          ? String((item as Record<string, unknown>).assetId)
+          : '';
+        const asset = assetId ? assetById.get(assetId) : undefined;
+        if (asset) {
+          totalReferencedAssetBytes += asset.sizeBytes;
+          if (asset.sizeBytes >= 5_000_000) {
+            issues.push({
+              id: 'large-gallery-image:' + node.id + ':' + index,
+              category: 'performance',
+              severity: 'high',
+              title: 'Large gallery image file',
+              message: asset.fileName + ' is ' + (asset.sizeBytes / 1_000_000).toFixed(1) + ' MB. Compress or replace it with a smaller WebP/AVIF version.',
+              nodeId: node.id,
+            });
+          }
+        }
+      });
+    }
 
     if (node.type === 'Image') {
       const assetId = stringProp(node, 'assetId');
