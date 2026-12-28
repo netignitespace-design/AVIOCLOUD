@@ -363,7 +363,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await destination.fill('#contact');
 
     await page.getByRole('button', { name: 'Preview website' }).click();
-    const anchorButton = page.getByRole('link', { name: 'Jump to contact', exact: true });
+    const anchorButton = page.getByRole('dialog', { name: 'Website draft preview' }).getByRole('link', { name: 'Jump to contact', exact: true });
     await expect(anchorButton).toHaveAttribute('href', '#contact');
     await anchorButton.click();
     await expect(page.locator('.avio-native-preview-notice')).toHaveCount(0);
