@@ -920,7 +920,6 @@ test('native inspector exposes editable properties for layout and content compon
   await expect(page.getByLabel('Divider colour color picker')).toBeVisible();
   await page.getByLabel('Divider colour', { exact: true }).fill('#334455');
   await expect(page.getByLabel('Divider colour color picker')).toHaveValue('#334455');
-  await page.getByRole('tab', { name: 'Layout' }).click();
   const dividerThickness = page.getByRole('spinbutton', { name: 'Divider thickness (px)' });
   const dividerThicknessSlider = page.getByRole('slider', { name: 'Divider thickness (px) slider' });
   await expect(dividerThickness).toHaveValue('1');
