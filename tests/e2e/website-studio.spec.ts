@@ -561,7 +561,7 @@ test('native page save keeps edits unsaved when another session wins the revisio
 
 test('homepage and page-order actions refuse unsaved changes and run after save', async ({ page }) => {
   const { requests, getPages } = await installWebsiteStudioMocks(page);
-  await page.goto('/portal/website/studio/native-lab');
+  await page.goto('/portal/website/studio');
 
   await openStudioTool(page, 'Content blocks');
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
