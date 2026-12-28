@@ -670,7 +670,8 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Column' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-column')).toHaveCount(1);
   await openStudioTool(page, 'Content blocks');
-  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
+  const globalHeadingBlock = page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).first();
+  await globalHeadingBlock.dragTo(page.locator('.avio-native-column'));
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('Your heading');
   await page.locator('.avio-native-canvas-scroll .avio-native-navigation__brand').click();
   await page.getByLabel('Navigation brand name').fill('AVIO Global Header');
