@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "e2e": "npm install --no-save --package-lock=false @playwright/test && npx playwright install chromium && npx playwright test",
+    "e2e": "npm install --no-save --package-lock=false @playwright/test && npx playwright install --with-deps chromium && npx playwright test",
     "build": "bun run e2e && bun run test && tsc --noEmit && vite build",
     "preview": "vite preview",
     "start": "node server.ts",
