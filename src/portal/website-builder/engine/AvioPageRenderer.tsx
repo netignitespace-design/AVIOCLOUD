@@ -10,6 +10,7 @@ import { getAvioComponent } from './registry.js';
 export type AvioPageRendererProps = {
   document: AvioPageDocument;
   interactive?: boolean;
+  previewMode?: boolean;
   selectedNodeId?: string | null;
   onSelectNode?: (nodeId: string) => void;
   resolveAsset?: (assetId: string) => string | undefined;
@@ -247,11 +248,12 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const description = stringProp(node, 'description');
       const submitLabel = stringProp(node, 'submitLabel', 'Send enquiry');
       const serviceLabel = stringProp(node, 'serviceLabel', 'Website enquiry');
+      const disableSubmission = interactive || previewMode;
       return (
         <section {...common} className="avio-native-contact-form">
           {title && <h2>{title}</h2>}
           {description && <p>{description}</p>}
-          <form action={endpoint} method="POST" acceptCharset="UTF-8">
+          <form action={disableSubmission ? undefined : endpoint} method="POST" acceptCharset="UTF-8" onSubmit={disableSubmission ? (event) => event.preventDefault() : undefined}>
             <input type="hidden" name="requestedService" value={serviceLabel} />
             <input type="hidden" name="sourcePage" value={stringProp(node, "sourcePage")} />
             <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="avio-native-contact-form__honeypot" />
@@ -278,7 +280,8 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
                 </label>
               );
             })}
-            <button type="submit" className="avio-native-button avio-native-button--primary">{submitLabel}</button>
+            <button type="submit" className="avio-native-button avio-native-button--primary" disabled={disableSubmission}>{submitLabel}</button>
+            {disableSubmission && <p className="avio-native-contact-form__preview-note" role="note">{previewMode ? 'Form submissions are disabled in draft preview.' : 'Form submissions are disabled in the editor.'}</p>}
           </form>
         </section>
       );
@@ -382,6 +385,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
 export function AvioPageRenderer({
   document,
   interactive = false,
+  previewMode = false,
   selectedNodeId = null,
   onSelectNode,
   resolveAsset,
