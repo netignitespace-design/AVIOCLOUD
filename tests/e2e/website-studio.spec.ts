@@ -350,6 +350,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.getByLabel('HTML anchor ID').fill('contact');
     await openStudioTool(page, 'Content blocks');
     await page.locator('.avio-native-add-groups button').filter({ hasText: 'Button' }).click();
+    await page.getByLabel('Button label').fill('Jump to contact');
     const destination = page.getByLabel('Button destination');
     await expect(destination).toHaveValue('#contact');
     await destination.fill('mailto:hello@example.com');
@@ -357,7 +358,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await destination.fill('#contact');
 
     await page.getByRole('button', { name: 'Preview website' }).click();
-    const anchorButton = page.locator('.avio-native-preview-body a.avio-native-button');
+    const anchorButton = page.getByRole('link', { name: 'Jump to contact', exact: true });
     await expect(anchorButton).toHaveAttribute('href', '#contact');
     await anchorButton.click();
     await expect(page.locator('.avio-native-preview-notice')).toHaveCount(0);
