@@ -539,8 +539,9 @@ test('native inspector exposes editable properties for layout and content compon
   await expect.poll(() => grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(2);
 
   await addBlock('Flex');
-  await page.locator('.avio-native-inspector-advanced summary').click();
-  await page.getByRole('textbox', { name: 'Flex direction', exact: true }).fill('column');
+  await expect(page.getByLabel('Direction')).toBeVisible();
+  await expect(page.getByPlaceholder('row or column')).toBeVisible();
+  await page.getByPlaceholder('row or column').fill('column');
   await expect(page.locator('.avio-native-flex').last()).toHaveCSS('flex-direction', 'column');
 
   await addBlock('Spacer');
