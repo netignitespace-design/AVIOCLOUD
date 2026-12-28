@@ -3478,5 +3478,6 @@ Playwright coverage now checks that all page layouts, section templates and comp
 
 - Section, Container and Contact form components expose a validated `anchorId` property, rendered as a DOM id only when it matches the safe identifier format.
 - Contact forms default to `contact`, so the builder's common `#contact` calls to action have a real destination by default.
+- Contact form is directly insertable from the Content blocks panel, rather than being available only through prebuilt section templates.
 - The inspector explains how to create a target and link to it. Browser coverage verifies a button anchor points to an actual section ID.
 - Anchor IDs are optional on Section and Container and do not require a document schema version or database migration.
