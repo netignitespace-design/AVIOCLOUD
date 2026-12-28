@@ -15,6 +15,7 @@ import { createEmptyAvioPageDocument, validateAvioPageDocument } from './documen
 import type { AvioAsset, AvioNode, AvioPageDocument, AvioResponsiveStyles, AvioSiteManifest, AvioSiteTheme, AvioStyleProperty, JsonValue } from './types';
 import { filterAvioAssets, isAvioAssetInUse, validateAvioAsset, validateAvioAssetFile } from './assets';
 import { validateAvioSiteTheme } from './theme';
+import { applyAvioStylePreset, createAvioStylePreset, readAvioStylePresets } from './stylePresets';
 import { analyzeAvioAccessibility, analyzeAvioDesign, analyzeAvioPerformance } from './diagnostics';
 import { cloneAvioSavedSection, createAvioSavedSection, readAvioSavedSections } from './reusableSections';
 import {
@@ -398,6 +399,7 @@ export function AvioNativeEditor({
   latestSiteManifestRef.current = siteManifest;
   const theme = siteManifest.theme;
   const savedSections = React.useMemo(() => readAvioSavedSections(siteManifest.settings), [siteManifest.settings]);
+  const stylePresets = React.useMemo(() => readAvioStylePresets(siteManifest.settings), [siteManifest.settings]);
   const historyRef = React.useRef<AvioDocumentHistory | null>(null);
   if (!historyRef.current) historyRef.current = new AvioDocumentHistory(document);
   const [selectedId, setSelectedId] = React.useState<string | null>(document.rootNodeId);
@@ -415,6 +417,7 @@ export function AvioNativeEditor({
   const [collapsedLayerIds, setCollapsedLayerIds] = React.useState<Set<string>>(() => new Set());
   const [blockSearch, setBlockSearch] = React.useState('');
   const [savedSectionName, setSavedSectionName] = React.useState('');
+  const [stylePresetName, setStylePresetName] = React.useState('');
   const [viewport, setViewport] = React.useState<NativeViewport>('desktop');
   const [activeBreakpoint, setActiveBreakpoint] = React.useState<'base' | 'tablet' | 'mobile'>('base');
   const [zoom, setZoom] = React.useState(1);
@@ -1369,6 +1372,71 @@ export function AvioNativeEditor({
     const validation = validateAvioSiteManifest(siteManifest);
     return validation.issues.filter((item) => item.path.startsWith('$.settings'));
   }, [siteManifest]);
+
+  const saveStylePreset = () => {
+    if (!selectedNode || selectedNode.type === 'PageRoot' || selectedNode.meta?.locked) return;
+    const name = stylePresetName.trim();
+    if (!name) {
+      setSaveError('Enter a name for this style preset.');
+      return;
+    }
+    setSiteManifest((currentSite) => {
+      try {
+        const presets = readAvioStylePresets(currentSite.settings);
+        const existing = presets.find((preset) => preset.componentType === selectedNode.type && preset.name.toLowerCase() === name.toLowerCase());
+        if (!existing && presets.length >= 40) throw new Error('This website already has 40 style presets. Remove an unused preset before adding another.');
+        const nextPreset = createAvioStylePreset(selectedNode, name, existing?.id ?? makeId());
+        const nextPresets = existing
+          ? presets.map((preset) => preset.id === existing.id ? nextPreset : preset)
+          : [...presets, nextPreset];
+        const nextSite = { ...currentSite, settings: { ...currentSite.settings, stylePresets: nextPresets } };
+        const validation = validateAvioSiteManifest(nextSite);
+        if (!validation.valid) throw new Error(validation.issues.map((item) => item.message).join(' '));
+        setSaveError('');
+        setAutosavePaused(false);
+        setStatus('Unsaved changes');
+        setStylePresetName('');
+        return nextSite;
+      } catch (error) {
+        setSaveError(error instanceof Error ? error.message : 'Unable to save this style preset.');
+        return currentSite;
+      }
+    });
+  };
+
+  const applyStylePreset = (presetId: string) => {
+    if (!selectedNode || selectedNode.meta?.locked) return;
+    const preset = stylePresets.find((item) => item.id === presetId);
+    if (!preset || preset.componentType !== selectedNode.type) return;
+    const styles = applyAvioStylePreset(preset);
+    const commands: AvioCommand[] = (['base', 'tablet', 'mobile'] as const).map((breakpoint) => ({
+      type: 'set-styles',
+      nodeId: selectedNode.id,
+      breakpoint,
+      styles: styles[breakpoint] ?? null,
+    }));
+    commit({ type: 'batch', commands }, 'Apply ' + preset.name + ' style preset');
+    setInspectorTab('style');
+  };
+
+  const removeStylePreset = (presetId: string) => {
+    setSiteManifest((currentSite) => {
+      const presets = readAvioStylePresets(currentSite.settings);
+      const nextSite = {
+        ...currentSite,
+        settings: { ...currentSite.settings, stylePresets: presets.filter((preset) => preset.id !== presetId) },
+      };
+      const validation = validateAvioSiteManifest(nextSite);
+      if (!validation.valid) {
+        setSaveError(validation.issues.map((item) => item.message).join(' '));
+        return currentSite;
+      }
+      setSaveError('');
+      setAutosavePaused(false);
+      setStatus('Unsaved changes');
+      return nextSite;
+    });
+  };
 
   const updateThemeToken = (group: 'colors' | 'typography' | 'spacing' | 'radii' | 'shadows' | 'contentWidths', key: string, value: string) => {
     setSiteManifest((currentSite) => {
@@ -2828,6 +2896,28 @@ export function AvioNativeEditor({
                   {renderStyleField('Border', 'border', '1px solid #e2e8f0')}
                   {renderStyleField('Corner radius', 'borderRadius', 'e.g. 12px')}
                   {renderStyleField('Shadow', 'boxShadow', 'e.g. 0 8px 24px rgba(0,0,0,.12)')}
+                  <div className="avio-native-inspector-section">
+                    <h3>Reusable style presets</h3>
+                    <p className="avio-native-field-help">Save this element's desktop, tablet and mobile styling for reuse on other elements of the same type on this website.</p>
+                    <label className="avio-native-field">
+                      <span>Preset name</span>
+                      <input value={stylePresetName} onChange={(event) => setStylePresetName(event.target.value)} placeholder="e.g. Primary heading" maxLength={60} />
+                    </label>
+                    <button type="button" className="avio-native-add-layout-button" onClick={saveStylePreset} disabled={!siteManifestEnabled || !stylePresetName.trim() || selectedNode.meta?.locked || selectedNode.type === 'PageRoot'}>
+                      Save as reusable preset
+                    </button>
+                    <div className="avio-native-style-preset-list">
+                      {stylePresets.filter((preset) => preset.componentType === selectedNode.type).map((preset) => (
+                        <div className="avio-native-style-preset-row" key={preset.id}>
+                          <button type="button" onClick={() => applyStylePreset(preset.id)} disabled={Boolean(selectedNode.meta?.locked)}>{preset.name}</button>
+                          <button type="button" className="avio-native-style-preset-remove" onClick={() => removeStylePreset(preset.id)} aria-label={'Remove style preset ' + preset.name} title="Remove preset">×</button>
+                        </div>
+                      ))}
+                      {stylePresets.filter((preset) => preset.componentType === selectedNode.type).length === 0 && (
+                        <small className="avio-native-field-help">No saved presets for this element type yet.</small>
+                      )}
+                    </div>
+                  </div>
                 </div>
               )}
               {inspectorTab === 'advanced' && (
