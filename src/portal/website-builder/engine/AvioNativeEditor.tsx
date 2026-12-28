@@ -238,20 +238,32 @@ function defaultNode(type: string): AvioNode | null {
 }
 
 function findInsertionTarget(document: AvioPageDocument, selectedNodeId: string | null, type: string) {
-  const candidates: AvioNode[] = [];
-  if (selectedNodeId && document.nodes[selectedNodeId]) candidates.push(document.nodes[selectedNodeId]);
+  const candidates: Array<{ node: AvioNode; selectedSlot?: string }> = [];
+  const selectedNode = selectedNodeId ? document.nodes[selectedNodeId] : undefined;
+  if (selectedNode) candidates.push({ node: selectedNode });
+
   if (selectedNodeId) {
     for (const parent of Object.values(document.nodes)) {
-      if (Object.values(parent.slots).some((ids) => ids.includes(selectedNodeId))) candidates.push(parent);
+      const selectedSlot = Object.entries(parent.slots).find(([, ids]) => ids.includes(selectedNodeId))?.[0];
+      if (selectedSlot) candidates.push({ node: parent, selectedSlot });
     }
   }
+
   const root = document.nodes[document.rootNodeId];
-  if (root && !candidates.some((node) => node.id === root.id)) candidates.push(root);
+  if (root && !candidates.some((candidate) => candidate.node.id === root.id)) candidates.push({ node: root });
+
   for (const candidate of candidates) {
-    const definition = getAvioComponent(candidate.type);
+    const definition = getAvioComponent(candidate.node.type);
     if (!definition) continue;
     for (const [slotName, slot] of Object.entries(definition.slots)) {
-      if (slot.accepts.includes(type)) return { parentId: candidate.id, slot: slotName, index: candidate.slots[slotName]?.length ?? 0 };
+      if (!slot.accepts.includes(type)) continue;
+      const children = candidate.node.slots[slotName] ?? [];
+      const selectedIndex = candidate.selectedSlot === slotName ? children.indexOf(selectedNodeId ?? '') : -1;
+      return {
+        parentId: candidate.node.id,
+        slot: slotName,
+        index: selectedIndex >= 0 ? selectedIndex + 1 : children.length,
+      };
     }
   }
   return null;
