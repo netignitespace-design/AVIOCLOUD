@@ -3454,3 +3454,15 @@ Playwright coverage now checks that all page layouts, section templates and comp
 
 - The Media Library now detects when an Image component is selected and explicitly explains that choosing an asset replaces that image without changing the page layout. When no image is selected, it explains that choosing an asset inserts a new image into a compatible section.
 - Asset actions expose matching accessible labels and visible replacement/insert hints. Contract coverage protects the distinction.
+
+
+
+## Website Studio layout style precedence — 28 December 2026
+
+**Workstream:** WEB-09 — Make advanced layout controls effective on Grid, Stack and Flex  
+**Review:** PR #135
+
+- Grid, Stack and Flex renderers now honor base style overrides before falling back to component defaults. Advanced grid-template columns, flex direction/wrapping, alignment, display and gap controls therefore affect the actual canvas and published renderer output.
+- Grid exposes its component-level gap setting alongside the existing column-count control.
+- Browser coverage verifies Grid gap, advanced grid-template columns and Flex direction using computed layout styles.
+- No schema version, database migration, production data or provider configuration change is required.
