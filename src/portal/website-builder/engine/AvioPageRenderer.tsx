@@ -556,7 +556,7 @@ function SectionSpacingHandle({ nodeId, edge, onCommit }: {
   );
 }
 
-function childNodes(node: AvioNode, document: AvioPageDocument, slotName: string, nodeIndexes: Map<string, number>, selectedNodeId?: string | null, resolveAsset?: (assetId: string) => string | undefined, editProps?: Pick<AvioPageRendererProps, 'editing' | 'onInlineEditChange' | 'onInlineEditCommit' | 'onInlineEditCancel' | 'previewMode' | 'onInsertRowAt' | 'onResizeColumn' | 'onResizeGrid' | 'onSpacingChange'>, interactive = false, dropTarget?: { nodeId: string; position: 'inside' | 'before' | 'after'; axis?: 'horizontal' | 'vertical' } | null): ReactNode[] {
+function childNodes(node: AvioNode, document: AvioPageDocument, slotName: string, nodeIndexes: Map<string, number>, selectedNodeId?: string | null, resolveAsset?: (assetId: string) => string | undefined, editProps?: Pick<AvioPageRendererProps, 'editing' | 'onInlineEditChange' | 'onInlineEditCommit' | 'onInlineEditCancel' | 'previewMode' | 'onInsertRowAt' | 'onResizeColumn' | 'onResizeGrid' | 'onSpacingChange' | 'protectedNodeIds'>, interactive = false, dropTarget?: { nodeId: string; position: 'inside' | 'before' | 'after'; axis?: 'horizontal' | 'vertical' } | null): ReactNode[] {
   return (node.slots[slotName] ?? []).map((id) => {
     const child = document.nodes[id];
     return child ? <AvioNodeView key={id} node={child} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} {...editProps} interactive={interactive} dropTarget={dropTarget} /> : null;
@@ -596,9 +596,10 @@ type NodeViewProps = {
   onResizeColumn?: AvioPageRendererProps['onResizeColumn'];
   onResizeGrid?: AvioPageRendererProps['onResizeGrid'];
   onSpacingChange?: AvioPageRendererProps['onSpacingChange'];
+  protectedNodeIds?: string[];
 };
 
-function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsset, editing, previewMode = false, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, interactive = false, dropTarget, onInsertSectionAt, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange }: NodeViewProps) {
+function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsset, editing, previewMode = false, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, interactive = false, dropTarget, onInsertSectionAt, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange, protectedNodeIds }: NodeViewProps) {
   const common = {
     'data-avio-node-id': node.id,
     'data-avio-node-index': nodeIndexes.get(node.id),
@@ -620,7 +621,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
             if (!child) return null;
             return (
               <React.Fragment key={childId}>
-                <AvioNodeView node={child} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} editing={editing} previewMode={previewMode} onInlineEditChange={onInlineEditChange} onInlineEditCommit={onInlineEditCommit} onInlineEditCancel={onInlineEditCancel} interactive={interactive} dropTarget={dropTarget} onInsertRowAt={onInsertRowAt} onResizeColumn={onResizeColumn} onResizeGrid={onResizeGrid} onSpacingChange={onSpacingChange} />
+                <AvioNodeView node={child} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} editing={editing} previewMode={previewMode} onInlineEditChange={onInlineEditChange} onInlineEditCommit={onInlineEditCommit} onInlineEditCancel={onInlineEditCancel} interactive={interactive} dropTarget={dropTarget} onInsertRowAt={onInsertRowAt} onResizeColumn={onResizeColumn} onResizeGrid={onResizeGrid} onSpacingChange={onSpacingChange} protectedNodeIds={protectedNodeIds} />
                 {interactive && onInsertSectionAt && child.type !== 'Footer' && <button type="button" className="avio-native-section-insert" onClick={() => onInsertSectionAt(index + 1)} aria-label="Add section here"><span>＋</span><span>Add section</span></button>}
               </React.Fragment>
             );
@@ -649,9 +650,9 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
           } : {}),
         }}>
           <div className="avio-native-section__inner" style={{ width: '100%', minWidth: 0, maxWidth: stringProp(node, 'contentWidth', '1200px'), marginInline: 'auto' }}>
-            {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange }, interactive, dropTarget)}
+            {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange, protectedNodeIds }, interactive, dropTarget)}
             {interactive && onInsertRowAt && <button type="button" className="avio-native-layout-insert" onClick={(event) => { event.stopPropagation(); onInsertRowAt(node.id); }} aria-label="Add columns to section" title="Add columns"><span aria-hidden="true">＋</span></button>}
-            {interactive && onSpacingChange && <>
+            {interactive && onSpacingChange && !protectedNodeIds?.includes(node.id) && <>
               <SectionSpacingHandle nodeId={node.id} edge="top" onCommit={onSpacingChange} />
               <SectionSpacingHandle nodeId={node.id} edge="bottom" onCommit={onSpacingChange} />
             </>}
@@ -664,7 +665,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const isGrid = styles.display === 'grid';
       return (
         <div {...common} id={stringProp(node, 'anchorId') || undefined} data-avio-mobile-grid={node.styles?.mobile?.gridTemplateColumns ? 'true' : undefined} className={`avio-native-container${isGrid ? ' avio-native-grid-layout' : ''}`} style={{ width: '100%', minWidth: 0, maxWidth: stringProp(node, 'maxWidth', '1200px'), marginInline: 'auto', ...styles, ...(isGrid ? { position: styles.position ?? 'relative' } : {}) }}>
-          {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange }, interactive, dropTarget)}
+          {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange, protectedNodeIds }, interactive, dropTarget)}
           {interactive && isGrid && onResizeGrid && !node.meta?.locked && <GridResizeHandles nodeId={node.id} onResize={onResizeGrid} />}
         </div>
       );
@@ -674,7 +675,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const align = stringProp(node, 'align', 'stretch');
       const alignItems = align === 'start' ? 'flex-start' : align === 'end' ? 'flex-end' : align === 'center' ? 'center' : 'stretch';
       const styles = baseStyle(node);
-      return <div {...common} data-avio-mobile-direction={node.styles?.mobile?.flexDirection ? 'custom' : undefined} className="avio-native-row" style={{ ...styles, display: styles.display ?? 'flex', flexDirection: styles.flexDirection ?? 'row', flexWrap: styles.flexWrap ?? (node.props.wrap === false ? 'nowrap' : 'wrap'), gap: styles.gap ?? gap as CSSProperties['gap'], alignItems: styles.alignItems ?? alignItems }}>{childNodes(node, document, 'columns', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange }, interactive, dropTarget)}</div>;
+      return <div {...common} data-avio-mobile-direction={node.styles?.mobile?.flexDirection ? 'custom' : undefined} className="avio-native-row" style={{ ...styles, display: styles.display ?? 'flex', flexDirection: styles.flexDirection ?? 'row', flexWrap: styles.flexWrap ?? (node.props.wrap === false ? 'nowrap' : 'wrap'), gap: styles.gap ?? gap as CSSProperties['gap'], alignItems: styles.alignItems ?? alignItems }}>{childNodes(node, document, 'columns', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange, protectedNodeIds }, interactive, dropTarget)}</div>;
     }
     case 'Column': {
       const styles = baseStyle(node);
@@ -687,7 +688,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const isGrid = styles.display === 'grid';
       return (
         <div {...common} data-avio-mobile-width={node.styles?.mobile?.width ? 'custom' : undefined} data-avio-mobile-grid={node.styles?.mobile?.gridTemplateColumns ? 'true' : undefined} className={`avio-native-column${isGrid ? ' avio-native-grid-layout' : ''}`} style={{ ...styles, flex: width && width !== 'auto' ? '0 1 ' + width : '1 1 0', minWidth: 0, ...(isGrid ? { position: styles.position ?? 'relative' } : {}) }}>
-          {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange }, interactive, dropTarget)}
+          {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange, protectedNodeIds }, interactive, dropTarget)}
           {interactive && isGrid && onResizeGrid && !node.meta?.locked && <GridResizeHandles nodeId={node.id} onResize={onResizeGrid} />}
           {interactive && onResizeColumn && nextColumn?.type === 'Column' && !node.meta?.locked && !nextColumn.meta?.locked && <ColumnResizeHandle nodeId={node.id} nextNodeId={nextColumn.id} onResize={onResizeColumn} />}
         </div>
@@ -699,7 +700,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const align = stringProp(node, 'align', 'stretch');
       const alignItems = align === 'start' ? 'flex-start' : align === 'end' ? 'flex-end' : align === 'center' ? 'center' : 'stretch';
       const styles = baseStyle(node);
-      return <div {...common} className="avio-native-stack" style={{ ...styles, display: styles.display ?? 'flex', flexDirection: styles.flexDirection ?? direction as CSSProperties['flexDirection'], gap: styles.gap ?? gap as CSSProperties['gap'], alignItems: styles.alignItems ?? alignItems, ...(node.meta?.hidden ? { display: 'none' } : {}) }}>{childNodes(node, document, 'items', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange }, interactive, dropTarget)}</div>;
+      return <div {...common} className="avio-native-stack" style={{ ...styles, display: styles.display ?? 'flex', flexDirection: styles.flexDirection ?? direction as CSSProperties['flexDirection'], gap: styles.gap ?? gap as CSSProperties['gap'], alignItems: styles.alignItems ?? alignItems, ...(node.meta?.hidden ? { display: 'none' } : {}) }}>{childNodes(node, document, 'items', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange, protectedNodeIds }, interactive, dropTarget)}</div>;
     }
     case 'Grid': {
       const columns = Math.min(6, Math.max(1, Math.round(numberProp(node, 'columns', 3))));
@@ -708,7 +709,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const styles = baseStyle(node);
       return (
         <div {...common} data-avio-mobile-grid={hasMobileGridOverride ? 'true' : undefined} className="avio-native-grid" style={{ ...styles, position: styles.position ?? 'relative', display: styles.display ?? 'grid', gridTemplateColumns: styles.gridTemplateColumns ?? `repeat(${columns}, minmax(0, 1fr))`, gap: styles.gap ?? gap as CSSProperties['gap'], ...(node.meta?.hidden ? { display: 'none' } : {}) }}>
-          {childNodes(node, document, 'items', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange }, interactive, dropTarget)}
+          {childNodes(node, document, 'items', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange, protectedNodeIds }, interactive, dropTarget)}
           {interactive && onResizeGrid && !node.meta?.locked && <GridResizeHandles nodeId={node.id} onResize={onResizeGrid} />}
         </div>
       );
@@ -721,7 +722,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const alignItems = align === 'start' ? 'flex-start' : align === 'end' ? 'flex-end' : align === 'center' ? 'center' : 'stretch';
       const justifyContent = justify === 'between' ? 'space-between' : justify === 'around' ? 'space-around' : justify === 'center' ? 'center' : justify === 'end' ? 'flex-end' : 'flex-start';
       const styles = baseStyle(node);
-      return <div {...common} className="avio-native-flex" style={{ ...styles, display: styles.display ?? 'flex', flexDirection: styles.flexDirection ?? direction as CSSProperties['flexDirection'], flexWrap: styles.flexWrap ?? (node.props.wrap === false ? 'nowrap' : 'wrap'), gap: styles.gap ?? gap as CSSProperties['gap'], alignItems: styles.alignItems ?? alignItems, justifyContent: styles.justifyContent ?? justifyContent, ...(node.meta?.hidden ? { display: 'none' } : {}) }}>{childNodes(node, document, 'items', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange }, interactive, dropTarget)}</div>;
+      return <div {...common} className="avio-native-flex" style={{ ...styles, display: styles.display ?? 'flex', flexDirection: styles.flexDirection ?? direction as CSSProperties['flexDirection'], flexWrap: styles.flexWrap ?? (node.props.wrap === false ? 'nowrap' : 'wrap'), gap: styles.gap ?? gap as CSSProperties['gap'], alignItems: styles.alignItems ?? alignItems, justifyContent: styles.justifyContent ?? justifyContent, ...(node.meta?.hidden ? { display: 'none' } : {}) }}>{childNodes(node, document, 'items', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange, protectedNodeIds }, interactive, dropTarget)}</div>;
     }
     case 'Heading': {
       if (editing?.nodeId === node.id && editing.property === 'text') return <textarea {...common} autoFocus className="avio-native-inline-editor" value={editing.value} onChange={(event) => onInlineEditChange?.(event.target.value)} onBlur={() => onInlineEditCommit?.()} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); onInlineEditCancel?.(); } else if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); onInlineEditCommit?.(); } }} rows={2} />;
@@ -852,7 +853,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
             <h2>{title}</h2>
             {description && <p>{description}</p>}
             {buttonLabel && buttonUrl && <a className="avio-native-button avio-native-button--primary" href={buttonUrl}>{buttonLabel}</a>}
-            {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange }, interactive, dropTarget)}
+            {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange, protectedNodeIds }, interactive, dropTarget)}
           </div>
         </section>
       );
@@ -991,7 +992,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const brandUrl = safeUrl(node.props.logoUrl) ?? '/';
       const style = { ...baseStyle(node), backgroundColor: stringProp(node, 'background', '#ffffff'), color: stringProp(node, 'textColor', '#172438'), ...(node.props.sticky === true ? { position: 'sticky' as const, top: 0, zIndex: 50 } : {}) };
       const layout = stringProp(node, 'layout', 'split');
-      const content = childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange }, interactive, dropTarget);
+      const content = childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange, protectedNodeIds }, interactive, dropTarget);
       if (content.length > 0 || node.props.builderMode === 'modular' || String(node.meta?.label ?? '').startsWith('Blank ')) return <header {...common} className={`avio-native-navigation avio-native-navigation--${layout} avio-native-navigation--builder`} style={style}><div className="avio-native-global-part-content">{content}</div></header>;
       return (
         <header {...common} className={`avio-native-navigation avio-native-navigation--${layout}`} style={style}>
@@ -1006,7 +1007,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
             <a className="avio-native-button avio-native-button--primary" href={safeUrl(node.props.buttonUrl)}>{stringProp(node, 'buttonLabel')}</a>
           )}
           <div className="avio-native-global-part-content" style={{ width: '100%', flexBasis: '100%' }}>
-            {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange }, interactive, dropTarget)}
+            {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange, protectedNodeIds }, interactive, dropTarget)}
           </div>
         </header>
       );
@@ -1015,7 +1016,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const links = linkListProp(node, 'links');
       const style = { ...baseStyle(node), backgroundColor: stringProp(node, 'background', '#101827'), color: stringProp(node, 'textColor', '#ffffff') };
       const layout = stringProp(node, 'layout', 'columns');
-      const content = childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange }, interactive, dropTarget);
+      const content = childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange, protectedNodeIds }, interactive, dropTarget);
       if (content.length > 0 || node.props.builderMode === 'modular' || String(node.meta?.label ?? '').startsWith('Blank ')) return <footer {...common} className={`avio-native-footer avio-native-footer--${layout} avio-native-footer--builder`} style={style}><div className="avio-native-global-part-content">{content}</div></footer>;
       return (
         <footer {...common} className={`avio-native-footer avio-native-footer--${layout}`} style={style}>
@@ -1031,7 +1032,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
           </nav>
           {stringProp(node, 'copyright') && <small>{stringProp(node, 'copyright')}</small>}
           <div className="avio-native-global-part-content" style={{ width: '100%', flexBasis: '100%' }}>
-            {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange }, interactive, dropTarget)}
+            {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange, protectedNodeIds }, interactive, dropTarget)}
           </div>
         </footer>
       );
