@@ -3494,3 +3494,10 @@ Playwright coverage now checks that all page layouts, section templates and comp
 - Container maximum content width now renders as a fluid container with a centered max-width cap.
 - Browser coverage verifies section background, section content width and container max width through the inspector.
 - No database, migration, production content, or deployment changes.
+
+
+## Website Studio nested drag-and-drop verification — 2026-12-28
+
+- Added browser coverage for moving an existing Heading node from a Section into a nested Row/Column slot by drag-and-drop.
+- The same test verifies Undo restores the original parent slot and Redo reapplies the move.
+- This validates moving existing content, not only dragging a new block from the palette.
