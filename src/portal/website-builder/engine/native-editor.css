@@ -2053,26 +2053,51 @@ html.light .avio-native-canvas-scroll {
   text-decoration: none;
   font-size: 13px;
   font-weight: 600;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.avio-native-button:hover {
+  background-color: var(--avio-button-hover-background, var(--avio-button-default-background, transparent));
+  color: var(--avio-button-hover-color, var(--avio-button-default-color, inherit));
+}
+
+.avio-native-button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avio-native-button {
+    transition: none;
+  }
 }
 
 .avio-native-button--primary {
-  background: var(--avio-color-primary, #172438);
-  color: var(--avio-color-on-primary, #ffffff);
+  --avio-button-default-background: var(--avio-color-primary, #172438);
+  --avio-button-default-color: var(--avio-color-on-primary, #ffffff);
+  background: var(--avio-button-default-background);
+  color: var(--avio-button-default-color);
 }
 
 .avio-native-button--secondary {
-  background: var(--avio-color-surface, #edf2f7);
-  color: var(--avio-color-text, #172438);
+  --avio-button-default-background: var(--avio-color-surface, #edf2f7);
+  --avio-button-default-color: var(--avio-color-text, #172438);
+  background: var(--avio-button-default-background);
+  color: var(--avio-button-default-color);
 }
 
 .avio-native-button--outline {
+  --avio-button-default-background: transparent;
+  --avio-button-default-color: var(--avio-color-primary, #172438);
   border: 1px solid var(--avio-color-primary, #172438);
-  color: var(--avio-color-primary, #172438);
+  color: var(--avio-button-default-color);
 }
 
 .avio-native-button--text {
+  --avio-button-default-background: transparent;
+  --avio-button-default-color: inherit;
   padding-inline: 0;
-  color: inherit;
+  color: var(--avio-button-default-color);
 }
 
 .avio-native-rich-text a {

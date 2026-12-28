@@ -65,6 +65,16 @@ const privateAssetMarkup = renderToStaticMarkup(React.createElement(AvioPageRend
 assert.ok(privateAssetMarkup.includes('src="https://fresh.example/signed-image"'), 'The editor must render the freshly signed private asset URL.');
 assert.ok(!privateAssetMarkup.includes('expired.example'), 'An expired stored preview URL must never override a fresh private asset URL.');
 assert.ok(markup.includes('data-avio-node-id="button"'));
+const hoverButtonDocument = {
+  ...document,
+  nodes: {
+    ...document.nodes,
+    button: { ...button, props: { ...button.props, hoverBackground: '#0f766e', hoverTextColor: '#ffffff' } },
+  },
+};
+const hoverButtonMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: hoverButtonDocument }));
+assert.ok(hoverButtonMarkup.includes('--avio-button-hover-background:#0f766e'), 'Button hover background must be rendered as a validated style token.');
+assert.ok(hoverButtonMarkup.includes('--avio-button-hover-color:#ffffff'), 'Button hover text colour must be rendered as a validated style token.');
 
 const sectionWithBackground = {
   ...document,

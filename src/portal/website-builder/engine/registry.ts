@@ -210,12 +210,14 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     label: 'Button',
     category: 'content',
     description: 'A link styled as a button.',
-    defaultProps: { label: 'Get started', url: '#contact', variant: 'primary' },
+    defaultProps: { label: 'Get started', url: '#contact', variant: 'primary', hoverBackground: '', hoverTextColor: '' },
     slots: noSlots,
     inlineEditableProps: ['label'],
     validateProps: propsValidator(['label', 'url'], {
       url: isSafeUrl,
       variant: (value) => isOneOf(value, ['primary', 'secondary', 'outline', 'text']),
+      hoverBackground: (value) => value === '' || (typeof value === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value)),
+      hoverTextColor: (value) => value === '' || (typeof value === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value)),
     }),
   }),
   ContactForm: component({

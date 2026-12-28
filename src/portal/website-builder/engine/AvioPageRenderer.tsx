@@ -284,8 +284,15 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const href = safeUrl(node.props.url);
       const variant = stringProp(node, 'variant', 'primary');
       const label = stringProp(node, 'label', 'Get started');
-      if (!href) return <span {...common} className={`avio-native-button avio-native-button--${variant}`}>{label}</span>;
-      return <a {...common} className={`avio-native-button avio-native-button--${variant}`} href={href}>{label}</a>;
+      const hoverBackground = stringProp(node, 'hoverBackground');
+      const hoverTextColor = stringProp(node, 'hoverTextColor');
+      const buttonStyle = {
+        ...common.style,
+        ...(isSafeAvioCssColor(hoverBackground) ? { '--avio-button-hover-background': hoverBackground } : {}),
+        ...(isSafeAvioCssColor(hoverTextColor) ? { '--avio-button-hover-color': hoverTextColor } : {}),
+      } as CSSProperties;
+      if (!href) return <span {...common} style={buttonStyle} className={`avio-native-button avio-native-button--${variant}`}>{label}</span>;
+      return <a {...common} style={buttonStyle} className={`avio-native-button avio-native-button--${variant}`} href={href}>{label}</a>;
     }
     case 'ContactForm': {
       const endpoint = safeUrl(node.props.endpoint) || 'https://aviocloud.space/api/website-builder/enquiries';

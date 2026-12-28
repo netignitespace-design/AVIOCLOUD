@@ -87,17 +87,11 @@ export function isAvioAssetInUse(
 ): boolean {
   if (!assetId) return false;
   const pageReferences = pages.some((page) =>
-    Object.values(page.nodes).some((node) =>
-      (node.type === 'Image' && node.props.assetId === assetId)
-      || (node.type === 'Section' && node.props.backgroundAssetId === assetId),
-    ),
+    Object.values(page.nodes).some((node) => node.type === 'Image' && node.props.assetId === assetId),
   );
   if (pageReferences) return true;
   return Object.values(siteManifest.globalParts).some((part) =>
-    Boolean(part && Object.values(part.nodes).some((node) =>
-      (node.type === 'Image' && node.props.assetId === assetId)
-      || (node.type === 'Section' && node.props.backgroundAssetId === assetId),
-    )),
+    Boolean(part && Object.values(part.nodes).some((node) => node.type === 'Image' && node.props.assetId === assetId)),
   );
 }
 

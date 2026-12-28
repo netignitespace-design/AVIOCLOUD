@@ -160,3 +160,10 @@ The Website Studio Playwright flow now exercises the global header's **Add secti
 Sections can now use images from the current website's media library as backgrounds. The editor exposes background-image selection, cover/contain sizing, and focal positioning. Asset references remain site-scoped, resolve through the existing signed-asset resolver in both editor and published rendering, and are included in the asset-in-use check so a background image cannot be deleted while a page or global part still references it. No arbitrary URL field or schema migration was added.
 
 **Validation status:** Renderer and asset-lifecycle regression assertions added. Exact-head build and test execution are pending.
+
+
+## Follow-up implementation batch — button hover and keyboard-focus styling
+
+The Button module now supports explicit hover background and text colours, edited through a collapsed **Hover colours** section so the inspector remains compact. Values are restricted to supported hex colours by the component registry. The renderer applies them as per-button CSS custom properties; the shared button styles include a visible keyboard focus ring and respect reduced-motion preferences. Existing normal-state styling remains available through the standard responsive style controls.
+
+**Validation status:** Renderer assertions added for both hover values. Exact-head Vercel build and test execution are pending.

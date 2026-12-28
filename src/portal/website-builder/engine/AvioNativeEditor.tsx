@@ -2473,7 +2473,18 @@ export function AvioNativeEditor({
                   <NumericRangeControl label="Map height (px)" min={180} max={800} value={Number(selectedNode.props.height ?? 360)} onChange={(value) => updateProp('height', value)} />
                 </>
               )}
-              {selectedNode.type === 'Button' && <><label className="avio-native-field"><span>Button label</span><input value={String(selectedNode.props.label ?? '')} onChange={(event) => updateProp('label', event.target.value)} /></label><label className="avio-native-field"><span>Destination</span><input aria-label="Button destination" value={String(selectedNode.props.url ?? '')} onChange={(event) => updateProp('url', event.target.value)} placeholder="/page, #section, mailto:, tel:, https://" /><small className="avio-native-field-help">Use /page, #section, mailto:name@example.com, tel:+27123456789 or a full https:// URL.</small></label></>}
+              {selectedNode.type === 'Button' && (
+                <>
+                  <label className="avio-native-field"><span>Button label</span><input value={String(selectedNode.props.label ?? '')} onChange={(event) => updateProp('label', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Destination</span><input aria-label="Button destination" value={String(selectedNode.props.url ?? '')} onChange={(event) => updateProp('url', event.target.value)} placeholder="/page, #section, mailto:, tel:, https://" /><small className="avio-native-field-help">Use /page, #section, mailto:name@example.com, tel:+27123456789 or a full https:// URL.</small></label>
+                  <details className="avio-native-inspector-advanced">
+                    <summary>Hover colours</summary>
+                    <ColorControl label="Hover background" value={String(selectedNode.props.hoverBackground ?? '')} onChange={(value) => updateProp('hoverBackground', value)} />
+                    <ColorControl label="Hover text colour" value={String(selectedNode.props.hoverTextColor ?? '')} onChange={(value) => updateProp('hoverTextColor', value)} />
+                    <small className="avio-native-field-help">These colours apply on pointer hover and keyboard focus. Leave blank to keep the normal button colours.</small>
+                  </details>
+                </>
+              )}
               {selectedNode.type === 'Image' && <><button type="button" className="avio-native-site-part" onClick={() => { setActivePanel('assets'); setPanelOpen(true); setInspectorOpen(false); setDesktopPanelCollapsed(false); }}>Choose from media library</button><label className="avio-native-field"><span>Image URL</span><input value={String(selectedNode.props.src ?? '')} onChange={(event) => updateProp('src', event.target.value)} /></label><label className="avio-native-field"><span>Alternative text</span><input value={String(selectedNode.props.alt ?? '')} onChange={(event) => updateProp('alt', event.target.value)} /></label></>}
               <div className="avio-native-inspector-section">
                 <h3>Style · {activeBreakpoint === 'base' ? 'Desktop' : activeBreakpoint === 'tablet' ? 'Tablet' : 'Mobile'}</h3>
