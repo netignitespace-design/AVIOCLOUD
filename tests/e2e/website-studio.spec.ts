@@ -341,7 +341,7 @@ async function openStudioTool(page: Page, label: string) {
 }
 
 test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
-  test('keeps contact forms non-submitting in the editor and draft preview', async ({ page }) => {
+  test('renders draft contact forms without a submit-capable form element', async ({ page }) => {
     const { requests } = await installWebsiteStudioMocks(page);
     await page.goto('/portal/website/studio/native-lab');
     await expect(page.locator('.avio-native-editor')).toBeVisible();
@@ -350,19 +350,23 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await openStudioTool(page, 'Content blocks');
     await page.locator('.avio-native-add-groups button').filter({ hasText: 'Contact form' }).click();
 
-    const editorForm = page.locator('.avio-native-canvas-scroll .avio-native-contact-form form');
-    await expect(editorForm.locator('button[type="submit"]')).toBeDisabled();
+    const editorForm = page.locator('.avio-native-canvas-scroll .avio-native-contact-form');
+    await expect(editorForm.locator('form')).toHaveCount(0);
+    await expect(editorForm.getByRole('group', { name: 'Contact form preview' })).toBeVisible();
+    await expect(editorForm.getByRole('button')).toBeDisabled();
     await expect(editorForm.getByRole('note')).toContainText('disabled in the editor');
 
     await page.getByRole('button', { name: 'Preview website' }).click();
-    const previewForm = page.locator('.avio-native-preview-body .avio-native-contact-form form');
-    await expect(previewForm.locator('button[type="submit"]')).toBeDisabled();
-    await expect(previewForm.getByRole('note')).toContainText('disabled in draft preview');
-    await previewForm.locator('input[name="fullName"]').fill('Preview Test');
-    await previewForm.locator('input[name="email"]').fill('preview@example.com');
-    await previewForm.locator('input[name="phone"]').fill('0123456789');
-    await previewForm.locator('textarea[name="message"]').fill('This must not be submitted.');
-    await previewForm.evaluate((form: HTMLFormElement) => form.requestSubmit());
+    const previewForm = page.locator('.avio-native-preview-body .avio-native-contact-form');
+    await expect(previewForm.locator('form')).toHaveCount(0);
+    const previewGroup = previewForm.getByRole('group', { name: 'Contact form preview' });
+    await expect(previewGroup).toBeVisible();
+    await expect(previewGroup.getByRole('button')).toBeDisabled();
+    await expect(previewGroup.getByRole('note')).toContainText('disabled in draft preview');
+    await previewGroup.locator('input[name="fullName"]').fill('Preview Test');
+    await previewGroup.locator('input[name="email"]').fill('preview@example.com');
+    await previewGroup.locator('input[name="phone"]').fill('0123456789');
+    await previewGroup.locator('textarea[name="message"]').fill('This must not be submitted.');
 
     expect(requests.some((item) => item.method === 'POST' && item.path === '/api/website-builder/enquiries')).toBeFalsy();
   });
