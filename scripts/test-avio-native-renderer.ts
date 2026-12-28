@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { isAvioAssetInUse } from '../src/portal/website-builder/engine/assets';
 import React from 'react';
-import { createEmptyAvioPageDocument } from '../src/portal/website-builder/engine/document';
+import { createEmptyAvioPageDocument, validateAvioPageDocument } from '../src/portal/website-builder/engine/document';
 import { AvioPageRenderer, renderAvioDocumentToHtml, renderAvioSiteToHtml } from '../src/portal/website-builder/engine/renderer';
 import { createEmptyAvioSiteManifest } from '../src/portal/website-builder/engine/site';
 import { createAvioTemplateSubtree } from '../src/portal/website-builder/engine/templates';
