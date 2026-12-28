@@ -550,6 +550,16 @@ test('native inspector exposes editable properties for layout and content compon
   await addBlock('Map');
   await expect(page.getByLabel('Google Maps embed URL')).toHaveValue('');
   await page.getByLabel('Google Maps embed URL').fill('https://www.google.com/maps?q=Johannesburg&output=embed');
+
+  await addBlock('Button');
+  const linkUrl = page.getByLabel('Link URL');
+  await expect(linkUrl).toHaveValue('#contact');
+  for (const destination of ['#contact', '/contact', 'https://example.com/contact', 'mailto:hello@example.com', 'tel:+27123456789']) {
+    await linkUrl.fill(destination);
+    await expect(page.locator('.avio-native-canvas a.avio-native-button').last()).toHaveAttribute('href', destination);
+  }
+  await linkUrl.fill('javascript:alert(1)');
+  await expect(linkUrl).toHaveValue('tel:+27123456789');
 });
 
 test('builder stays focused on editing and keeps theme switching available', async ({ page }) => {
