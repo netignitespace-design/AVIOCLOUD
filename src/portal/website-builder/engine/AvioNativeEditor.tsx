@@ -2828,9 +2828,9 @@ export function AvioNativeEditor({
                       value={String(selectedStyle.alignSelf ?? 'auto')}
                       options={[
                         { value: 'auto', label: 'Auto', shortLabel: 'Auto' },
-                        { value: 'flex-start', label: 'Start', shortLabel: 'Start' },
+                        { value: 'start', label: 'Start', shortLabel: 'Start' },
                         { value: 'center', label: 'Centre', shortLabel: 'Centre' },
-                        { value: 'flex-end', label: 'End', shortLabel: 'End' },
+                        { value: 'end', label: 'End', shortLabel: 'End' },
                         { value: 'stretch', label: 'Stretch', shortLabel: 'Stretch' },
                       ]}
                       onChange={(value) => updateStyle('alignSelf', value)}
