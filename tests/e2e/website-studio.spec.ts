@@ -365,8 +365,12 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.locator('.avio-native-add-groups button').filter({ hasText: 'Section' }).click();
     const section = page.locator('.avio-native-canvas-scroll .avio-native-section').last();
     await expect(page.getByLabel('Section background')).toBeVisible();
+    await expect(page.getByLabel('Section background color picker')).toBeVisible();
     await page.getByLabel('Section background').fill('#0f172a');
-    await page.getByLabel('Content width').fill('960px');
+    const sectionWidth = page.getByRole('textbox', { name: 'Content width' });
+    const sectionWidthSlider = page.getByRole('slider', { name: 'Content width slider' });
+    await setRangeValue(sectionWidthSlider, '960');
+    await expect(sectionWidth).toHaveValue('960px');
     await expect(section).toHaveCSS('background-color', 'rgb(15, 23, 42)');
     await expect(section.locator('.avio-native-section__inner')).toHaveCSS('max-width', '960px');
 
@@ -374,13 +378,17 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.locator('.avio-native-add-groups button').filter({ hasText: 'Container' }).click();
     const container = page.locator('.avio-native-canvas-scroll .avio-native-container').last();
     await expect(page.getByLabel('Maximum content width')).toBeVisible();
-    await page.getByLabel('Maximum content width').fill('720px');
+    const containerWidth = page.getByRole('textbox', { name: 'Maximum content width' });
+    await setRangeValue(page.getByRole('slider', { name: 'Maximum content width slider' }), '720');
+    await expect(containerWidth).toHaveValue('720px');
     await expect(container).toHaveCSS('max-width', '720px');
 
     await openStudioTool(page, 'Content blocks');
     await page.locator('.avio-native-add-groups button').filter({ hasText: 'Grid' }).click();
     await page.getByLabel('Grid columns').selectOption('2');
-    await page.getByLabel('Grid gap').fill('32px');
+    const gridGap = page.getByRole('textbox', { name: 'Grid gap' });
+    await setRangeValue(page.getByRole('slider', { name: 'Grid gap slider' }), '32');
+    await expect(gridGap).toHaveValue('32px');
     const grid = page.locator('.avio-native-grid').last();
     await expect(grid).toHaveCSS('gap', '32px');
     await page.locator('.avio-native-inspector-advanced summary').click();
