@@ -531,6 +531,20 @@ test('native inspector exposes editable properties for layout and content compon
   await expect(page.getByLabel('Maximum content width')).toBeVisible();
   await page.getByLabel('Maximum content width').fill('1080px');
 
+  await addBlock('Grid');
+  await page.getByLabel('Grid columns').selectOption('2');
+  await page.getByLabel('Grid gap').fill('32px');
+  const grid = page.locator('.avio-native-grid').last();
+  await expect(grid).toHaveCSS('gap', '32px');
+  await page.locator('.avio-native-inspector-advanced summary').click();
+  await page.getByRole('textbox', { name: 'Grid columns', exact: true }).fill('repeat(2, minmax(0, 1fr))');
+  await expect.poll(() => grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(2);
+
+  await addBlock('Flex');
+  await page.locator('.avio-native-inspector-advanced summary').click();
+  await page.getByRole('textbox', { name: 'Flex direction', exact: true }).fill('column');
+  await expect(page.locator('.avio-native-flex').last()).toHaveCSS('flex-direction', 'column');
+
   await addBlock('Spacer');
   await expect(page.getByLabel('Spacer size (px)')).toHaveValue('32');
   await page.getByLabel('Spacer size (px)').fill('48');
