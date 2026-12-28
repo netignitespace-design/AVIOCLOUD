@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import { Blocks, FileText, Globe2, History, Images, Layers3, Palette, PanelsTopLeft, Settings2, Sparkles } from 'lucide-react';
+import { Accessibility, Blocks, FileText, Gauge, Globe2, History, Images, Layers3, Palette, PanelsTopLeft, Settings2, Sparkles, WandSparkles } from 'lucide-react';
 import { AvioDocumentHistory } from './history';
 import type { AvioCommand } from './commands';
 import { getAvioComponent } from './registry';
@@ -15,6 +15,7 @@ import { createEmptyAvioPageDocument, validateAvioPageDocument } from './documen
 import type { AvioAsset, AvioNode, AvioPageDocument, AvioSiteManifest, AvioSiteTheme, AvioStyleProperty, JsonValue } from './types';
 import { filterAvioAssets, isAvioAssetInUse, validateAvioAsset, validateAvioAssetFile } from './assets';
 import { validateAvioSiteTheme } from './theme';
+import { analyzeAvioAccessibility, analyzeAvioDesign, analyzeAvioPerformance } from './diagnostics';
 import {
   buildAvioDraftStorageKey,
   evaluateAvioLocalDraftRecovery,
@@ -26,7 +27,7 @@ import {
 import { ThemeToggle } from '../../../components/ThemeToggle';
 import './native-editor.css';
 
-type NativePanel = 'add' | 'layers' | 'pages' | 'history' | 'site' | 'templates' | 'assets' | 'design' | 'settings';
+type NativePanel = 'add' | 'layers' | 'pages' | 'history' | 'site' | 'templates' | 'assets' | 'design' | 'settings' | 'accessibility' | 'assistant' | 'performance';
 type NativeViewport = 'desktop' | 'tablet' | 'mobile';
 const EMPTY_ASSETS: AvioAsset[] = [];
 const EMPTY_PAGES: AvioNativePageOption[] = [];
@@ -259,6 +260,8 @@ function NodeTree({
   onSelect,
   onToggleHidden,
   onToggleLocked,
+  collapsedIds,
+  onToggleCollapsed,
   depth = 0,
 }: {
   nodeId: string;
@@ -267,16 +270,22 @@ function NodeTree({
   onSelect: (id: string) => void;
   onToggleHidden: (id: string, hidden: boolean) => void;
   onToggleLocked: (id: string, locked: boolean) => void;
+  collapsedIds: ReadonlySet<string>;
+  onToggleCollapsed: (id: string) => void;
   depth?: number;
 }) {
   const node = document.nodes[nodeId];
   if (!node) return null;
   const definition = getAvioComponent(node.type);
   const childIds = Object.values(node.slots).flat();
+  const hasChildren = childIds.length > 0;
+  const collapsed = collapsedIds.has(nodeId);
+  const layerName = node.meta?.label || definition?.label || node.type;
   return (
     <div className="avio-native-layer-group">
       <div className={`avio-native-layer-row ${selectedId === nodeId ? 'is-selected' : ''}`}>
-        <button type="button" className={`avio-native-layer ${selectedId === nodeId ? 'is-selected' : ''}`} style={{ paddingLeft: 12 + depth * 14 }} onClick={() => onSelect(nodeId)} aria-label={'Select layer ' + (node.meta?.label || definition?.label || node.type)}>
+        {hasChildren ? <button type="button" className="avio-native-layer-collapse" style={{ marginLeft: 8 + depth * 14 }} aria-expanded={!collapsed} aria-label={(collapsed ? 'Expand' : 'Collapse') + ' children for ' + layerName} title={collapsed ? 'Expand children' : 'Collapse children'} onClick={() => onToggleCollapsed(nodeId)}>{collapsed ? '▸' : '▾'}</button> : <span className="avio-native-layer-collapse-placeholder" style={{ marginLeft: 8 + depth * 14 }} />}
+        <button type="button" className={`avio-native-layer ${selectedId === nodeId ? 'is-selected' : ''}`} style={{ paddingLeft: 4 }} onClick={() => onSelect(nodeId)} aria-label={'Select layer ' + layerName}>
           <span className="avio-native-layer-dot" />
           <span className="avio-native-layer-name">{node.meta?.label || definition?.label || node.type}</span>
           {node.meta?.hidden && <span className="avio-native-layer-state">Hidden</span>}
@@ -285,7 +294,7 @@ function NodeTree({
         <button type="button" className="avio-native-layer-toggle" onClick={() => onToggleHidden(nodeId, !node.meta?.hidden)} aria-label={(node.meta?.hidden ? 'Show' : 'Hide') + ' layer ' + (node.meta?.label || definition?.label || node.type)} title={node.meta?.hidden ? 'Show layer' : 'Hide layer'} disabled={node.type === 'PageRoot' || Boolean(node.meta?.locked)}>{node.meta?.hidden ? '◉' : '◎'}</button>
         <button type="button" className="avio-native-layer-toggle" onClick={() => onToggleLocked(nodeId, !node.meta?.locked)} aria-label={(node.meta?.locked ? 'Unlock' : 'Lock') + ' layer ' + (node.meta?.label || definition?.label || node.type)} title={node.meta?.locked ? 'Unlock layer' : 'Lock layer'} disabled={node.type === 'PageRoot'}>{node.meta?.locked ? '🔒' : '⌑'}</button>
       </div>
-      {childIds.map((childId) => <NodeTree key={childId} nodeId={childId} document={document} selectedId={selectedId} onSelect={onSelect} onToggleHidden={onToggleHidden} onToggleLocked={onToggleLocked} depth={depth + 1} />)}
+      {!collapsed && childIds.map((childId) => <NodeTree key={childId} nodeId={childId} document={document} selectedId={selectedId} onSelect={onSelect} onToggleHidden={onToggleHidden} onToggleLocked={onToggleLocked} collapsedIds={collapsedIds} onToggleCollapsed={onToggleCollapsed} depth={depth + 1} />)}
     </div>
   );
 }
@@ -355,6 +364,8 @@ export function AvioNativeEditor({
   const [layoutPickerOpen, setLayoutPickerOpen] = React.useState(false);
   const [layoutInsertSectionId, setLayoutInsertSectionId] = React.useState<string | null>(null);
   const [moreMenuOpen, setMoreMenuOpen] = React.useState(false);
+  const [collapsedLayerIds, setCollapsedLayerIds] = React.useState<Set<string>>(() => new Set());
+  const [blockSearch, setBlockSearch] = React.useState('');
   const [viewport, setViewport] = React.useState<NativeViewport>('desktop');
   const [activeBreakpoint, setActiveBreakpoint] = React.useState<'base' | 'tablet' | 'mobile'>('base');
   const [zoom, setZoom] = React.useState(1);
@@ -455,6 +466,22 @@ export function AvioNativeEditor({
   React.useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
   const selectedNode = selectedId ? document.nodes[selectedId] : null;
   const selectedDefinition = selectedNode ? getAvioComponent(selectedNode.type) : undefined;
+  const accessibilityDiagnostics = React.useMemo(() => analyzeAvioAccessibility(document), [document]);
+  const designSuggestions = React.useMemo(() => analyzeAvioDesign(document), [document]);
+  const performanceDiagnostics = React.useMemo(() => analyzeAvioPerformance(document, assetLibrary), [document, assetLibrary]);
+  const toggleLayerCollapsed = (nodeId: string) => setCollapsedLayerIds((current) => {
+    const next = new Set(current);
+    if (next.has(nodeId)) next.delete(nodeId);
+    else next.add(nodeId);
+    return next;
+  });
+  const reviewDiagnostic = (nodeId?: string) => {
+    const targetId = nodeId && document.nodes[nodeId] ? nodeId : document.rootNodeId;
+    setSelectedId(targetId);
+    setInspectorOpen(true);
+    setPanelOpen(false);
+    setDesktopPanelCollapsed(true);
+  };
 
   const clearLocalDraft = React.useCallback((targetSiteId = siteManifest.siteId, targetPageId = document.pageId) => {
     if (typeof window === 'undefined') return;
@@ -1607,7 +1634,7 @@ export function AvioNativeEditor({
       {moreMenuOpen && (
         <div className="avio-native-more-menu" role="menu" aria-label="Website tools">
           {([
-            ['pages', 'Pages'], ['templates', 'Start & templates'], ['add', 'Content blocks'], ['layers', 'Layers'], ['site', 'Site parts'], ['assets', 'Media library'], ['design', 'Site design'], ['history', 'Version history'], ['settings', 'Website settings'],
+            ['pages', 'Pages'], ['templates', 'Start & templates'], ['add', 'Content blocks'], ['layers', 'Layers'], ['site', 'Site parts'], ['assets', 'Media library'], ['design', 'Site design'], ['accessibility', 'Accessibility'], ['assistant', 'Design assistant'], ['performance', 'Performance'], ['history', 'Version history'], ['settings', 'Website settings'],
           ] as const).map(([panel, label]) => <button key={panel} type="button" role="menuitem" onClick={() => { setActivePanel(panel); setPanelOpen(true); setDesktopPanelCollapsed(false); setMoreMenuOpen(false); }}>{label}</button>)}
         </div>
       )}
@@ -1643,6 +1670,9 @@ export function AvioNativeEditor({
               ['site', <PanelsTopLeft size={17} strokeWidth={1.8} />, 'Site parts'],
               ['assets', <Images size={17} strokeWidth={1.8} />, 'Media'],
               ['design', <Palette size={17} strokeWidth={1.8} />, 'Design'],
+              ['accessibility', <Accessibility size={17} strokeWidth={1.8} />, 'Accessibility'],
+              ['assistant', <WandSparkles size={17} strokeWidth={1.8} />, 'Design assistant'],
+              ['performance', <Gauge size={17} strokeWidth={1.8} />, 'Performance'],
               ['history', <History size={17} strokeWidth={1.8} />, 'History'],
               ['settings', <Settings2 size={17} strokeWidth={1.8} />, 'Settings'],
             ] as const).map(([id, icon, label]) => (
@@ -1652,21 +1682,46 @@ export function AvioNativeEditor({
             ))}
           </nav>
           <div className="avio-native-panel-content">
-            <div className="avio-native-panel-heading"><span>WORKSPACE</span><h2>{activePanel === 'site' ? 'Site parts' : activePanel === 'settings' ? 'Site settings' : activePanel === 'templates' ? 'Start here' : activePanel === 'add' ? 'Blocks' : activePanel === 'assets' ? 'Media' : activePanel[0].toUpperCase() + activePanel.slice(1)}</h2><button type="button" className="avio-native-panel-close" onClick={() => { setPanelOpen(false); setDesktopPanelCollapsed(true); }} aria-label="Close builder panel">×</button></div>
+            <div className="avio-native-panel-heading"><span>WORKSPACE</span><h2>{activePanel === 'site' ? 'Site parts' : activePanel === 'settings' ? 'Site settings' : activePanel === 'templates' ? 'Start here' : activePanel === 'add' ? 'Blocks' : activePanel === 'assets' ? 'Media' : activePanel === 'assistant' ? 'Design assistant' : activePanel[0].toUpperCase() + activePanel.slice(1)}</h2><button type="button" className="avio-native-panel-close" onClick={() => { setPanelOpen(false); setDesktopPanelCollapsed(true); }} aria-label="Close builder panel">×</button></div>
             {activePanel === 'add' && (
               <>
                 <p className="avio-native-panel-copy">Drag a block onto the canvas, or select a suitable area and click + to insert it.</p>
+                <label className="avio-native-field avio-native-block-search"><span>Find a block</span><input value={blockSearch} onChange={(event) => setBlockSearch(event.target.value)} placeholder="Search headings, buttons, images…" aria-label="Search blocks" /></label>
                 <div className="avio-native-add-groups">
                   <h3>Structure</h3>
-                  {['Section', 'Container', 'Row', 'Column', 'Stack', 'Grid', 'Flex', 'Spacer', 'Divider'].map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
+                  {['Section', 'Container', 'Row', 'Column', 'Stack', 'Grid', 'Flex', 'Spacer', 'Divider'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
                   <h3>Content</h3>
-                  {['Heading', 'RichText', 'Button', 'ContactForm', 'Image', 'Progress', 'VideoEmbed', 'MapEmbed'].map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
+                  {['Heading', 'RichText', 'Button', 'ContactForm', 'Image', 'Progress', 'VideoEmbed', 'MapEmbed'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
                 </div>
               </>
             )}
             {activePanel === 'layers' && (
               <div className="avio-native-layer-list">
-                <NodeTree nodeId={document.rootNodeId} document={document} selectedId={selectedId} onSelect={(nodeId) => { if (!globalPartEditingKind || nodeId !== document.rootNodeId) { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); } }} onToggleHidden={(nodeId, hidden) => commit({ type: 'set-meta', nodeId, patch: { hidden } }, hidden ? 'Hide layer' : 'Show layer')} onToggleLocked={(nodeId, locked) => commit({ type: 'set-meta', nodeId, patch: { locked } }, locked ? 'Lock layer' : 'Unlock layer')} />
+                <NodeTree nodeId={document.rootNodeId} document={document} selectedId={selectedId} collapsedIds={collapsedLayerIds} onToggleCollapsed={toggleLayerCollapsed} onSelect={(nodeId) => { if (!globalPartEditingKind || nodeId !== document.rootNodeId) { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); } }} onToggleHidden={(nodeId, hidden) => commit({ type: 'set-meta', nodeId, patch: { hidden } }, hidden ? 'Hide layer' : 'Show layer')} onToggleLocked={(nodeId, locked) => commit({ type: 'set-meta', nodeId, patch: { locked } }, locked ? 'Lock layer' : 'Unlock layer')} />
+              </div>
+            )}
+            {activePanel === 'accessibility' && (
+              <div className="avio-native-diagnostics-panel">
+                <p className="avio-native-panel-copy">Review common accessibility issues on this page. These automated checks are helpful indicators, not a complete WCAG audit.</p>
+                <div className="avio-native-diagnostics-summary"><strong>{accessibilityDiagnostics.length}</strong><span>{accessibilityDiagnostics.length === 1 ? 'finding' : 'findings'}</span><small>Rechecks automatically as you edit.</small></div>
+                {accessibilityDiagnostics.map((issue) => <article key={issue.id} className={`avio-native-diagnostic-card is-${issue.severity}`}><div><span>{issue.severity}</span><strong>{issue.title}</strong></div><p>{issue.message}</p><button type="button" onClick={() => reviewDiagnostic(issue.nodeId)}>Review</button></article>)}
+                {accessibilityDiagnostics.length === 0 && <div className="avio-native-coming-soon"><strong>No common issues found</strong><p>Continue checking the published page with keyboard and screen-reader testing.</p></div>}
+              </div>
+            )}
+            {activePanel === 'assistant' && (
+              <div className="avio-native-diagnostics-panel">
+                <p className="avio-native-panel-copy">Design suggestions are based on the current page structure. They are optional; nothing changes unless you choose to edit the page.</p>
+                {designSuggestions.map((issue) => <article key={issue.id} className={`avio-native-diagnostic-card is-${issue.severity}`}><div><span>suggestion</span><strong>{issue.title}</strong></div><p>{issue.message}</p><button type="button" onClick={() => reviewDiagnostic(issue.nodeId)}>Review</button></article>)}
+                {designSuggestions.length === 0 && <div className="avio-native-coming-soon"><strong>No suggestions right now</strong><p>Your current page structure passes these basic design checks.</p></div>}
+                <small className="avio-native-diagnostics-footnote">This first version uses transparent, rule-based checks. It does not silently rewrite content or claim to be an AI design review.</small>
+              </div>
+            )}
+            {activePanel === 'performance' && (
+              <div className="avio-native-diagnostics-panel">
+                <p className="avio-native-panel-copy">Potential performance issues inferred from the page structure and media-library metadata. This is not a live Lighthouse score.</p>
+                <div className="avio-native-diagnostics-summary"><strong>{performanceDiagnostics.length}</strong><span>{performanceDiagnostics.length === 1 ? 'item to review' : 'items to review'}</span><small>Rechecks automatically as you edit.</small></div>
+                {performanceDiagnostics.map((issue) => <article key={issue.id} className={`avio-native-diagnostic-card is-${issue.severity}`}><div><span>{issue.severity}</span><strong>{issue.title}</strong></div><p>{issue.message}</p>{issue.nodeId && <button type="button" onClick={() => reviewDiagnostic(issue.nodeId)}>Review element</button>}</article>)}
+                {performanceDiagnostics.length === 0 && <div className="avio-native-coming-soon"><strong>No obvious performance risks found</strong><p>Run a real-world performance audit after publishing to confirm actual load performance.</p></div>}
               </div>
             )}
             {activePanel === 'pages' && (
