@@ -525,13 +525,32 @@ function SectionSpacingHandle({ nodeId, edge, onCommit }: {
     event.preventDefault();
     event.stopPropagation();
   };
+  const handleFocus = (event: React.FocusEvent<HTMLButtonElement>) => {
+    const section = event.currentTarget.closest<HTMLElement>('[data-avio-node-id]');
+    if (section) setDisplayValue(Math.round(readValue(section)));
+  };
+  const handleBlur = () => setDisplayValue(null);
   const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     const section = event.currentTarget.closest<HTMLElement>('[data-avio-node-id]');
     if (!section) return;
     const current = readValue(section);
     const increase = edge === 'top' ? event.key === 'ArrowUp' : event.key === 'ArrowDown';
-    const next = Math.min(480, Math.max(0, current + (increase ? 4 : -4)));
+    let next: number | null = null;
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      const step = event.shiftKey ? 16 : 4;
+      next = current + (increase ? step : -step);
+    } else if (event.key === 'PageUp') {
+      next = current + 32;
+    } else if (event.key === 'PageDown') {
+      next = current - 32;
+    } else if (event.key === 'Home') {
+      next = 0;
+    } else if (event.key === 'End') {
+      next = 480;
+    }
+    if (next === null) return;
+    next = Math.min(480, Math.max(0, next));
+    setDisplayValue(next);
     onCommit(nodeId, property, next + 'px');
     event.preventDefault();
     event.stopPropagation();
@@ -540,8 +559,16 @@ function SectionSpacingHandle({ nodeId, edge, onCommit }: {
     <button
       type="button"
       className={'avio-native-section-spacing-handle avio-native-section-spacing-handle--' + edge}
-      aria-label={'Adjust section ' + edge + ' spacing. Drag vertically or use arrow keys.'}
-      title={'Drag to adjust ' + edge + ' spacing'}
+      role="slider"
+      aria-label={'Section ' + edge + ' spacing'}
+      aria-orientation="vertical"
+      aria-valuemin={0}
+      aria-valuemax={480}
+      aria-valuenow={displayValue ?? 0}
+      aria-valuetext={(displayValue ?? 0) + ' pixels'}
+      title={'Drag to adjust ' + edge + ' spacing. Arrow keys change by 4px, Shift+Arrow by 16px, Page keys by 32px, Home sets 0px and End sets 480px.'}
+      onFocus={handleFocus}
+      onBlur={handleBlur}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={(event) => finishDrag(event, true)}
