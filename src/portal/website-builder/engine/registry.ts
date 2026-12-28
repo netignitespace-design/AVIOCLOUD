@@ -228,7 +228,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
       submitLabel: 'Send enquiry',
       serviceLabel: 'Website enquiry',
       endpoint: 'https://aviocloud.space/api/website-builder/enquiries',
-      anchorId: 'contact',
+      anchorId: '',
       fields: [
         { name: 'fullName', label: 'Full name', type: 'text', required: true },
         { name: 'email', label: 'Email address', type: 'email', required: true },
