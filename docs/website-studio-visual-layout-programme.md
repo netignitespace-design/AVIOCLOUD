@@ -221,3 +221,10 @@ The Content blocks panel now includes:
 - **Pricing table:** plan title, editable price and billing period, description, feature list, button destination, and optional featured badge.
 
 Both use the existing document registry and inspector; destinations use the existing safe-URL validation. Renderer regression assertions cover native disclosure markup and pricing content.
+
+
+## Follow-up implementation batch — Accordion and Pricing table
+
+The Content blocks catalogue now includes an editable Accordion (up to 20 Q&A items, native details/summary, optional single-open mode) and a Pricing table (plan, price, billing period, description, features, CTA and featured badge). Both use the shared registry, inspector and renderer. Renderer regression assertions cover their semantic and visible output.
+
+**Validation:** all eight Website Studio regression groups passed after these additions. The standard TypeScript/Vite production build passed on the final source commit. Playwright browser tests remain blocked by missing system libraries in the Vercel build image; GitHub Actions is still failing before runner steps.

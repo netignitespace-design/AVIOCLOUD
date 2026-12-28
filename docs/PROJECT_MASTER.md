@@ -3625,3 +3625,15 @@ The 28 December read-only source audit confirmed the native AVIO document engine
 - Restored the normal package build command to `tsc --noEmit && vite build`. The two test scripts remain available; no temporary test/browser install command remains in the production build.
 - Final normal preview deployment `dpl_6BjRwaB1pgyniWRSzo6ojuBrRnex` for source commit `b8c541361de4bccfe41d4d8f1fed852f49e84c26` reached READY. TypeScript and Vite production build passed; main JS remains 493.36 kB (138.27 kB gzip).
 - GitHub Actions CI and encrypted-backup validation continue to fail before job steps/logs are available. PR #159 remains draft and has not been merged or deployed to production.
+
+
+### WEB-08 — Accordion and Pricing table modules (28 December 2026)
+
+- Added an Accordion module with up to 20 editable question/answer items. It uses native details/summary elements and supports independent or single-open behaviour.
+- Added a Pricing table module with plan name, price, billing period, description, feature list, validated action URL, and optional featured badge.
+- Added both modules to the Content blocks panel, inspector editing, registry validation, responsive renderer and styles.
+- Added renderer assertions for accessible disclosure markup, question text, pricing content, feature list and featured badge.
+- Fixed two missing boolean-validator references found by the targeted regression suite and corrected the test fixture to include its existing CTA/Testimonial nodes.
+- The full eight-group Website Studio regression suite then passed on the source commit. The normal build command was restored and the final preview build completed successfully.
+
+**Validation:** Preview deployment `dpl_761BdGPy5SR79VSbGrN8J4aBnjd2` for commit `4211ff365997888b277d4b817cab813fe87b6f03` reached READY with the normal command `tsc --noEmit && vite build`. The main JS bundle is 493.36 kB (138.29 kB gzip). All eight targeted regression groups passed on the same source code in temporary test mode. Browser-level Playwright remains blocked by unavailable OS browser dependencies in Vercel; GitHub Actions jobs still fail before job steps/logs. Package build command is restored; test scripts remain available. PR #159 remains draft, not merged or deployed to production.
