@@ -15,6 +15,7 @@ import { createEmptyAvioPageDocument, validateAvioPageDocument } from './documen
 import type { AvioAsset, AvioNode, AvioPageDocument, AvioResponsiveStyles, AvioSiteManifest, AvioSiteTheme, AvioStyleProperty, JsonValue } from './types';
 import { filterAvioAssets, isAvioAssetInUse, validateAvioAsset, validateAvioAssetFile } from './assets';
 import { validateAvioSiteTheme } from './theme';
+import { applyAvioStylePreset, createAvioStylePreset, readAvioStylePresets } from './stylePresets';
 import { analyzeAvioAccessibility, analyzeAvioDesign, analyzeAvioPerformance } from './diagnostics';
 import { cloneAvioSavedSection, createAvioSavedSection, readAvioSavedSections } from './reusableSections';
 import {
@@ -26,10 +27,12 @@ import {
   type AvioLocalDraftSnapshot,
 } from './draftRecovery';
 import { ThemeToggle } from '../../../components/ThemeToggle';
+import { InspectorChoiceGroup, SpacingBoxControl, ThemeTokenControl } from './InspectorControls';
 import './native-editor.css';
 
 type NativePanel = 'add' | 'layers' | 'pages' | 'history' | 'site' | 'templates' | 'assets' | 'design' | 'settings' | 'accessibility' | 'assistant' | 'performance';
 type NativeViewport = 'desktop' | 'tablet' | 'mobile';
+type InspectorTab = 'content' | 'layout' | 'style' | 'advanced';
 const EMPTY_ASSETS: AvioAsset[] = [];
 const EMPTY_PAGES: AvioNativePageOption[] = [];
 
@@ -141,8 +144,8 @@ function FontSizeControl({ value, onChange }: { value: string; onChange: (value:
   );
 }
 
-function ColorControl({ label, value, onChange }: {
-  label: string; value: string; onChange: (value: string) => void;
+function ColorControl({ label, value, onChange, pickerValue }: {
+  label: string; value: string; onChange: (value: string) => void; pickerValue?: string;
 }) {
   const [draft, setDraft] = React.useState(value);
   React.useEffect(() => setDraft(value), [value]);
@@ -153,7 +156,7 @@ function ColorControl({ label, value, onChange }: {
     <div className="avio-native-color-control">
       <span className="avio-native-color-label">{label}</span>
       <div className="avio-native-color-inputs">
-        <input type="color" value={toPickerHex(value)} aria-label={label + ' color picker'}
+        <input type="color" value={toPickerHex(pickerValue ?? value)} aria-label={label + ' color picker'}
           onChange={(event) => onChange(event.target.value.toUpperCase())} />
         <input type="text" value={draft} aria-label={label} placeholder="#RRGGBB" spellCheck={false}
           onChange={(event) => { setDraft(event.target.value); commitHex(event.target.value); }}
@@ -162,9 +165,9 @@ function ColorControl({ label, value, onChange }: {
       <div className="avio-native-color-swatches" role="group" aria-label={label + ' quick colours'}>
         {AVIO_COLOR_PRESETS.map((color) => (
           <button key={color} type="button"
-            className={toPickerHex(value).toUpperCase() === color ? 'is-selected' : ''}
+            className={toPickerHex(pickerValue ?? value).toUpperCase() === color ? 'is-selected' : ''}
             style={{ backgroundColor: color }} aria-label={'Select ' + label + ' ' + color}
-            aria-pressed={toPickerHex(value).toUpperCase() === color} onClick={() => onChange(color)} />
+            aria-pressed={toPickerHex(pickerValue ?? value).toUpperCase() === color} onClick={() => onChange(color)} />
         ))}
       </div>
     </div>
@@ -396,6 +399,7 @@ export function AvioNativeEditor({
   latestSiteManifestRef.current = siteManifest;
   const theme = siteManifest.theme;
   const savedSections = React.useMemo(() => readAvioSavedSections(siteManifest.settings), [siteManifest.settings]);
+  const stylePresets = React.useMemo(() => readAvioStylePresets(siteManifest.settings), [siteManifest.settings]);
   const historyRef = React.useRef<AvioDocumentHistory | null>(null);
   if (!historyRef.current) historyRef.current = new AvioDocumentHistory(document);
   const [selectedId, setSelectedId] = React.useState<string | null>(document.rootNodeId);
@@ -404,6 +408,7 @@ export function AvioNativeEditor({
   const [panelOpen, setPanelOpen] = React.useState(false);
   const [desktopPanelCollapsed, setDesktopPanelCollapsed] = React.useState(false);
   const [inspectorOpen, setInspectorOpen] = React.useState(false);
+  const [inspectorTab, setInspectorTab] = React.useState<InspectorTab>('content');
   const [sectionPickerOpen, setSectionPickerOpen] = React.useState(false);
   const [sectionInsertIndex, setSectionInsertIndex] = React.useState<number | null>(null);
   const [layoutPickerOpen, setLayoutPickerOpen] = React.useState(false);
@@ -412,6 +417,7 @@ export function AvioNativeEditor({
   const [collapsedLayerIds, setCollapsedLayerIds] = React.useState<Set<string>>(() => new Set());
   const [blockSearch, setBlockSearch] = React.useState('');
   const [savedSectionName, setSavedSectionName] = React.useState('');
+  const [stylePresetName, setStylePresetName] = React.useState('');
   const [viewport, setViewport] = React.useState<NativeViewport>('desktop');
   const [activeBreakpoint, setActiveBreakpoint] = React.useState<'base' | 'tablet' | 'mobile'>('base');
   const [zoom, setZoom] = React.useState(1);
@@ -1209,6 +1215,50 @@ export function AvioNativeEditor({
     if (result) setSelectedId(column.id);
   };
 
+  const resizeColumnPair = (firstId: string, secondId: string, firstWidth: string, secondWidth: string) => {
+    const first = document.nodes[firstId];
+    const second = document.nodes[secondId];
+    if (!first || !second || first.type !== 'Column' || second.type !== 'Column'
+      || first.meta?.locked || second.meta?.locked) return;
+    const parent = Object.values(document.nodes).find((candidate) =>
+      candidate.type === 'Row'
+      && (candidate.slots.columns ?? []).includes(firstId)
+      && (candidate.slots.columns ?? []).includes(secondId)
+    );
+    if (!parent) return;
+    const firstIndex = parent.slots.columns.indexOf(firstId);
+    if (parent.slots.columns[firstIndex + 1] !== secondId) return;
+    const firstStyles = { ...(first.styles[activeBreakpoint] ?? {}), width: firstWidth };
+    const secondStyles = { ...(second.styles[activeBreakpoint] ?? {}), width: secondWidth };
+    const result = commit({
+      type: 'batch',
+      commands: [
+        { type: 'set-styles', nodeId: firstId, breakpoint: activeBreakpoint, styles: firstStyles },
+        { type: 'set-styles', nodeId: secondId, breakpoint: activeBreakpoint, styles: secondStyles },
+      ],
+    }, 'Resize columns');
+    if (result) {
+      setSelectedId(firstId);
+      setInspectorTab('layout');
+    }
+  };
+
+  const resizeGridTracks = (nodeId: string, template: string) => {
+    const grid = document.nodes[nodeId];
+    if (!grid || grid.type !== 'Grid' || grid.meta?.locked) return;
+    const styles = { ...(grid.styles[activeBreakpoint] ?? {}), gridTemplateColumns: template };
+    const result = commit({
+      type: 'set-styles',
+      nodeId,
+      breakpoint: activeBreakpoint,
+      styles,
+    }, 'Resize grid columns');
+    if (result) {
+      setSelectedId(nodeId);
+      setInspectorTab('layout');
+    }
+  };
+
   const addComponent = (type: string) => {
     if (globalPartEditingKind && selectedId === document.rootNodeId) {
       setSaveError('Select the global header/footer or one of its nested layout elements before adding content.');
@@ -1339,6 +1389,71 @@ export function AvioNativeEditor({
     return validation.issues.filter((item) => item.path.startsWith('$.settings'));
   }, [siteManifest]);
 
+  const saveStylePreset = () => {
+    if (!selectedNode || selectedNode.type === 'PageRoot' || selectedNode.meta?.locked) return;
+    const name = stylePresetName.trim();
+    if (!name) {
+      setSaveError('Enter a name for this style preset.');
+      return;
+    }
+    setSiteManifest((currentSite) => {
+      try {
+        const presets = readAvioStylePresets(currentSite.settings);
+        const existing = presets.find((preset) => preset.componentType === selectedNode.type && preset.name.toLowerCase() === name.toLowerCase());
+        if (!existing && presets.length >= 40) throw new Error('This website already has 40 style presets. Remove an unused preset before adding another.');
+        const nextPreset = createAvioStylePreset(selectedNode, name, existing?.id ?? makeId());
+        const nextPresets = existing
+          ? presets.map((preset) => preset.id === existing.id ? nextPreset : preset)
+          : [...presets, nextPreset];
+        const nextSite = { ...currentSite, settings: { ...currentSite.settings, stylePresets: nextPresets as unknown as JsonValue } };
+        const validation = validateAvioSiteManifest(nextSite);
+        if (!validation.valid) throw new Error(validation.issues.map((item) => item.message).join(' '));
+        setSaveError('');
+        setAutosavePaused(false);
+        setStatus('Unsaved changes');
+        setStylePresetName('');
+        return nextSite;
+      } catch (error) {
+        setSaveError(error instanceof Error ? error.message : 'Unable to save this style preset.');
+        return currentSite;
+      }
+    });
+  };
+
+  const applyStylePreset = (presetId: string) => {
+    if (!selectedNode || selectedNode.meta?.locked) return;
+    const preset = stylePresets.find((item) => item.id === presetId);
+    if (!preset || preset.componentType !== selectedNode.type) return;
+    const styles = applyAvioStylePreset(preset);
+    const commands: AvioCommand[] = (['base', 'tablet', 'mobile'] as const).map((breakpoint) => ({
+      type: 'set-styles',
+      nodeId: selectedNode.id,
+      breakpoint,
+      styles: styles[breakpoint] ?? null,
+    }));
+    commit({ type: 'batch', commands }, 'Apply ' + preset.name + ' style preset');
+    setInspectorTab('style');
+  };
+
+  const removeStylePreset = (presetId: string) => {
+    setSiteManifest((currentSite) => {
+      const presets = readAvioStylePresets(currentSite.settings);
+      const nextSite = {
+        ...currentSite,
+        settings: { ...currentSite.settings, stylePresets: presets.filter((preset) => preset.id !== presetId) as unknown as JsonValue },
+      };
+      const validation = validateAvioSiteManifest(nextSite);
+      if (!validation.valid) {
+        setSaveError(validation.issues.map((item) => item.message).join(' '));
+        return currentSite;
+      }
+      setSaveError('');
+      setAutosavePaused(false);
+      setStatus('Unsaved changes');
+      return nextSite;
+    });
+  };
+
   const updateThemeToken = (group: 'colors' | 'typography' | 'spacing' | 'radii' | 'shadows' | 'contentWidths', key: string, value: string) => {
     setSiteManifest((currentSite) => {
       const current = currentSite.theme;
@@ -1418,12 +1533,22 @@ export function AvioNativeEditor({
     });
   };
 
+  const updateStyleProperties = (updates: Partial<Record<AvioStyleProperty, string>>) => {
+    if (!selectedNode || selectedNode.meta?.locked) return;
+    const styles = { ...(selectedNode.styles[activeBreakpoint] ?? {}) };
+    for (const [property, value] of Object.entries(updates) as Array<[AvioStyleProperty, string]>) {
+      if (value === '') delete styles[property];
+      else styles[property] = value;
+    }
+    commit(
+      { type: 'set-styles', nodeId: selectedNode.id, breakpoint: activeBreakpoint, styles },
+      'Update element layout and style',
+      selectedNode.id + ':styles:group',
+    );
+  };
+
   const updateStyle = (property: AvioStyleProperty, value: string) => {
-    if (!selectedNode) return;
-    const base = { ...(selectedNode.styles[activeBreakpoint] ?? {}) };
-    if (value === '') delete base[property];
-    else base[property] = value;
-    commit({ type: 'set-styles', nodeId: selectedNode.id, breakpoint: activeBreakpoint, styles: base }, 'Change ' + property, selectedNode.id + ':style:' + property);
+    updateStyleProperties({ [property]: value });
   };
 
   const removeNode = (nodeId: string) => {
@@ -1652,11 +1777,32 @@ export function AvioNativeEditor({
       : 'Desktop';
     return (
       <div className="avio-native-style-control" key={property}>
-        {property === 'backgroundColor' || property === 'color' ? (
-          <ColorControl label={label} value={String(selectedStyle[property] ?? '')} onChange={(value) => updateStyle(property, value)} />
+        {property === 'backgroundColor' || property === 'color' || property === 'borderColor' ? (
+          <>
+            <ColorControl
+              label={label}
+              value={String(selectedStyle[property] ?? '')}
+              pickerValue={(() => {
+                const selected = String(selectedStyle[property] ?? '');
+                const token = Object.entries(theme.colors).find(([key]) => selected === 'var(--avio-color-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase()) + ')');
+                return token ? String(token[1]) : selected;
+              })()}
+              onChange={(value) => updateStyle(property, value)}
+            />
+            <ThemeTokenControl label="Use site colour" value={String(selectedStyle[property] ?? '')} tokens={theme.colors} variablePrefix="--avio-color" onChange={(value) => updateStyle(property, value)} />
+          </>
+        ) : property === 'fontFamily' ? (
+          <>
+            <label className="avio-native-field">
+              <span>{label}</span>
+              <input value={String(selectedStyle.fontFamily ?? '')} placeholder="Inherit or enter a font stack"
+                onChange={(event) => updateStyle('fontFamily', event.target.value)} />
+            </label>
+            <ThemeTokenControl label="Use site typography" value={String(selectedStyle.fontFamily ?? '')} tokens={theme.typography} variablePrefix="--avio-font" onChange={(value) => updateStyle('fontFamily', value)} />
+          </>
         ) : property === 'fontSize' ? (
           <FontSizeControl value={String(selectedStyle.fontSize ?? '16px')} onChange={(value) => updateStyle('fontSize', value)} />
-        ) : ['width', 'minWidth', 'maxWidth', 'height', 'minHeight', 'maxHeight', 'paddingBlock', 'paddingInline', 'margin', 'gap', 'borderRadius'].includes(property) ? (
+        ) : ['width', 'minWidth', 'maxWidth', 'height', 'minHeight', 'maxHeight', 'paddingBlock', 'paddingInline', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'margin', 'marginTop', 'marginRight', 'marginBottom', 'marginLeft', 'gap', 'flexBasis', 'borderRadius'].includes(property) ? (
           <CssLengthControl label={label} value={String(selectedStyle[property] ?? '')} placeholder={placeholder}
             onChange={(value) => updateStyle(property, value)} />
         ) : (
@@ -2346,7 +2492,7 @@ export function AvioNativeEditor({
         <main className="avio-native-main">
           <div className={`avio-native-canvas-scroll avio-native-canvas-scroll--${viewport}`}>
             <div className="avio-native-canvas-frame" style={{ width: viewportWidth, transform: `scale(${zoom})`, transformOrigin: 'top center' }}>
-              {globalPartEditingKind ? <AvioPageRenderer document={document} theme={theme} interactive selectedNodeId={selectedId} protectedNodeIds={[siteManifest.globalParts[globalPartEditingKind]?.rootId ?? '']} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onDeleteNode={removeNode} onDuplicateNode={duplicateNode} onMoveNodeBy={moveNodeBy} onInsertRowAt={openLayoutPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} /> : <AvioSiteRenderer page={document} site={siteManifest} interactive selectedNodeId={selectedId} onSelectNode={(nodeId, globalKind) => { if (globalKind) { enterGlobalPartEdit(globalKind); return; } setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onDeleteNode={removeNode} onDuplicateNode={duplicateNode} onMoveNodeBy={moveNodeBy} onInsertSectionAt={openSectionPicker} onInsertRowAt={openLayoutPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} />}
+              {globalPartEditingKind ? <AvioPageRenderer document={document} theme={theme} interactive selectedNodeId={selectedId} protectedNodeIds={[siteManifest.globalParts[globalPartEditingKind]?.rootId ?? '']} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onDeleteNode={removeNode} onDuplicateNode={duplicateNode} onMoveNodeBy={moveNodeBy} onResizeColumn={resizeColumnPair} onResizeGrid={resizeGridTracks} onInsertRowAt={openLayoutPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} /> : <AvioSiteRenderer page={document} site={siteManifest} interactive selectedNodeId={selectedId} onSelectNode={(nodeId, globalKind) => { if (globalKind) { enterGlobalPartEdit(globalKind); return; } setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onDeleteNode={removeNode} onDuplicateNode={duplicateNode} onMoveNodeBy={moveNodeBy} onResizeColumn={resizeColumnPair} onResizeGrid={resizeGridTracks} onInsertSectionAt={openSectionPicker} onInsertRowAt={openLayoutPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} />}
             </div>
           </div>
         </main>
@@ -2354,6 +2500,25 @@ export function AvioNativeEditor({
           <div className="avio-native-panel-heading"><span>INSPECTOR</span><h2>{selectedDefinition?.label ?? 'Page settings'}</h2><button type="button" className="avio-native-panel-close" onClick={() => setInspectorOpen(false)} aria-label="Close inspector">×</button></div>
           {selectedNode ? (
             <>
+              <nav className="avio-native-inspector-tabs" role="tablist" aria-label="Element settings">
+                {([
+                  ['content', 'Content'],
+                  ['layout', 'Layout'],
+                  ['style', 'Style'],
+                  ['advanced', 'Advanced'],
+                ] as const).map(([tab, label]) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    role="tab"
+                    aria-selected={inspectorTab === tab}
+                    className={inspectorTab === tab ? 'is-active' : ''}
+                    onClick={() => setInspectorTab(tab)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </nav>
               <div className="avio-native-inspector-actions">
                 <button type="button" onClick={() => moveSelected(-1)} disabled={selectedNode.id === document.rootNodeId || selectedNodeIsProtectedGlobalRoot || selectedNode.meta?.locked} title="Move up (Alt+ArrowUp)">Move up</button>
                 <button type="button" onClick={() => moveSelected(1)} disabled={selectedNode.id === document.rootNodeId || selectedNodeIsProtectedGlobalRoot || selectedNode.meta?.locked} title="Move down (Alt+ArrowDown)">Move down</button>
@@ -2378,7 +2543,9 @@ export function AvioNativeEditor({
                 <button type="button" onClick={pasteSelectedStyles} disabled={!hasStyleClipboard || selectedNode.meta?.locked} title="Paste all responsive styles">Paste styles</button>
               </div>
               <label className="avio-native-field"><span>Layer name</span><input value={selectedNode.meta?.label ?? ''} onChange={(event) => commit({ type: 'set-meta', nodeId: selectedNode.id, patch: { label: event.target.value } }, 'Rename layer', selectedNode.id + ':meta:label')} /></label>
-              {(selectedNode.type === 'Section' || selectedNode.type === 'Container') && (
+              {inspectorTab === 'content' && (
+              <>
+{(selectedNode.type === 'Section' || selectedNode.type === 'Container') && (
                 <label className="avio-native-field"><span>HTML anchor ID</span><input aria-label="HTML anchor ID" value={String(selectedNode.props.anchorId ?? '')} onChange={(event) => updateProp('anchorId', event.target.value)} placeholder="contact" maxLength={64} /></label>
               )}
               {(selectedNode.type === 'Navigation' || selectedNode.type === 'Footer') && globalPartEditingKind && (
@@ -2398,21 +2565,8 @@ export function AvioNativeEditor({
                   <label className="avio-native-field"><span>Open link</span><select value={String(selectedNode.props.target ?? '_self')} onChange={(event) => updateProp('target', event.target.value)}><option value="_self">In this tab</option><option value="_blank">New tab</option></select></label>
                 </>
               )}
-              {selectedNode.type === 'Navigation' && (
-                <>
-                  <ColorControl label="Header background" value={String(selectedNode.props.background ?? '#ffffff')} onChange={(value) => updateProp('background', value)} />
-                  <ColorControl label="Header text colour" value={String(selectedNode.props.textColor ?? '#172438')} onChange={(value) => updateProp('textColor', value)} />
-                  <label className="avio-native-lock"><input type="checkbox" checked={Boolean(selectedNode.props.sticky)} onChange={(event) => updateProp('sticky', event.target.checked)} />Keep header visible while scrolling</label>
-                  <small className="avio-native-field-help">Add and edit the logo, navigation links and call-to-action as separate canvas elements.</small>
-                </>
-              )}
-              {selectedNode.type === 'Footer' && (
-                <>
-                  <ColorControl label="Footer background" value={String(selectedNode.props.background ?? '#101827')} onChange={(value) => updateProp('background', value)} />
-                  <ColorControl label="Footer text colour" value={String(selectedNode.props.textColor ?? '#ffffff')} onChange={(value) => updateProp('textColor', value)} />
-                  <small className="avio-native-field-help">Build every footer column, link, logo and action from editable canvas elements.</small>
-                </>
-              )}
+              {selectedNode.type === 'Navigation' && <small className="avio-native-field-help">Add and edit the logo, navigation links and call-to-action as separate canvas elements.</small>}
+              {selectedNode.type === 'Footer' && <small className="avio-native-field-help">Build every footer column, link, logo and action from editable canvas elements.</small>}
               {selectedNode.type === 'PageRoot' && !globalPartEditingKind && (
                 <>
                   <label className="avio-native-field"><span>SEO title</span><input value={String(document.settings?.title ?? pageTitle)} onChange={(event) => updatePageSetting('title', event.target.value)} /></label>
@@ -2426,39 +2580,12 @@ export function AvioNativeEditor({
               {selectedNode.type === 'Heading' && (
                 <>
                   <label className="avio-native-field"><span>Heading level</span><select value={String(selectedNode.props.level ?? 'h2')} onChange={(event) => updateProp('level', event.target.value)}>{['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].map((value) => <option key={value} value={value}>{value.toUpperCase()}</option>)}</select></label>
-                  <label className="avio-native-field"><span>Text alignment</span><select value={String(selectedNode.props.align ?? 'left')} onChange={(event) => updateProp('align', event.target.value)}><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select></label>
-                </>
-              )}
-              {selectedNode.type === 'Section' && (
-                <>
-                  <ColorControl label="Section background" value={String(selectedNode.props.background ?? 'transparent')} onChange={(value) => updateProp('background', value)} />
-                  <button type="button" className="avio-native-site-part" onClick={() => { setActivePanel('assets'); setPanelOpen(true); setInspectorOpen(false); setDesktopPanelCollapsed(false); }}>Choose background image</button>
-                  {String(selectedNode.props.backgroundAssetId ?? '') && (
-                    <>
-                      <small className="avio-native-field-help">Background: {assetLibrary.find((asset) => asset.id === selectedNode.props.backgroundAssetId)?.fileName ?? 'Saved media image'}</small>
-                      <label className="avio-native-field"><span>Image sizing</span><select value={String(selectedNode.props.backgroundSize ?? 'cover')} onChange={(event) => updateProp('backgroundSize', event.target.value)}><option value="cover">Cover section</option><option value="contain">Contain</option></select></label>
-                      <label className="avio-native-field"><span>Image position</span><select value={String(selectedNode.props.backgroundPosition ?? 'center')} onChange={(event) => updateProp('backgroundPosition', event.target.value)}>{['center', 'top', 'bottom', 'left', 'right', 'top left', 'top center', 'top right', 'center left', 'center right', 'bottom left', 'bottom center', 'bottom right'].map((value) => <option key={value} value={value}>{value.replace(/\b\w/g, (letter) => letter.toUpperCase())}</option>)}</select></label>
-                      <button type="button" className="avio-native-reset-style" onClick={() => updateProp('backgroundAssetId', '')}>Remove background image</button>
-                    </>
-                  )}
-                  <div><CssLengthControl label="Content width" value={String(selectedNode.props.contentWidth ?? '1200px')} onChange={(value) => updateProp('contentWidth', value)} /><small className="avio-native-field-help">The section stays full width; this limits the width of its inner content.</small></div>
-                  <button type="button" className="avio-native-add-layout-button" onClick={() => openLayoutPicker(selectedNode.id)}>＋ Add row and columns</button>
-                </>
-              )}
-              {selectedNode.type === 'Container' && <div><CssLengthControl label="Maximum content width" value={String(selectedNode.props.maxWidth ?? '1200px')} onChange={(value) => updateProp('maxWidth', value)} /><small className="avio-native-field-help">The container remains fluid on smaller screens and stops growing at this width.</small></div>}
-              {selectedNode.type === 'Spacer' && <NumericRangeControl label="Spacer size (px)" min={0} max={600} value={Number(selectedNode.props.size ?? 32)} onChange={(value) => updateProp('size', value)} />}
-              {selectedNode.type === 'Divider' && (
-                <>
-                  <ColorControl label="Divider colour" value={String(selectedNode.props.color ?? '#e2e8f0')} onChange={(value) => updateProp('color', value)} />
-                  <NumericRangeControl label="Divider thickness (px)" min={1} max={12} value={Number(selectedNode.props.thickness ?? 1)} onChange={(value) => updateProp('thickness', value)} />
                 </>
               )}
               {selectedNode.type === 'Progress' && (
                 <>
                   <label className="avio-native-field"><span>Progress label</span><input value={String(selectedNode.props.label ?? 'Progress')} onChange={(event) => updateProp('label', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Progress value (%)</span><input type="number" min="0" max="100" value={String(selectedNode.props.value ?? 0)} onChange={(event) => updateProp('value', Number(event.target.value))} /></label>
-                  <ColorControl label="Progress colour" value={String(selectedNode.props.color ?? '#e65a25')} onChange={(value) => updateProp('color', value)} />
-                  <NumericRangeControl label="Progress thickness (px)" min={2} max={40} value={Number(selectedNode.props.height ?? 8)} onChange={(value) => updateProp('height', value)} />
                 </>
               )}
               {selectedNode.type === 'VideoEmbed' && (
@@ -2480,9 +2607,6 @@ export function AvioNativeEditor({
                   <label className="avio-native-field"><span>Description</span><textarea rows={3} value={String(selectedNode.props.description ?? '')} onChange={(event) => updateProp('description', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Button label</span><input value={String(selectedNode.props.buttonLabel ?? '')} onChange={(event) => updateProp('buttonLabel', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Button destination</span><input value={String(selectedNode.props.buttonUrl ?? '')} onChange={(event) => updateProp('buttonUrl', event.target.value)} placeholder="/page, #section, mailto:, tel:, https://" /></label>
-                  <label className="avio-native-field"><span>Alignment</span><select value={String(selectedNode.props.align ?? 'center')} onChange={(event) => updateProp('align', event.target.value)}><option value="left">Left</option><option value="center">Centre</option></select></label>
-                  <ColorControl label="Background" value={String(selectedNode.props.background ?? '#f3f6fa')} onChange={(value) => updateProp('background', value)} />
-                  <ColorControl label="Text colour" value={String(selectedNode.props.textColor ?? '#172438')} onChange={(value) => updateProp('textColor', value)} />
                 </>
               )}
               {selectedNode.type === 'Accordion' && (
@@ -2539,80 +2663,412 @@ export function AvioNativeEditor({
                 <>
                   <label className="avio-native-field"><span>Button label</span><input value={String(selectedNode.props.label ?? '')} onChange={(event) => updateProp('label', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Destination</span><input aria-label="Button destination" value={String(selectedNode.props.url ?? '')} onChange={(event) => updateProp('url', event.target.value)} placeholder="/page, #section, mailto:, tel:, https://" /><small className="avio-native-field-help">Use /page, #section, mailto:name@example.com, tel:+27123456789 or a full https:// URL.</small></label>
-                  <details className="avio-native-inspector-advanced">
-                    <summary>Hover colours</summary>
-                    <ColorControl label="Hover background" value={String(selectedNode.props.hoverBackground ?? '')} onChange={(value) => updateProp('hoverBackground', value)} />
-                    <ColorControl label="Hover text colour" value={String(selectedNode.props.hoverTextColor ?? '')} onChange={(value) => updateProp('hoverTextColor', value)} />
-                    <small className="avio-native-field-help">These colours apply on pointer hover and keyboard focus. Leave blank to keep the normal button colours.</small>
-                  </details>
                 </>
               )}
               {selectedNode.type === 'Image' && <><button type="button" className="avio-native-site-part" onClick={() => { setActivePanel('assets'); setPanelOpen(true); setInspectorOpen(false); setDesktopPanelCollapsed(false); }}>Choose from media library</button><label className="avio-native-field"><span>Image URL</span><input value={String(selectedNode.props.src ?? '')} onChange={(event) => updateProp('src', event.target.value)} /></label><label className="avio-native-field"><span>Alternative text</span><input value={String(selectedNode.props.alt ?? '')} onChange={(event) => updateProp('alt', event.target.value)} /></label><label className="avio-native-field"><span>Image link</span><input value={String(selectedNode.props.linkUrl ?? '')} onChange={(event) => updateProp('linkUrl', event.target.value)} placeholder="/, /about, https://" /></label></>}
-              <div className="avio-native-inspector-section">
-                <h3>Style · {activeBreakpoint === 'base' ? 'Desktop' : activeBreakpoint === 'tablet' ? 'Tablet' : 'Mobile'}</h3>
-                {activeBreakpoint !== 'base' && <p className="avio-native-inherited-help">Unset values inherit from {activeBreakpoint === 'mobile' ? 'tablet, then desktop' : 'desktop'}. Reset removes this breakpoint override.</p>}
-                {renderStyleField('Background', 'backgroundColor', 'Transparent')}
-                {renderStyleField('Text colour', 'color', 'Inherit')}
-                {renderStyleField('Vertical padding', 'paddingBlock', 'e.g. 48px')}
-                {renderStyleField('Font size', 'fontSize', 'e.g. 32px')}
-              </div>
-              {selectedNode.type === 'Grid' && (
-                <>
-                  <label className="avio-native-field"><span>Grid columns</span><select value={String(selectedNode.props.columns ?? 3)} onChange={(event) => updateProp('columns', Number(event.target.value))}>{[1, 2, 3, 4, 5, 6].map((value) => <option key={value} value={value}>{value} columns</option>)}</select></label>
-                  <CssLengthControl label="Grid gap" value={String(selectedNode.props.gap ?? '24px')} onChange={(value) => updateProp('gap', value)} />
-                </>
+                            </>
               )}
-              {selectedNode.type === 'Row' && (
-                <>
-                  <CssLengthControl label="Column gap" value={String(selectedNode.props.gap ?? '24px')} onChange={(value) => updateProp('gap', value)} />
-                  <label className="avio-native-field"><span>Vertical alignment</span><select value={String(selectedNode.props.align ?? 'stretch')} onChange={(event) => updateProp('align', event.target.value)}><option value="stretch">Stretch</option><option value="start">Top</option><option value="center">Centre</option><option value="end">Bottom</option></select></label>
-                  <label className="avio-native-lock"><input type="checkbox" checked={selectedNode.props.wrap !== false} onChange={(event) => updateProp('wrap', event.target.checked)} />Allow columns to wrap</label>
-                  <button type="button" className="avio-native-add-layout-button" onClick={addColumnToRow}>＋ Add column</button>
-                </>
-              )}
-              {selectedNode.type === 'Column' && (
-                <div>
-                  <CssLengthControl label="Column width" value={String(selectedNode.props.width ?? '')} placeholder="Auto, 50%, 33.333%" onChange={(value) => updateProp('width', value)} />
-                  <small className="avio-native-field-help">Leave blank to share available space equally. Set a percentage for an unequal column. Columns stack on mobile unless you set a mobile override.</small>
+              {inspectorTab === 'layout' && (
+                <div className="avio-native-inspector-tab-content">
+                  <p className="avio-native-panel-copy">Control how this element is sized and how its children are arranged. Values apply to the selected device.</p>
+                  {['Container', 'Column'].includes(selectedNode.type) && (
+                    <InspectorChoiceGroup
+                      label="Layout mode"
+                      value={String(selectedStyle.display ?? 'block')}
+                      options={[
+                        { value: 'block', label: 'Stacked', shortLabel: 'Block' },
+                        { value: 'flex', label: 'Flex layout', shortLabel: 'Flex' },
+                        { value: 'grid', label: 'Grid layout', shortLabel: 'Grid' },
+                      ]}
+                      onChange={(value) => updateStyleProperties({
+                        display: value,
+                        ...(value === 'grid' && !selectedStyle.gridTemplateColumns ? { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } : {}),
+                      })}
+                      columns={3}
+                    />
+                  )}
+                  {(selectedNode.type === 'Row' || selectedNode.type === 'Stack' || selectedNode.type === 'Flex' || ['Container', 'Column'].includes(selectedNode.type) && selectedStyle.display === 'flex') && (
+                    <>
+                      <InspectorChoiceGroup
+                        label="Direction"
+                        value={String(selectedStyle.flexDirection ?? (selectedNode.type === 'Stack' ? 'column' : 'row'))}
+                        options={[
+                          { value: 'row', label: 'Horizontal', shortLabel: '↔' },
+                          { value: 'column', label: 'Vertical', shortLabel: '↕' },
+                          { value: 'row-reverse', label: 'Horizontal reverse', shortLabel: '⇄' },
+                          { value: 'column-reverse', label: 'Vertical reverse', shortLabel: '⇅' },
+                        ]}
+                        onChange={(value) => updateStyle('flexDirection', value)}
+                        columns={4}
+                      />
+                      <InspectorChoiceGroup
+                        label="Align items"
+                        value={String(selectedStyle.alignItems ?? (selectedNode.props.align === 'center' ? 'center' : selectedNode.props.align === 'end' ? 'flex-end' : selectedNode.props.align === 'start' ? 'flex-start' : 'stretch'))}
+                        options={[
+                          { value: 'flex-start', label: 'Start', shortLabel: 'Start' },
+                          { value: 'center', label: 'Centre', shortLabel: 'Centre' },
+                          { value: 'flex-end', label: 'End', shortLabel: 'End' },
+                          { value: 'stretch', label: 'Stretch', shortLabel: 'Stretch' },
+                          { value: 'baseline', label: 'Baseline', shortLabel: 'Base' },
+                        ]}
+                        onChange={(value) => updateStyle('alignItems', value)}
+                      />
+                      <InspectorChoiceGroup
+                        label="Justify content"
+                        value={String(selectedStyle.justifyContent ?? (selectedNode.props.justify === 'between' ? 'space-between' : selectedNode.props.justify === 'around' ? 'space-around' : selectedNode.props.justify === 'center' ? 'center' : selectedNode.props.justify === 'end' ? 'flex-end' : 'flex-start'))}
+                        options={[
+                          { value: 'flex-start', label: 'Start', shortLabel: 'Start' },
+                          { value: 'center', label: 'Centre', shortLabel: 'Centre' },
+                          { value: 'flex-end', label: 'End', shortLabel: 'End' },
+                          { value: 'space-between', label: 'Space between', shortLabel: 'Between' },
+                          { value: 'space-around', label: 'Space around', shortLabel: 'Around' },
+                          { value: 'space-evenly', label: 'Space evenly', shortLabel: 'Evenly' },
+                        ]}
+                        onChange={(value) => updateStyle('justifyContent', value)}
+                        columns={3}
+                      />
+                      <CssLengthControl label="Gap between items" value={String(selectedStyle.gap ?? selectedNode.props.gap ?? '16px')} onChange={(value) => updateStyle('gap', value)} />
+                      <InspectorChoiceGroup
+                        label="Wrapping"
+                        value={String(selectedStyle.flexWrap ?? (selectedNode.props.wrap === false ? 'nowrap' : 'wrap'))}
+                        options={[
+                          { value: 'nowrap', label: 'No wrap', shortLabel: 'No wrap' },
+                          { value: 'wrap', label: 'Wrap', shortLabel: 'Wrap' },
+                          { value: 'wrap-reverse', label: 'Reverse wrap', shortLabel: 'Reverse' },
+                        ]}
+                        onChange={(value) => updateStyle('flexWrap', value)}
+                        columns={3}
+                      />
+                    </>
+                  )}
+                  {(selectedNode.type === 'Grid' || (['Container', 'Column'].includes(selectedNode.type) && selectedStyle.display === 'grid')) && (
+                    <>
+                      {selectedNode.type === 'Grid' ? (
+                        <label className="avio-native-field">
+                          <span>Grid columns</span>
+                          <select value={String(selectedNode.props.columns ?? 3)} onChange={(event) => updateProp('columns', Number(event.target.value))}>
+                            {[1, 2, 3, 4, 5, 6].map((value) => <option key={value} value={value}>{value} columns</option>)}
+                          </select>
+                        </label>
+                      ) : (
+                        <InspectorChoiceGroup
+                          label="Grid columns"
+                          value={String(selectedStyle.gridTemplateColumns ?? 'repeat(2, minmax(0, 1fr))')}
+                          options={[
+                            { value: 'repeat(1, minmax(0, 1fr))', label: 'One column', shortLabel: '1' },
+                            { value: 'repeat(2, minmax(0, 1fr))', label: 'Two columns', shortLabel: '2' },
+                            { value: 'repeat(3, minmax(0, 1fr))', label: 'Three columns', shortLabel: '3' },
+                            { value: 'repeat(4, minmax(0, 1fr))', label: 'Four columns', shortLabel: '4' },
+                          ]}
+                          onChange={(value) => updateStyle('gridTemplateColumns', value)}
+                          columns={4}
+                        />
+                      )}
+                      <CssLengthControl label="Grid gap" value={String(selectedStyle.gap ?? selectedNode.props.gap ?? '24px')} onChange={(value) => updateStyle('gap', value)} />
+                      <label className="avio-native-field">
+                        <span>Custom grid tracks</span>
+                        <input value={String(selectedStyle.gridTemplateColumns ?? '')} placeholder="repeat(3, minmax(0, 1fr))" onChange={(event) => updateStyle('gridTemplateColumns', event.target.value)} />
+                      </label>
+                      <small className="avio-native-field-help">Use the column count for common layouts or customise grid tracks for more precise arrangements.</small>
+                      <InspectorChoiceGroup
+                        label="Align grid items"
+                        value={String(selectedStyle.alignItems ?? 'stretch')}
+                        options={[
+                          { value: 'start', label: 'Start', shortLabel: 'Start' },
+                          { value: 'center', label: 'Centre', shortLabel: 'Centre' },
+                          { value: 'end', label: 'End', shortLabel: 'End' },
+                          { value: 'stretch', label: 'Stretch', shortLabel: 'Stretch' },
+                        ]}
+                        onChange={(value) => updateStyle('alignItems', value)}
+                        columns={4}
+                      />
+                      <InspectorChoiceGroup
+                        label="Distribute grid content"
+                        value={String(selectedStyle.justifyContent ?? 'start')}
+                        options={[
+                          { value: 'start', label: 'Start', shortLabel: 'Start' },
+                          { value: 'center', label: 'Centre', shortLabel: 'Centre' },
+                          { value: 'end', label: 'End', shortLabel: 'End' },
+                          { value: 'space-between', label: 'Between', shortLabel: 'Between' },
+                          { value: 'space-around', label: 'Around', shortLabel: 'Around' },
+                          { value: 'space-evenly', label: 'Evenly', shortLabel: 'Evenly' },
+                        ]}
+                        onChange={(value) => updateStyle('justifyContent', value)}
+                        columns={3}
+                      />
+                    </>
+                  )}
+                  {selectedNode.type === 'Row' && (
+                    <button type="button" className="avio-native-add-layout-button" onClick={addColumnToRow}>＋ Add column</button>
+                  )}
+                  {selectedNode.type === 'Spacer' && <NumericRangeControl label="Spacer size (px)" min={0} max={600} value={Number(selectedNode.props.size ?? 32)} onChange={(value) => updateProp('size', value)} />}
+                  {selectedNode.type === 'Grid' && <small className="avio-native-field-help">The grid automatically adapts its tracks at smaller breakpoints. Use the device selector to set a different column count or track definition.</small>}
+                  {(selectedNode.type === 'Navigation' || selectedNode.type === 'Footer') && (
+                    <label className="avio-native-field">
+                      <span>Layout</span>
+                      <select value={String(selectedNode.props.layout ?? (selectedNode.type === 'Navigation' ? 'split' : 'columns'))} onChange={(event) => updateProp('layout', event.target.value)}>
+                        {(selectedNode.type === 'Navigation' ? ['split', 'centered', 'minimal', 'pill'] : ['columns', 'minimal', 'split', 'centered']).map((value) => <option key={value} value={value}>{value.charAt(0).toUpperCase() + value.slice(1)}</option>)}
+                      </select>
+                    </label>
+                  )}
+                  {selectedNode.type === 'Navigation' && <label className="avio-native-lock"><input type="checkbox" checked={Boolean(selectedNode.props.sticky)} onChange={(event) => updateProp('sticky', event.target.checked)} />Keep header visible while scrolling</label>}
+                  {selectedNode.type === 'Column' && (
+                    <>
+                      <CssLengthControl label="Column width" value={String(selectedStyle.width ?? selectedNode.props.width ?? '')} placeholder="Auto, 50%, 33.333%" onChange={(value) => updateStyle('width', value)} />
+                      <small className="avio-native-field-help">Set a custom width or leave it empty to share available space equally. Columns stack on mobile unless you set a mobile override.</small>
+                    </>
+                  )}
+                  {selectedNode.type === 'Section' && (
+                    <>
+                      <CssLengthControl label="Content width" value={String(selectedNode.props.contentWidth ?? '1200px')} onChange={(value) => updateProp('contentWidth', value)} />
+                      <ThemeTokenControl label="Use site content width" value={String(selectedNode.props.contentWidth ?? '')} tokens={theme.contentWidths ?? {}} variablePrefix="--avio-width" onChange={(value) => updateProp('contentWidth', value)} />
+                    </>
+                  )}
+                  {selectedNode.type === 'Section' && <button type="button" className="avio-native-add-layout-button" onClick={() => openLayoutPicker(selectedNode.id)}>＋ Add row and columns</button>}
+                  {selectedNode.type === 'Container' && (
+                    <>
+                      <CssLengthControl label="Maximum content width" value={String(selectedNode.props.maxWidth ?? '1200px')} onChange={(value) => updateProp('maxWidth', value)} />
+                      <ThemeTokenControl label="Use site content width" value={String(selectedNode.props.maxWidth ?? '')} tokens={theme.contentWidths ?? {}} variablePrefix="--avio-width" onChange={(value) => updateProp('maxWidth', value)} />
+                    </>
+                  )}
+                  {!['PageRoot', 'Section', 'Row', 'Stack', 'Grid', 'Flex'].includes(selectedNode.type) && (
+                    <InspectorChoiceGroup
+                      label="Align this element in its parent"
+                      value={String(selectedStyle.alignSelf ?? 'auto')}
+                      options={[
+                        { value: 'auto', label: 'Auto', shortLabel: 'Auto' },
+                        { value: 'start', label: 'Start', shortLabel: 'Start' },
+                        { value: 'center', label: 'Centre', shortLabel: 'Centre' },
+                        { value: 'end', label: 'End', shortLabel: 'End' },
+                        { value: 'stretch', label: 'Stretch', shortLabel: 'Stretch' },
+                      ]}
+                      onChange={(value) => updateStyle('alignSelf', value)}
+                    />
+                  )}
+                  <CssLengthControl label="Width" value={String(selectedStyle.width ?? '')} placeholder="Auto or 100%" onChange={(value) => updateStyle('width', value)} />
+                  <CssLengthControl label="Minimum height" value={String(selectedStyle.minHeight ?? '')} placeholder="Auto or 320px" onChange={(value) => updateStyle('minHeight', value)} />
                 </div>
               )}
-              {(selectedNode.type === 'Stack' || selectedNode.type === 'Flex') && (
-                <>
-                  <label className="avio-native-field"><span>Direction</span><select value={String(selectedNode.props.direction ?? 'row')} onChange={(event) => updateProp('direction', event.target.value)}><option value="row">Horizontal</option><option value="column">Vertical</option></select></label>
-                  <CssLengthControl label="Item gap" value={String(selectedNode.props.gap ?? '')} onChange={(value) => updateProp('gap', value)} />
-                </>
+              {inspectorTab === 'style' && (
+                <div className="avio-native-inspector-tab-content">
+                  <p className="avio-native-panel-copy">Style the selected element. Unset values inherit from the website design and parent layout.</p>
+                  {activeBreakpoint !== 'base' && <p className="avio-native-inherited-help">Editing {activeBreakpoint}. Unset values inherit from {activeBreakpoint === 'mobile' ? 'tablet, then desktop' : 'desktop'}.</p>}
+                  {renderStyleField('Background colour', 'backgroundColor', 'Transparent')}
+                  {renderStyleField('Background or gradient', 'background', 'colour or linear-gradient(...)')}
+                  {renderStyleField('Text colour', 'color', 'Inherit')}
+                  {['Heading', 'RichText', 'Button', 'CallToAction', 'Testimonial', 'PricingTable', 'NavigationLink', 'Navigation', 'Footer', 'ContactForm', 'Accordion', 'Progress'].includes(selectedNode.type) && (
+                    <InspectorChoiceGroup
+                      label="Text alignment"
+                      value={String(selectedStyle.textAlign ?? (selectedNode.type === 'Heading' ? selectedNode.props.align ?? 'left' : selectedNode.type === 'CallToAction' ? selectedNode.props.align ?? 'center' : 'left'))}
+                      options={[
+                        { value: 'left', label: 'Left', shortLabel: 'Left' },
+                        { value: 'center', label: 'Centre', shortLabel: 'Centre' },
+                        { value: 'right', label: 'Right', shortLabel: 'Right' },
+                        { value: 'justify', label: 'Justify', shortLabel: 'Justify' },
+                      ]}
+                      onChange={(value) => updateStyle('textAlign', value)}
+                      columns={4}
+                    />
+                  )}
+                  {renderStyleField('Font family', 'fontFamily', 'Inherit')}
+                  {renderStyleField('Font size', 'fontSize', 'e.g. 32px')}
+                  <label className="avio-native-field">
+                    <span>Font weight</span>
+                    <select value={String(selectedStyle.fontWeight ?? '400')} onChange={(event) => updateStyle('fontWeight', event.target.value)}>
+                      {[
+                        ['300', 'Light'], ['400', 'Regular'], ['500', 'Medium'],
+                        ['600', 'Semi-bold'], ['700', 'Bold'], ['800', 'Extra bold'], ['900', 'Black'],
+                      ].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    </select>
+                  </label>
+                  <label className="avio-native-field">
+                    <span>Font style</span>
+                    <select value={String(selectedStyle.fontStyle ?? 'normal')} onChange={(event) => updateStyle('fontStyle', event.target.value)}>
+                      <option value="normal">Normal</option><option value="italic">Italic</option>
+                    </select>
+                  </label>
+                  <InspectorChoiceGroup
+                    label="Text transform"
+                    value={String(selectedStyle.textTransform ?? 'none')}
+                    options={[
+                      { value: 'none', label: 'Normal', shortLabel: 'Aa' },
+                      { value: 'uppercase', label: 'Uppercase', shortLabel: 'AA' },
+                      { value: 'lowercase', label: 'Lowercase', shortLabel: 'aa' },
+                      { value: 'capitalize', label: 'Capitalize', shortLabel: 'Ab' },
+                    ]}
+                    onChange={(value) => updateStyle('textTransform', value)}
+                    columns={4}
+                  />
+                  <InspectorChoiceGroup
+                    label="Text decoration"
+                    value={String(selectedStyle.textDecoration ?? 'none')}
+                    options={[
+                      { value: 'none', label: 'None', shortLabel: 'None' },
+                      { value: 'underline', label: 'Underline', shortLabel: 'U' },
+                      { value: 'line-through', label: 'Strike through', shortLabel: 'S' },
+                    ]}
+                    onChange={(value) => updateStyle('textDecoration', value)}
+                    columns={3}
+                  />
+                  {renderStyleField('Line height', 'lineHeight', 'e.g. 1.4')}
+                  {renderStyleField('Letter spacing', 'letterSpacing', 'e.g. 0.02em')}
+                  <div className="avio-native-inspector-section">
+                    <h3>Spacing · {activeBreakpoint === 'base' ? 'Desktop' : activeBreakpoint === 'tablet' ? 'Tablet' : 'Mobile'}</h3>
+                    <SpacingBoxControl
+                      label="Padding"
+                      values={{
+                        top: String(selectedStyle.paddingTop ?? selectedStyle.paddingBlock ?? ''),
+                        right: String(selectedStyle.paddingRight ?? selectedStyle.paddingInline ?? ''),
+                        bottom: String(selectedStyle.paddingBottom ?? selectedStyle.paddingBlock ?? ''),
+                        left: String(selectedStyle.paddingLeft ?? selectedStyle.paddingInline ?? ''),
+                      }}
+                      onChange={(values) => updateStyleProperties({
+                        paddingTop: values.top, paddingRight: values.right, paddingBottom: values.bottom, paddingLeft: values.left,
+                      })}
+                      tokens={theme.spacing}
+                      variablePrefix="--avio-space"
+                    />
+                    <SpacingBoxControl
+                      label="Margin"
+                      values={{
+                        top: String(selectedStyle.marginTop ?? selectedStyle.marginBlock ?? ''),
+                        right: String(selectedStyle.marginRight ?? selectedStyle.marginInline ?? ''),
+                        bottom: String(selectedStyle.marginBottom ?? selectedStyle.marginBlock ?? ''),
+                        left: String(selectedStyle.marginLeft ?? selectedStyle.marginInline ?? ''),
+                      }}
+                      onChange={(values) => updateStyleProperties({
+                        marginTop: values.top, marginRight: values.right, marginBottom: values.bottom, marginLeft: values.left,
+                      })}
+                      tokens={theme.spacing}
+                      variablePrefix="--avio-space"
+                    />
+                  </div>
+                  <div className="avio-native-inspector-section">
+                    <h3>Borders & effects</h3>
+                    {renderStyleField('Border colour', 'borderColor', 'Inherit')}
+                    <NumericRangeControl label="Border width (px)" min={0} max={12}
+                      value={Math.max(0, Math.min(12, Number.parseFloat(String(selectedStyle.borderWidth ?? '0')) || 0))}
+                      onChange={(value) => updateStyle('borderWidth', value === 0 ? '' : value + 'px')}
+                    />
+                    <InspectorChoiceGroup label="Border style" value={String(selectedStyle.borderStyle ?? 'solid')}
+                      options={[
+                        { value: 'solid', label: 'Solid', shortLabel: 'Solid' },
+                        { value: 'dashed', label: 'Dashed', shortLabel: 'Dash' },
+                        { value: 'dotted', label: 'Dotted', shortLabel: 'Dots' },
+                        { value: 'double', label: 'Double', shortLabel: 'Double' },
+                        { value: 'none', label: 'None', shortLabel: 'None' },
+                      ]}
+                      onChange={(value) => updateStyle('borderStyle', value)}
+                    />
+                    {renderStyleField('Corner radius', 'borderRadius', 'e.g. 12px')}
+                    <ThemeTokenControl label="Use site corner radius" value={String(selectedStyle.borderRadius ?? '')} tokens={theme.radii ?? {}} variablePrefix="--avio-radius" onChange={(value) => updateStyle('borderRadius', value)} />
+                    {renderStyleField('Shadow', 'boxShadow', 'e.g. 0 8px 24px rgba(0,0,0,.12)')}
+                    <ThemeTokenControl label="Use site shadow" value={String(selectedStyle.boxShadow ?? '')} tokens={theme.shadows ?? {}} variablePrefix="--avio-shadow" onChange={(value) => updateStyle('boxShadow', value)} />
+                    <NumericRangeControl label="Opacity (%)" min={0} max={100}
+                      value={Math.round(Math.max(0, Math.min(1, Number(selectedStyle.opacity ?? 1))) * 100)}
+                      onChange={(value) => updateStyle('opacity', String(value / 100))}
+                    />
+                  </div>
+                  {selectedNode.type === 'Image' && <label className="avio-native-field"><span>Image fit</span><select value={String(selectedNode.props.fit ?? 'cover')} onChange={(event) => updateProp('fit', event.target.value)}><option value="cover">Cover</option><option value="contain">Contain</option></select></label>}
+                  {selectedNode.type === 'Divider' && <ColorControl label="Divider colour" value={String(selectedNode.props.color ?? '#e2e8f0')} onChange={(value) => updateProp('color', value)} />}
+                  {selectedNode.type === 'Divider' && <NumericRangeControl label="Divider thickness (px)" min={1} max={12} value={Number(selectedNode.props.thickness ?? 1)} onChange={(value) => updateProp('thickness', value)} />}
+                  {selectedNode.type === 'Progress' && <ColorControl label="Progress colour" value={String(selectedNode.props.color ?? '#e65a25')} onChange={(value) => updateProp('color', value)} />}
+                  {selectedNode.type === 'Progress' && <NumericRangeControl label="Progress thickness (px)" min={2} max={40} value={Number(selectedNode.props.height ?? 8)} onChange={(value) => updateProp('height', value)} />}
+                  {selectedNode.type === 'Section' && (
+                    <>
+                      <ColorControl label="Section background" value={String(selectedNode.props.background ?? 'transparent')} onChange={(value) => updateProp('background', value)} />
+                      <button type="button" className="avio-native-site-part" onClick={() => { setActivePanel('assets'); setPanelOpen(true); setInspectorOpen(false); setDesktopPanelCollapsed(false); }}>Choose background image</button>
+                      {String(selectedNode.props.backgroundAssetId ?? '') && (
+                        <>
+                          <small className="avio-native-field-help">Background: {assetLibrary.find((asset) => asset.id === selectedNode.props.backgroundAssetId)?.fileName ?? 'Saved media image'}</small>
+                          <label className="avio-native-field"><span>Image sizing</span><select value={String(selectedNode.props.backgroundSize ?? 'cover')} onChange={(event) => updateProp('backgroundSize', event.target.value)}><option value="cover">Cover section</option><option value="contain">Contain</option></select></label>
+                          <label className="avio-native-field"><span>Image position</span><select value={String(selectedNode.props.backgroundPosition ?? 'center')} onChange={(event) => updateProp('backgroundPosition', event.target.value)}>{['center', 'top', 'bottom', 'left', 'right', 'top left', 'top center', 'top right', 'center left', 'center right', 'bottom left', 'bottom center', 'bottom right'].map((value) => <option key={value} value={value}>{value.replace(/\b\w/g, (letter) => letter.toUpperCase())}</option>)}</select></label>
+                          <button type="button" className="avio-native-reset-style" onClick={() => updateProp('backgroundAssetId', '')}>Remove background image</button>
+                        </>
+                      )}
+                    </>
+                  )}
+                  {selectedNode.type === 'CallToAction' && (
+                    <>
+                      <ColorControl label="Background" value={String(selectedNode.props.background ?? '#f3f6fa')} onChange={(value) => updateProp('background', value)} />
+                      <ColorControl label="Text colour" value={String(selectedNode.props.textColor ?? '#172438')} onChange={(value) => updateProp('textColor', value)} />
+                    </>
+                  )}
+                  {(selectedNode.type === 'Navigation' || selectedNode.type === 'Footer') && (
+                    <>
+                      <ColorControl label="Background" value={String(selectedNode.props.background ?? (selectedNode.type === 'Navigation' ? '#ffffff' : '#101827'))} onChange={(value) => updateProp('background', value)} />
+                      <ColorControl label="Text colour" value={String(selectedNode.props.textColor ?? (selectedNode.type === 'Navigation' ? '#172438' : '#ffffff'))} onChange={(value) => updateProp('textColor', value)} />
+                    </>
+                  )}
+                  {(selectedNode.type === 'Navigation' || selectedNode.type === 'Footer') && (
+                    <>
+                      <ColorControl label="Background" value={String(selectedNode.props.background ?? (selectedNode.type === 'Navigation' ? '#ffffff' : '#101827'))} onChange={(value) => updateProp('background', value)} />
+                      <ColorControl label="Text colour" value={String(selectedNode.props.textColor ?? (selectedNode.type === 'Navigation' ? '#172438' : '#ffffff'))} onChange={(value) => updateProp('textColor', value)} />
+                    </>
+                  )}
+                  {selectedNode.type === 'Button' && (
+                    <div className="avio-native-inspector-section">
+                      <h3>Hover & focus colours</h3>
+                      <ColorControl label="Hover background" value={String(selectedNode.props.hoverBackground ?? '')} onChange={(value) => updateProp('hoverBackground', value)} />
+                      <ColorControl label="Hover text colour" value={String(selectedNode.props.hoverTextColor ?? '')} onChange={(value) => updateProp('hoverTextColor', value)} />
+                      <small className="avio-native-field-help">These colours apply on pointer hover and keyboard focus. Leave blank to keep the normal button colours.</small>
+                    </div>
+                  )}
+
+                  <div className="avio-native-inspector-section">
+                    <h3>Reusable style presets</h3>
+                    <p className="avio-native-field-help">Save this element's desktop, tablet and mobile styling for reuse on other elements of the same type on this website.</p>
+                    <label className="avio-native-field">
+                      <span>Preset name</span>
+                      <input value={stylePresetName} onChange={(event) => setStylePresetName(event.target.value)} placeholder="e.g. Primary heading" maxLength={60} />
+                    </label>
+                    <button type="button" className="avio-native-add-layout-button" onClick={saveStylePreset} disabled={!siteManifestEnabled || !stylePresetName.trim() || selectedNode.meta?.locked || selectedNode.type === 'PageRoot'}>
+                      Save as reusable preset
+                    </button>
+                    <div className="avio-native-style-preset-list">
+                      {stylePresets.filter((preset) => preset.componentType === selectedNode.type).map((preset) => (
+                        <div className="avio-native-style-preset-row" key={preset.id}>
+                          <button type="button" onClick={() => applyStylePreset(preset.id)} disabled={Boolean(selectedNode.meta?.locked)}>{preset.name}</button>
+                          <button type="button" className="avio-native-style-preset-remove" onClick={() => removeStylePreset(preset.id)} aria-label={'Remove style preset ' + preset.name} title="Remove preset">×</button>
+                        </div>
+                      ))}
+                      {stylePresets.filter((preset) => preset.componentType === selectedNode.type).length === 0 && (
+                        <small className="avio-native-field-help">No saved presets for this element type yet.</small>
+                      )}
+                    </div>
+                  </div>
+                </div>
               )}
-              {selectedNode.type === 'Flex' && <label className="avio-native-lock"><input type="checkbox" checked={selectedNode.props.wrap !== false} onChange={(event) => updateProp('wrap', event.target.checked)} />Allow wrapping</label>}
-              {selectedNode.type === 'Button' && <label className="avio-native-field"><span>Button style</span><select value={String(selectedNode.props.variant ?? 'primary')} onChange={(event) => updateProp('variant', event.target.value)}><option value="primary">Primary</option><option value="secondary">Secondary</option><option value="outline">Outline</option><option value="text">Text link</option></select></label>}
-              {selectedNode.type === 'Image' && <label className="avio-native-field"><span>Image fit</span><select value={String(selectedNode.props.fit ?? 'cover')} onChange={(event) => updateProp('fit', event.target.value)}><option value="cover">Cover</option><option value="contain">Contain</option></select></label>}
-              {(selectedNode.type === 'Navigation' || selectedNode.type === 'Footer') && <label className="avio-native-field"><span>Layout</span><select value={String(selectedNode.props.layout ?? (selectedNode.type === 'Navigation' ? 'split' : 'columns'))} onChange={(event) => updateProp('layout', event.target.value)}>{(selectedNode.type === 'Navigation' ? ['split', 'centered', 'minimal', 'pill'] : ['columns', 'minimal', 'split', 'centered']).map((value) => <option key={value} value={value}>{value.charAt(0).toUpperCase() + value.slice(1)}</option>)}</select></label>}
-              <details className="avio-native-inspector-advanced">
-                <summary>Advanced layout & styling</summary>
-                {renderStyleField('Display', 'display', 'e.g. flex or grid')}
-                {renderStyleField('Position', 'position', 'e.g. relative')}
-                {renderStyleField('Width', 'width', 'Auto')}
-                {renderStyleField('Minimum width', 'minWidth', 'Auto')}
-                {renderStyleField('Maximum width', 'maxWidth', 'None')}
-                {renderStyleField('Height', 'height', 'Auto')}
-                {renderStyleField('Minimum height', 'minHeight', 'Auto')}
-                {renderStyleField('Maximum height', 'maxHeight', 'None')}
-                {renderStyleField('Horizontal padding', 'paddingInline', 'e.g. 24px')}
-                {renderStyleField('Margin', 'margin', 'e.g. 0 auto')}
-                {renderStyleField('Gap', 'gap', 'e.g. 16px')}
-                {renderStyleField('Grid columns', 'gridTemplateColumns', 'e.g. repeat(2, minmax(0, 1fr))')}
-                {renderStyleField('Flex direction', 'flexDirection', 'row or column')}
-                {renderStyleField('Flex wrapping', 'flexWrap', 'wrap or nowrap')}
-                {renderStyleField('Item alignment', 'alignItems', 'e.g. center')}
-                {renderStyleField('Content alignment', 'justifyContent', 'e.g. space-between')}
-                {renderStyleField('Overflow', 'overflow', 'e.g. hidden')}
-                {renderStyleField('Aspect ratio', 'aspectRatio', 'e.g. 16 / 9')}
-                {renderStyleField('Image fit', 'objectFit', 'cover or contain')}
-                {renderStyleField('Border', 'border', '1px solid #e2e8f0')}
-                {renderStyleField('Corner radius', 'borderRadius', 'e.g. 12px')}
-                {renderStyleField('Font weight', 'fontWeight', 'e.g. 600')}
-                {renderStyleField('Line height', 'lineHeight', 'e.g. 1.5')}
-                <label className="avio-native-field"><span>Text alignment</span><select value={String(selectedStyle.textAlign ?? '')} onChange={(event) => updateStyle('textAlign', event.target.value)}><option value="">Inherit</option><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option><option value="justify">Justify</option></select></label>
-              </details>
+              {inspectorTab === 'advanced' && (
+                <div className="avio-native-inspector-tab-content">
+                  <details className="avio-native-inspector-advanced" open>
+                    <summary>Advanced layout and styling</summary>
+                    {renderStyleField('Display', 'display', 'block, flex or grid')}
+                    {renderStyleField('Position', 'position', 'static, relative or absolute')}
+                    {renderStyleField('Width', 'width', 'Auto')}
+                    {renderStyleField('Minimum width', 'minWidth', 'Auto')}
+                    {renderStyleField('Maximum width', 'maxWidth', 'None')}
+                    {renderStyleField('Height', 'height', 'Auto')}
+                    {renderStyleField('Minimum height', 'minHeight', 'Auto')}
+                    {renderStyleField('Maximum height', 'maxHeight', 'None')}
+                    {renderStyleField('Flex basis', 'flexBasis', 'e.g. 240px or 40%')}
+                    {renderStyleField('Flex grow', 'flexGrow', 'e.g. 1')}
+                    {renderStyleField('Flex shrink', 'flexShrink', 'e.g. 1')}
+                    {renderStyleField('Order', 'order', 'e.g. 2')}
+                    {renderStyleField('Grid columns', 'gridTemplateColumns', 'e.g. repeat(2, minmax(0, 1fr))')}
+                    {renderStyleField('Flex direction', 'flexDirection', 'row or column')}
+                    {renderStyleField('Flex wrapping', 'flexWrap', 'wrap or nowrap')}
+                    {renderStyleField('Align items', 'alignItems', 'flex-start, center, flex-end')}
+                    {renderStyleField('Justify content', 'justifyContent', 'space-between or center')}
+                    {renderStyleField('Align self', 'alignSelf', 'auto, center, flex-end')}
+                    {renderStyleField('Justify self', 'justifySelf', 'auto, center, end')}
+                    {renderStyleField('Overflow', 'overflow', 'e.g. hidden')}
+                    {renderStyleField('Aspect ratio', 'aspectRatio', 'e.g. 16 / 9')}
+                    {renderStyleField('Object fit', 'objectFit', 'cover or contain')}
+                    {renderStyleField('Border sides', 'borderTop', '1px solid #e2e8f0')}
+                  </details>
+                </div>
+              )}
               <label className="avio-native-lock"><input type="checkbox" checked={Boolean(selectedNode.meta?.locked)} onChange={(event) => commit({ type: 'set-meta', nodeId: selectedNode.id, patch: { locked: event.target.checked } }, 'Lock layer')} />Lock element</label>
             </>
           ) : <div className="avio-native-coming-soon">Select an element on the canvas to edit its properties.</div>}

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { isAvioAssetInUse } from '../src/portal/website-builder/engine/assets';
 import React from 'react';
-import { createEmptyAvioPageDocument } from '../src/portal/website-builder/engine/document';
+import { createEmptyAvioPageDocument, validateAvioPageDocument } from '../src/portal/website-builder/engine/document';
 import { AvioPageRenderer, renderAvioDocumentToHtml, renderAvioSiteToHtml } from '../src/portal/website-builder/engine/renderer';
 import { createEmptyAvioSiteManifest } from '../src/portal/website-builder/engine/site';
 import { createAvioTemplateSubtree } from '../src/portal/website-builder/engine/templates';
@@ -27,7 +27,7 @@ let document = createEmptyAvioPageDocument('renderer-page', id);
 const rootId = document.rootNodeId;
 const section = node('Section', 'section', { background: '#f8fafc', contentWidth: '1180px' });
 const heading = node('Heading', 'heading', { text: '<Welcome to AVIO>', level: 'h1' });
-heading.styles = { base: { color: '#172438', fontSize: '52px' }, mobile: { fontSize: '32px', textAlign: 'center' } };
+heading.styles = { base: { color: '#172438', fontSize: '52px', textAlign: 'right' }, mobile: { fontSize: '32px', textAlign: 'center' } };
 const button = node('Button', 'button', { label: 'Get started', url: '#contact', variant: 'primary' });
 const image = node('Image', 'image', { src: 'javascript:alert(1)', alt: 'Hero image' });
 section.slots.content = ['heading', 'button', 'image'];
@@ -48,6 +48,9 @@ assert.ok(markup.includes('data-avio-node-id="heading"'));
 assert.ok(markup.includes('&lt;Welcome to AVIO&gt;'));
 assert.ok(markup.includes('@media (max-width: 767px)'));
 assert.ok(markup.includes('font-size:32px'));
+assert.ok(markup.includes('text-align:right'), 'Base text alignment must render on editable content modules.');
+assert.ok(markup.includes('text-align:center !important'), 'Responsive text alignment must override the base style at the selected breakpoint.');
+assert.ok(markup.includes('color:#172438'), 'Regular element colour styles must render on content modules.');
 assert.ok(markup.includes('href="#contact"'), 'Valid local links must be preserved.');
 assert.ok(!markup.includes('javascript:alert'));
 assert.ok(markup.includes('Choose an image'), 'Unsafe image sources should render a safe placeholder.');
@@ -81,6 +84,40 @@ const footerDocument = {
 const footerMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: footerDocument }));
 assert.ok(footerMarkup.includes('avio-native-footer--builder'), 'Footer templates must use the editable global-part layout renderer.');
 assert.ok((footerMarkup.match(/avio-native-navigation-link/g) ?? []).length >= 3, 'Footer links must be separate editable navigation link modules.');
+
+
+const themeTokenHeading = {
+  ...heading,
+  styles: {
+    base: {
+      color: 'var(--avio-color-primary)',
+      fontFamily: 'var(--avio-font-heading)',
+      backgroundColor: 'var(--avio-color-surface)',
+      borderColor: 'var(--avio-color-border)',
+      borderWidth: '1px',
+      borderStyle: 'solid',
+      opacity: 0.9,
+    },
+  },
+};
+const themeTokenDocument = {
+  ...document,
+  nodes: { ...document.nodes, heading: themeTokenHeading },
+};
+assert.equal(validateAvioPageDocument(themeTokenDocument).valid, true, 'Site theme variables must be accepted as safe style values.');
+const themeTokenMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, {
+  document: themeTokenDocument,
+  theme: {
+    colors: { primary: '#172438', surface: '#f7f8fa', border: '#e2e8f0' },
+    typography: { heading: 'Inter, sans-serif' },
+    spacing: {},
+  },
+}));
+assert.ok(themeTokenMarkup.includes('var(--avio-color-primary)'), 'Element styles must preserve references to global site colour variables.');
+assert.ok(themeTokenMarkup.includes('var(--avio-font-heading)'), 'Element styles must preserve references to global site typography variables.');
+assert.ok(themeTokenMarkup.includes('--avio-color-primary:#172438'), 'The site renderer must define theme colour variables consumed by element styling.');
+assert.ok(themeTokenMarkup.includes('--avio-space-section:72px'), 'The site renderer must define global spacing variables used by linked padding and margin controls.');
+assert.ok(themeTokenMarkup.includes('--avio-radius-card:14px') && themeTokenMarkup.includes('--avio-shadow-card:0 8px 28px rgba(23, 36, 56, 0.08)'), 'The site renderer must define radius and shadow variables for reusable design values.');
 
 const privateAssetDocument = {
   ...document,
@@ -119,8 +156,11 @@ const galleryMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer,
 assert.ok(galleryMarkup.includes('https://fresh.example/gallery.webp'), 'Gallery items must resolve through the website media library.');
 assert.ok(galleryMarkup.includes('alt="Office interior"'), 'Gallery items must preserve alternative text.');
 assert.ok(galleryMarkup.includes('Our workspace'), 'Gallery items must render captions.');
+ctaNode.styles = { base: { textAlign: 'right' } };
 const contentModuleMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: contentModuleDocument }));
 assert.ok(contentModuleMarkup.includes('Make the next move'), 'Call to action modules must render their heading.');
+assert.ok(contentModuleMarkup.includes('avio-native-cta--right'), 'CTA alignment must support right aligned content.');
+assert.ok(contentModuleMarkup.includes('align-items:flex-end'), 'CTA layout must align its content group to the selected text alignment.');
 assert.ok(contentModuleMarkup.includes('href="#contact"'), 'Call to action modules must preserve safe button destinations.');
 assert.ok(contentModuleMarkup.includes('Alex Morgan'), 'Testimonials must render customer attribution.');
 assert.ok(contentModuleMarkup.includes('<blockquote>'), 'Testimonials must use semantic blockquote markup.');
@@ -231,7 +271,7 @@ assert.ok(parityMarkup.includes('avio-native-embed avio-native-embed--video avio
 assert.ok(parityMarkup.includes('avio-native-embed avio-native-embed--map avio-native-map'), 'MapEmbed must emit embed + map classes.');
 assert.ok(parityMarkup.includes('action="https://aviocloud.space/api/website-builder/enquiries"'), 'New published website enquiry forms must route to the tenant-aware enquiry endpoint.');
 assert.ok(parityMarkup.includes('name="fullName"') && parityMarkup.includes('name="email"') && parityMarkup.includes('name="phone"'), 'Contact forms must include required lead identity fields.');
-assert.ok(parityMarkup.includes('.avio-native-grid:not([data-avio-mobile-grid="true"]){grid-template-columns:minmax(0,1fr)!important'), 'Published styles must include mobile grid collapse fallback.');
+assert.ok(parityMarkup.includes('.avio-native-grid:not([data-avio-mobile-grid="true"]),.avio-native-grid-layout:not([data-avio-mobile-grid="true"]){grid-template-columns:minmax(0,1fr)!important'), 'Published styles must include mobile grid collapse fallback for Grid modules and nested Grid-enabled containers.');
 assert.ok(!parityMarkup.includes('data-avio-node-id="grid-auto" data-avio-mobile-grid="true"'));
 assert.ok(parityMarkup.includes('data-avio-mobile-grid="true"'), 'Explicit mobile gridTemplateColumns must opt out of auto collapse.');
 const collapsePos = parityMarkup.indexOf('not([data-avio-mobile-grid="true"])');
@@ -244,5 +284,67 @@ const unsafeLinkColorDoc = {
 };
 const unsafeLinkMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: unsafeLinkColorDoc as any }));
 assert.ok(unsafeLinkMarkup.includes('document structure is invalid'), 'Unsafe linkColor must fail document validation.');
+
+
+const resizeBase = createEmptyAvioPageDocument('renderer-resize', id);
+const resizeSection = node('Section', 'resize-section');
+const resizeRow = node('Row', 'resize-row');
+const resizeColumnA = node('Column', 'resize-column-a');
+const resizeColumnB = node('Column', 'resize-column-b');
+resizeColumnA.styles = { tablet: { width: '60%', flexGrow: 0, flexShrink: 1, flexBasis: '60%', alignSelf: 'center', paddingLeft: '12px' } };
+resizeRow.slots.columns = ['resize-column-a', 'resize-column-b'];
+resizeSection.slots.content = ['resize-row'];
+const resizeDocument = {
+  ...resizeBase,
+  nodes: {
+    ...resizeBase.nodes,
+    [resizeBase.rootNodeId]: { ...resizeBase.nodes[resizeBase.rootNodeId], slots: { content: ['resize-section'] } },
+    'resize-section': resizeSection,
+    'resize-row': resizeRow,
+    'resize-column-a': resizeColumnA,
+    'resize-column-b': resizeColumnB,
+  },
+};
+assert.equal(validateAvioPageDocument(resizeDocument).valid, true, 'The expanded flex, spacing and individual alignment properties must validate.');
+const resizeMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, {
+  document: resizeDocument,
+  interactive: true,
+  onResizeColumn: () => undefined,
+}));
+assert.equal((resizeMarkup.match(/avio-native-column-resize/g) ?? []).length, 1, 'Interactive two-column rows must render one resize handle between the columns.');
+const nestedGridContainer = node('Container', 'nested-grid-container');
+nestedGridContainer.styles = { base: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } };
+resizeSection.slots.content = ['nested-grid-container'];
+const nestedGridDocument = {
+  ...resizeBase,
+  nodes: {
+    ...resizeBase.nodes,
+    [resizeBase.rootNodeId]: { ...resizeBase.nodes[resizeBase.rootNodeId], slots: { content: ['resize-section'] } },
+    'resize-section': resizeSection,
+    'nested-grid-container': nestedGridContainer,
+  },
+};
+const nestedGridMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, {
+  document: nestedGridDocument,
+  interactive: true,
+  onResizeGrid: () => undefined,
+}));
+assert.ok(nestedGridMarkup.includes('avio-native-grid-layout') && nestedGridMarkup.includes('avio-native-grid-resize-overlay'), 'Containers using the visual Grid layout mode must render direct track resize handles.');
+const flexAlignmentNode = node('Flex', 'flex-alignment-node');
+flexAlignmentNode.props = { ...flexAlignmentNode.props, align: 'start' };
+const flexAlignmentDocument = {
+  ...resizeBase,
+  nodes: {
+    ...resizeBase.nodes,
+    [resizeBase.rootNodeId]: { ...resizeBase.nodes[resizeBase.rootNodeId], slots: { content: ['flex-alignment-node'] } },
+    'flex-alignment-node': flexAlignmentNode,
+  },
+};
+const flexAlignmentMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: flexAlignmentDocument }));
+assert.ok(flexAlignmentMarkup.includes('align-items:flex-start'), 'Flex node alignment props must remain distinct from content text alignment.');
+
+assert.ok(resizeMarkup.includes('flex-basis:60% !important'), 'Responsive column widths must override the flex basis used by the renderer.');
+const publishedResizeMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: resizeDocument }));
+assert.ok(!publishedResizeMarkup.includes('avio-native-column-resize'), 'Column resize handles must not appear on published or non-interactive output.');
 
 console.log('AVIO native renderer and responsive security checks passed.');

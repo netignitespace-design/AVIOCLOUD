@@ -17,6 +17,10 @@ const adminPortal = read('src/admin/AdminPortal.tsx');
 const adminWebsites = read('src/admin/AdminWebsites.tsx');
 const nativeEditor = read('src/portal/website-builder/engine/AvioNativeEditor.tsx');
 const nativePageRenderer = read('src/portal/website-builder/engine/AvioPageRenderer.tsx');
+const inspectorControls = read('src/portal/website-builder/engine/InspectorControls.tsx');
+const stylePresets = read('src/portal/website-builder/engine/stylePresets.ts');
+const nativeTypes = read('src/portal/website-builder/engine/types.ts');
+const nativeDocument = read('src/portal/website-builder/engine/document.ts');
 const nativeEditorCss = read('src/portal/website-builder/engine/native-editor.css');
 const nativeWorkspace = read('src/portal/website-builder/engine/AvioNativeSiteWorkspace.tsx');
 const siteStarters = read('src/portal/website-builder/engine/siteStarters.ts');
@@ -431,6 +435,32 @@ assert.ok(!nativeStudio.includes(".catch(() => ({ assets: [] }))"), 'Media Libra
 assert.ok(nativeEditor.includes('Retry loading images') && nativeEditor.includes('role="alert"'), 'The Media Library must show an accessible error and a retry action.');
 assert.ok(nativeEditor.includes('assetAltFilter'), 'Media Library must filter assets by alternative-text completeness.');
 assert.ok(nativeEditor.includes('function ColorControl') && nativeEditor.includes('type="color"') && nativeEditor.includes('AVIO_COLOR_PRESETS'), 'Inspector colours must offer a clickable palette, native picker and editable colour-code input.');
+assert.ok(nativeEditor.includes("type InspectorTab = 'content' | 'layout' | 'style' | 'advanced'") && nativeEditor.includes("['content', 'Content']") && nativeEditor.includes("['layout', 'Layout']") && nativeEditor.includes("['style', 'Style']") && nativeEditor.includes("['advanced', 'Advanced']"), 'The native inspector must expose discoverable Content, Layout, Style and Advanced tabs.');
+assert.ok(nativeEditor.includes('InspectorChoiceGroup') && nativeEditor.includes("label=\"Align items\"") && nativeEditor.includes("label=\"Justify content\"") && nativeEditor.includes("label=\"Text alignment\"") && nativeEditor.includes("label=\"Align this element in its parent\""), 'The inspector must expose shared parent, individual and text alignment controls.');
+assert.ok(nativeEditor.includes('SpacingBoxControl') && nativeEditor.includes('paddingTop: values.top') && nativeEditor.includes('marginLeft: values.left'), 'The visual spacing controls must edit all four margin and padding edges.');
+assert.ok(inspectorControls.includes('aria-pressed={value === option.value}') && inspectorControls.includes('aria-label={label + \' \' + edge}'), 'Visual controls must expose accessible names and selected states.');
+assert.ok(inspectorControls.includes('export function ThemeTokenControl') && nativeEditor.includes('ThemeTokenControl') && nativeEditor.includes('Use site colour') && nativeEditor.includes('Use site typography'), 'Element styles must be able to reference reusable site colour and typography variables.');
+assert.ok(nativeEditor.includes('textTransform') && nativeEditor.includes('textDecoration') && nativeEditor.includes('fontStyle') && nativeEditor.includes('borderWidth') && nativeEditor.includes('borderStyle') && nativeEditor.includes('Opacity (%)'), 'Common typography and border controls must be available through the visual Style inspector.');
+assert.ok(nativeEditor.includes("inspectorTab === 'style'") && nativeEditor.includes('selectedNode.type === \'Navigation\' || selectedNode.type === \'Footer\'') && nativeEditor.includes('selectedNode.type === \'Progress\''), 'Module-specific colours and effects must be located in the Style inspector.');
+
+assert.ok(nativeEditor.includes('onResizeColumn={resizeColumnPair}') && nativePageRenderer.includes('function ColumnResizeHandle') && nativePageRenderer.includes('onPointerMove') && nativePageRenderer.includes('onKeyDown'), 'Canvas column resizing must be connected to undoable editor commands and keyboard controls.');
+assert.ok(nativeEditor.includes('onResizeGrid={resizeGridTracks}') && nativePageRenderer.includes('function GridResizeHandles') && nativePageRenderer.includes('avio-native-grid-resize-overlay') && nativePageRenderer.includes('originalTracks'), 'Grid tracks must be resizable directly and create a single history update only when the user changes a boundary.');
+assert.ok(nativePageRenderer.includes("parentDisplay?.display === 'grid'") && nativePageRenderer.includes("'data-avio-drop-axis'"), 'Canvas drag insertion positions must follow the selected parent layout axis.');
+assert.ok(nativePageRenderer.includes("const isGrid = styles.display === 'grid'") && nativePageRenderer.includes("avio-native-grid-layout"), 'Container and Column nodes switched to Grid layout mode must expose the same direct resize handles.');
+assert.ok(nativePageRenderer.includes("const align = stringProp(node, 'align', 'center')"), 'Flex layout alignment must continue to use layout alignment props and not text alignment styles.');
+
+assert.ok(nativeEditor.includes("onChange={(value) => updateStyle('borderStyle', value)}") && nativeEditor.includes("renderStyleField('Border colour', 'borderColor'") && nativeEditor.includes("renderStyleField('Shadow', 'boxShadow'"), 'The Style inspector must expose visual border, shadow and colour controls through the shared style-field system.');
+assert.ok(inspectorControls.includes('tokens?: Record<string, string | number>') && inspectorControls.includes('variablePrefix?: string') && inspectorControls.includes('site spacing token') && nativeEditor.includes('variablePrefix="--avio-space"'), 'Four-edge spacing controls must accept reusable site spacing tokens.');
+assert.ok(nativeEditor.includes('variablePrefix="--avio-radius"') && nativeEditor.includes('variablePrefix="--avio-shadow"') && nativeEditor.includes('variablePrefix="--avio-width"'), 'The inspector must expose site radius, shadow and content-width variables.');
+
+
+assert.ok(nativePageRenderer.includes("property === 'width'") && nativePageRenderer.includes("'flex-basis:' + cssValue + ' !important'"), 'Responsive column widths must update flex-basis as well as width.');
+assert.ok(nativeTypes.includes("'paddingTop'") && nativeTypes.includes("'paddingLeft'") && nativeTypes.includes("'marginBottom'") && nativeTypes.includes("'flexGrow'") && nativeTypes.includes("'flexBasis'") && nativeTypes.includes("'alignSelf'"), 'The editor document model must support edge spacing and individual flex item layout.');
+assert.ok(nativeDocument.includes("'paddingTop'") && nativeDocument.includes("'flexGrow'") && nativeDocument.includes("'alignSelf'"), 'The document validator must explicitly allow the new responsive layout properties.');
+assert.ok(stylePresets.includes('MAX_PRESETS = 40') && stylePresets.includes('validateAvioPageDocument') && stylePresets.includes('validateAvioStylePresetCollection'), 'Reusable style presets must be bounded and validated through the same document security rules.');
+assert.ok(nativeEditor.includes('saveStylePreset') && nativeEditor.includes('applyStylePreset') && nativeEditor.includes('removeStylePreset') && nativeEditor.includes('stylePresets'), 'The inspector must be able to save, apply and remove site-scoped style presets.');
+assert.ok(manifest.includes('validateAvioStylePresetCollection') && manifest.includes('invalid_style_presets'), 'Site manifest validation must reject invalid saved style presets.');
+
 assert.ok(nativeEditor.includes('function NumericRangeControl') && nativeEditor.includes('type="range"') && nativeEditor.includes('function CssLengthControl') && nativeEditor.includes('function cssLengthSliderValue') && nativeEditor.includes('function FontSizeControl') && nativeEditor.includes('function fontSizeSliderValue') && nativeEditor.includes('clamp\\('), 'Font size, CSS dimensions and spacer controls must expose synchronized sliders and editable CSS values.');
 assert.ok(nativeEditor.includes('NumericRangeControl label="Spacer size (px)"') && nativeEditor.includes('CssLengthControl label={label}') && nativeEditor.includes("onChange={(value) => updateStyle('fontSize', value)}") && nativeEditor.includes('ColorControl label="Progress colour"'), 'Spacer, dimensions, font-size and component colour controls must persist through existing editor update paths.');
 assert.ok(nativeEditor.includes('filterAvioAssets(assetLibrary, assetSearch, assetAltFilter)'), 'Media Library must use the tested filename/alt-text search and completeness filter.');

@@ -3648,3 +3648,67 @@ The 28 December read-only source audit confirmed the native AVIO document engine
 - Added Playwright assertions for direct header/footer entry and undoable deletion of a section from the canvas.
 
 **Validation:** Preview deployment dpl_AkrPK3pJJDKhE2ty7qEbYJor8Fs7 for source commit 088a7628befcec937b04fd09be1d3ee1f4602519 reached READY. The standard TypeScript and Vite production build passed. GitHub Actions CI failed before exposing runner steps or logs, and the available Vercel build image cannot launch Chromium because required OS libraries are missing; the new Playwright interactions are therefore added but not yet executed. This change remains in draft PR #160 and has not been deployed to production.
+
+
+## Website Studio visual-builder experience upgrade — owner-approved, 28 December 2026
+
+**Workstream:** WEB-08 — Visual layout and professional editor workflow  
+**Implementation branch:** feat/website-studio-builder-experience-2026-12-28  
+**Status:** In progress; isolated source work only. No merge, production deployment, database migration, production data mutation or Vercel project-setting change.
+
+### Scope accepted by the owner
+The owner approved a coordinated upgrade inspired by Elementor and Divi 5, focused on an easier modern visual editing experience: universal visual alignment, flexible nested layout containers, direct column/grid manipulation, contextual canvas actions, clearer element styling, reusable design presets, responsive controls, accessibility, performance and browser-level acceptance. This supersedes a series of isolated small editor changes; all work must remain coherent with the existing AVIO native document engine.
+
+### Source implementation started
+- Added validated document style properties for four independent margin/padding edges and flex-item controls (grow, shrink, basis, order, align-self and justify-self); the current document schema version remains unchanged.
+- Added shared **Content / Layout / Style / Advanced** inspector tabs.
+- Added visual Flex/Grid controls for supported Containers and Columns, plus direction, alignment, distribution, gaps and wrapping for applicable layout nodes.
+- Added visual text alignment and individual item alignment controls.
+- Added linked/unlinked four-edge padding and margin editors.
+- Added direct pointer-based column resizing with local drag preview, keyboard Arrow adjustment and one final undoable batch command for the adjacent column pair. Width values are stored at the selected responsive breakpoint.
+- Added responsive CSS handling to pair Column width with flex-basis, matching the renderer's flex column sizing behaviour.
+- Added site-scoped reusable style presets for element types. Presets contain desktop/tablet/mobile style maps, are capped at 40 per site and validated with the existing AVIO document validation path before applying or saving.
+- Added static contract assertions, document-engine and renderer tests, and Playwright cases for column resizing, alignment, spacing and preset reuse. These tests still require exact-head execution before being marked passed.
+
+### Architecture and safety
+- Existing AVIO page-document schema and site-manifest persistence are retained; no database migration or production data change was made.
+- Style properties remain validated by the central document whitelist. Presets validate through a temporary AVIO node/document using the same component registry and document validator.
+- Preset settings are stored per-site in the existing manifest settings object, not in a cross-site shared store.
+- Edits use existing document commands/history for undo/redo. Column drag does not persist incremental pointer events.
+- Browser testing and published-output parity are still release gates. A preview build or TypeScript pass alone does not prove pointer behaviour, save/reload or multi-site isolation.
+- Production deployment requires a separate explicit owner release approval.
+
+## Website Studio visual-builder implementation record — 28 December 2026
+
+**Workstream:** WEB-08 — Visual layout and professional editor workflow  
+**Implementation branch:** feat/website-studio-builder-experience-2026-12-28  
+**Draft PR:** https://github.com/netignitespace-design/AVIOCLOUD/pull/163  
+**Release state:** Source implementation available in preview; not merged and not deployed to production.
+
+### Delivered
+- Shared Content / Layout / Style / Advanced inspector.
+- Visual text, parent and individual alignment controls; Flex direction, alignment, distribution, wrapping and gaps.
+- Block/Flex/Grid modes on supported Containers and Columns.
+- Direct pointer and keyboard resizing for Row column pairs and Grid column tracks, including nested Grid-enabled Container/Column nodes. Drag previews stay in the canvas and final proportions commit through the existing undo/history command path at the active breakpoint.
+- Four-edge linked/unlinked margin and padding controls.
+- Visual typography, background/gradient, borders, radius, shadow, opacity, image-fit and button hover/focus controls.
+- Site-scoped theme-token selection for colour, typography, spacing, width, radii and shadows.
+- Validated per-site responsive style presets (maximum 40 per website).
+- Drag/drop insertion that follows the parent's horizontal or vertical layout axis.
+- Responsive Column width-to-flex-basis handling, nested Grid mobile fallback and locked-node drag protection.
+- Existing contextual canvas toolbar, optional Layers drawer, save/recovery and multi-site boundaries retained.
+
+### Validation
+- All eight test:website-studio regression groups passed in preview deployment dpl_8f9d6MucM9DSbivPU7ugxQiF4Eix at commit fef83facc4f8c83922b6733d0ed87e5bbc8a79a0.
+- TypeScript and Vite production build completed successfully in that validation preview; deployment reached READY.
+- The temporary test-only package.json build hook was then removed and the normal tsc --noEmit && vite build command restored.
+- Playwright browser tests are present but have not been executed in a usable browser. The current CI tooling did not expose usable runner steps/logs. Do not treat drag pointer behaviour, keyboard resizing, editor save/reload or published browser parity as browser-verified.
+
+### Compatibility and safety
+- Existing page document schema version remains unchanged; new CSS properties are added to the validated style-property allowlist.
+- Presets are stored per-site in the existing manifest settings and checked by the existing document validation path.
+- No database migration, production data mutation, provider/DNS change, Vercel project-setting change or production deployment occurred.
+- Production release still requires explicit owner approval after browser testing.
+
+### Follow-on scope, not included in this delivery
+A full class selector system, synchronised reusable component instances, Grid row-height resizing and a complete generic pseudo-state editor for every module are not included. Current style presets and saved sections are not synchronised components.

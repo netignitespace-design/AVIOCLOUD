@@ -17,6 +17,7 @@ import { createAvioSiteStarter, AVIO_SITE_STARTERS } from '../src/portal/website
 import { composeAvioPageWithGlobalParts, createAvioGlobalPartFromTemplate, validateAvioSiteManifest } from '../src/portal/website-builder/engine/site';
 import { DEFAULT_AVIO_SITE_THEME, createAvioThemeCssVariables, mergeAvioSiteTheme, validateAvioSiteTheme } from '../src/portal/website-builder/engine/theme';
 import { validateAvioAsset, validateAvioAssetFile } from '../src/portal/website-builder/engine/assets';
+import { applyAvioStylePreset, createAvioStylePreset, readAvioStylePresets, validateAvioStylePreset, validateAvioStylePresetCollection } from '../src/portal/website-builder/engine/stylePresets';
 import {
   buildAvioDraftStorageKey,
   evaluateAvioLocalDraftRecovery,
@@ -626,6 +627,12 @@ assert.ok(publishedSiteHtml.includes('href="https://cdn.example.com/avio.css"'))
 console.log('AVIO native publish renderer and shared site layout checks passed.');
 
 // Stage 1: site.settings validation, 256 KB manifest ceiling, and draft recovery / revision conflicts.
+const savedHeadingStyle = createAvioStylePreset(heading, 'Hero heading', 'preset-hero-heading');
+assert.equal(validateAvioStylePreset(savedHeadingStyle), true, 'A safe element style must be saveable as a preset.');
+assert.deepEqual(applyAvioStylePreset(savedHeadingStyle), heading.styles, 'Applying a style preset must preserve desktop, tablet and mobile styles.');
+assert.deepEqual(readAvioStylePresets({ stylePresets: [savedHeadingStyle] }), [savedHeadingStyle], 'A valid site-scoped style preset must be readable from site settings.');
+assert.equal(validateAvioStylePresetCollection(Array.from({ length: 41 }, (_, index) => ({ ...savedHeadingStyle, id: 'preset-' + index, name: 'Heading ' + index }))), false, 'The style preset collection must enforce its 40-preset limit.');
+assert.equal(validateAvioStylePreset({ ...savedHeadingStyle, styles: { base: { color: 'javascript:alert(1)' } } }), false, 'Unsafe CSS must not be accepted in a saved style preset.');
 const validSiteSettings = {
   ...siteManifest,
   settings: {
@@ -635,9 +642,11 @@ const validSiteSettings = {
     faviconUrl: 'https://example.com/favicon.ico',
     socialImageUrl: 'https://example.com/social.png',
     domain: 'example.com',
+    stylePresets: [savedHeadingStyle],
   },
 };
-assert.equal(validateAvioSiteManifest(validSiteSettings).valid, true);
+assert.equal(validateAvioSiteManifest(validSiteSettings).valid, true, 'Validated site-specific style presets must be accepted by the site manifest.');
+assert.equal(validateAvioSiteManifest({ ...validSiteSettings, settings: { ...validSiteSettings.settings, stylePresets: [{ ...savedHeadingStyle, styles: { base: { color: 'javascript:alert(1)' } } }] } }).valid, false, 'Invalid style presets must be rejected by site manifest validation.');
 assert.equal(validateAvioSiteManifest({ ...validSiteSettings, settings: { faviconUrl: 'http://example.com/f.ico' } }).valid, false);
 assert.equal(validateAvioSiteManifest({ ...validSiteSettings, settings: { socialImageUrl: 'javascript:alert(1)' } }).valid, false);
 assert.equal(validateAvioSiteManifest({ ...validSiteSettings, settings: { language: 'english invalid!' } }).valid, false);
