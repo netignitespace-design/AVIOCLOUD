@@ -65,6 +65,22 @@ const privateAssetMarkup = renderToStaticMarkup(React.createElement(AvioPageRend
 assert.ok(privateAssetMarkup.includes('src="https://fresh.example/signed-image"'), 'The editor must render the freshly signed private asset URL.');
 assert.ok(!privateAssetMarkup.includes('expired.example'), 'An expired stored preview URL must never override a fresh private asset URL.');
 assert.ok(markup.includes('data-avio-node-id="button"'));
+const ctaNode = node('CallToAction', 'cta', { title: 'Make the next move', description: 'A clear action helps visitors know what to do.', buttonLabel: 'Contact us', buttonUrl: '#contact' });
+const testimonialNode = node('Testimonial', 'testimonial', { quote: 'The process was clear and the result was excellent.', author: 'Alex Morgan', role: 'Founder', company: 'Example Co.' });
+const contentModuleDocument = {
+  ...document,
+  nodes: {
+    ...document.nodes,
+    [rootId]: { ...document.nodes[rootId], slots: { content: ['section', 'cta', 'testimonial'] } },
+    cta: ctaNode,
+    testimonial: testimonialNode,
+  },
+};
+const contentModuleMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: contentModuleDocument }));
+assert.ok(contentModuleMarkup.includes('Make the next move'), 'Call to action modules must render their heading.');
+assert.ok(contentModuleMarkup.includes('href="#contact"'), 'Call to action modules must preserve safe button destinations.');
+assert.ok(contentModuleMarkup.includes('Alex Morgan'), 'Testimonials must render customer attribution.');
+assert.ok(contentModuleMarkup.includes('<blockquote>'), 'Testimonials must use semantic blockquote markup.');
 const hoverButtonDocument = {
   ...document,
   nodes: {

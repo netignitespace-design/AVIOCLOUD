@@ -177,3 +177,12 @@ The active implementation branch is `feat/website-studio-professional-builder-20
 - Per-button hover background/text colours, a keyboard-visible focus ring, and reduced-motion-aware transitions.
 
 Vercel preview deployment for commit `4f3724de84e7adac3b81d15abd4e42ed37ddb034` reached READY. Its production build command completed TypeScript validation and Vite bundling successfully. The exact-head Vercel preview deployment for commit `56f8b5a166f4ff080f1f76f352e5112fe8444fa3` reached READY; `tsc --noEmit && vite build` completed successfully. GitHub Actions runs `52311410870` and `52311410858` failed before exposing job steps; rerunning both reproduced the failure, and no downloadable job logs were available. Unit/regression and Playwright suites remain unverified. The work remains in draft PR #159 and has not been merged or deployed to production.
+
+
+## Follow-up implementation batch — core conversion content modules
+
+The content block catalogue now includes two additional reusable modules:
+- **Call to action:** heading, supporting copy, button label/destination, left/center alignment, background and text colour, plus an optional nested content slot for approved supporting elements.
+- **Testimonial:** semantic blockquote with customer name, role and company attribution.
+
+Both modules use the normal AVIO document registry, slot validation, inspector editing and renderer path. The button destination uses the existing safe-URL policy. Renderer regression assertions cover the content and semantic output.

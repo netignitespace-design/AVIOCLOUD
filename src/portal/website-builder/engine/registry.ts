@@ -1,7 +1,7 @@
 import type { AvioComponentDefinition, AvioComponentRegistry, JsonObject } from './types';
 
 const noSlots = {} as const;
-const anyContent = ['Section', 'Container', 'Row', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'ContactForm', 'Image', 'Spacer', 'Divider', 'Navigation', 'Footer', 'Progress', 'VideoEmbed', 'MapEmbed'] as const;
+const anyContent = ['Section', 'Container', 'Row', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'CallToAction', 'Testimonial', 'ContactForm', 'Image', 'Spacer', 'Divider', 'Navigation', 'Footer', 'Progress', 'VideoEmbed', 'MapEmbed'] as const;
 
 const isString = (value: unknown): value is string => typeof value === 'string';
 const isSafeCssValue = (value: unknown): boolean =>
@@ -218,6 +218,39 @@ export const avioComponentRegistry: AvioComponentRegistry = {
       variant: (value) => isOneOf(value, ['primary', 'secondary', 'outline', 'text']),
       hoverBackground: (value) => value === '' || (typeof value === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value)),
       hoverTextColor: (value) => value === '' || (typeof value === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value)),
+    }),
+  }),
+  CallToAction: component({
+    type: 'CallToAction',
+    version: 1,
+    label: 'Call to action',
+    category: 'content',
+    description: 'A focused conversion section with a clear heading, supporting copy and action.',
+    defaultProps: { title: 'Ready to take the next step?', description: 'Tell visitors what to do next and why it matters.', buttonLabel: 'Get started', buttonUrl: '#contact', align: 'center', background: '#f3f6fa', textColor: '#172438' },
+    slots: { content: { label: 'Additional content', accepts: ['Heading', 'RichText', 'Button', 'Image', 'Divider', 'Spacer'] } },
+    validateProps: propsValidator(['title'], {
+      title: isString,
+      description: isString,
+      buttonLabel: isString,
+      buttonUrl: isSafeUrlOrEmpty,
+      align: (value) => isOneOf(value, ['left', 'center']),
+      background: isSafeCssValue,
+      textColor: isSafeCssValue,
+    }),
+  }),
+  Testimonial: component({
+    type: 'Testimonial',
+    version: 1,
+    label: 'Testimonial',
+    category: 'content',
+    description: 'A customer quote with attribution.',
+    defaultProps: { quote: 'A clear, useful customer story goes here.', author: 'Customer name', role: '', company: '' },
+    slots: noSlots,
+    validateProps: propsValidator(['quote'], {
+      quote: isString,
+      author: isString,
+      role: isString,
+      company: isString,
     }),
   }),
   ContactForm: component({

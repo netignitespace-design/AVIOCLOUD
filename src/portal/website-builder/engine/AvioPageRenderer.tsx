@@ -301,6 +301,44 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       if (!href) return <span {...common} style={buttonStyle} className={`avio-native-button avio-native-button--${variant}`}>{label}</span>;
       return <a {...common} style={buttonStyle} className={`avio-native-button avio-native-button--${variant}`} href={href}>{label}</a>;
     }
+    case 'CallToAction': {
+      const title = stringProp(node, 'title', 'Ready to take the next step?');
+      const description = stringProp(node, 'description');
+      const buttonLabel = stringProp(node, 'buttonLabel', 'Get started');
+      const buttonUrl = safeUrl(node.props.buttonUrl);
+      const align = stringProp(node, 'align', 'center');
+      return (
+        <section {...common} className={`avio-native-cta avio-native-cta--${align}`} style={{
+          backgroundColor: stringProp(node, 'background', '#f3f6fa'),
+          color: stringProp(node, 'textColor', '#172438'),
+          ...baseStyle(node),
+        }}>
+          <div className="avio-native-cta__inner">
+            <h2>{title}</h2>
+            {description && <p>{description}</p>}
+            {buttonLabel && buttonUrl && <a className="avio-native-button avio-native-button--primary" href={buttonUrl}>{buttonLabel}</a>}
+            {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt }, interactive, dropTarget)}
+          </div>
+        </section>
+      );
+    }
+    case 'Testimonial': {
+      const quote = stringProp(node, 'quote', 'A clear, useful customer story goes here.');
+      const author = stringProp(node, 'author');
+      const role = stringProp(node, 'role');
+      const company = stringProp(node, 'company');
+      return (
+        <figure {...common} className="avio-native-testimonial" style={baseStyle(node)}>
+          <blockquote>{quote}</blockquote>
+          {(author || role || company) && (
+            <figcaption>
+              {author && <strong>{author}</strong>}
+              {(role || company) && <span>{[role, company].filter(Boolean).join(' · ')}</span>}
+            </figcaption>
+          )}
+        </figure>
+      );
+    }
     case 'ContactForm': {
       const endpoint = safeUrl(node.props.endpoint) || 'https://aviocloud.space/api/website-builder/enquiries';
       const fields = (Array.isArray(node.props.fields) ? node.props.fields : [])
