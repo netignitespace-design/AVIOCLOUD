@@ -3713,3 +3713,18 @@ html.light .avio-native-section-template-grid > button {
     display: none;
   }
 }
+
+
+/* Horizontal layouts use left/right insertion indicators; vertical layouts use top/bottom. */
+.avio-native-canvas--interactive [data-avio-drop-axis="horizontal"][data-avio-drop-position="before"] {
+  box-shadow: inset 3px 0 0 #3984ff;
+}
+
+.avio-native-canvas--interactive [data-avio-drop-axis="horizontal"][data-avio-drop-position="after"] {
+  box-shadow: inset -3px 0 0 #3984ff;
+}
+
+.avio-native-canvas--interactive [data-avio-drop-axis="horizontal"][data-avio-drop-position="inside"] {
+  outline-offset: 3px;
+  background-color: rgba(57, 132, 255, 0.08);
+}
