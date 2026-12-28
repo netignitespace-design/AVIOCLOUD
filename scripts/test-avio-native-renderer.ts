@@ -177,6 +177,14 @@ assert.ok(nestedSpacingMarkup.includes('avio-native-section-spacing-handle--top'
 
 const publishedSectionSpacingMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: sectionSpacingDocument }));
 assert.ok(!publishedSectionSpacingMarkup.includes('avio-native-section-spacing-handle'), 'Published output must not expose editor spacing handles.');
+const protectedSectionSpacingMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, {
+  document: sectionSpacingDocument,
+  interactive: true,
+  protectedNodeIds: ['section'],
+  onSpacingChange: () => undefined,
+}));
+assert.ok(!protectedSectionSpacingMarkup.includes('avio-native-section-spacing-handle'), 'Protected global-part sections must not expose spacing handles in the composed page editor.');
+
 
 const ctaNode = node('CallToAction', 'cta', { title: 'Make the next move', description: 'A clear action helps visitors know what to do.', buttonLabel: 'Contact us', buttonUrl: '#contact' });
 const testimonialNode = node('Testimonial', 'testimonial', { quote: 'The process was clear and the result was excellent.', author: 'Alex Morgan', role: 'Founder', company: 'Example Co.' });
