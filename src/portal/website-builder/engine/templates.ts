@@ -48,6 +48,36 @@ function createNodeBuilder(createId: () => string): NodeBuilder {
   return { nodes, add };
 }
 
+function buildNavigationContent(builder: NodeBuilder, props: Record<string, unknown>) {
+  const section = builder.add('Section', {}, { base: { backgroundColor: 'transparent', paddingBlock: '18px', paddingInline: '5%' } }, { content: [] }, 'Header section');
+  const container = builder.add('Container', { maxWidth: '1200px' }, {}, { content: [] }, 'Header container');
+  const row = builder.add('Row', { gap: '28px', align: 'center', wrap: true }, { base: { justifyContent: 'space-between', alignItems: 'center' } }, { columns: [] }, 'Header layout');
+  const brandColumn = builder.add('Column', { width: '180px' }, { base: { flex: '0 1 180px' } }, { content: [] }, 'Brand');
+  const menuColumn = builder.add('Column', {}, { base: { flex: '1 1 auto' } }, { content: [] }, 'Navigation menu');
+  builder.nodes[section].slots.content.push(container);
+  builder.nodes[container].slots.content.push(row);
+  builder.nodes[row].slots.columns.push(brandColumn, menuColumn);
+  const logoSrc = typeof props.logoUrl === 'string' && props.logoUrl !== '/' ? props.logoUrl : '';
+  const brandChild = logoSrc
+    ? builder.add('Image', { src: logoSrc, alt: String(props.brand ?? 'Brand logo'), linkUrl: '/' }, { base: { width: '100%', maxWidth: '180px', maxHeight: '64px', objectFit: 'contain' } }, {}, 'Site logo')
+    : builder.add('Heading', { text: String(props.brand ?? 'YOUR BRAND'), level: 'h3', align: 'left' }, { base: { fontSize: '22px', margin: '0' } }, {}, 'Site brand');
+  builder.nodes[brandColumn].slots.content.push(brandChild);
+  const menu = builder.add('Flex', { direction: 'row', gap: '24px', wrap: true, align: 'center', justify: 'end' }, { base: { justifyContent: 'flex-end', alignItems: 'center' } }, { items: [] }, 'Navigation links');
+  builder.nodes[menuColumn].slots.content.push(menu);
+  const links = Array.isArray(props.links) ? props.links : [{ label: 'Home', url: '/' }, { label: 'Services', url: '/services' }, { label: 'About', url: '/about' }, { label: 'Contact', url: '/contact' }];
+  for (const item of links) {
+    if (!item || typeof item !== 'object') continue;
+    const link = item as Record<string, unknown>;
+    builder.nodes[menu].slots.items.push(builder.add('NavigationLink', { label: String(link.label ?? 'Link'), url: String(link.url ?? '/'), target: '_self' }, { base: { color: String(props.textColor ?? '#172438'), fontSize: '14px', fontWeight: '600', textDecoration: 'none' } }, {}, String(link.label ?? 'Navigation link')));
+  }
+  if (typeof props.buttonLabel === 'string' && props.buttonLabel.trim()) {
+    const actionColumn = builder.add('Column', { width: 'auto' }, { base: { flex: '0 0 auto' } }, { content: [] }, 'Header action');
+    builder.nodes[row].slots.columns.push(actionColumn);
+    builder.nodes[actionColumn].slots.content.push(builder.add('Button', { label: props.buttonLabel, url: String(props.buttonUrl ?? '/contact'), variant: 'primary' }, {}, {}, 'Header call to action'));
+  }
+  return section;
+}
+
 function navigationTemplate(
   createId: () => string,
   layout: 'split' | 'centered' | 'minimal' | 'pill',
@@ -57,23 +87,39 @@ function navigationTemplate(
   sticky = false,
 ): AvioTemplateSubtree {
   const builder = createNodeBuilder(createId);
-  const rootId = builder.add('Navigation', {
-    brand: 'YOUR BRAND',
-    logoUrl: '/',
-    links: [
-      { label: 'Home', url: '/' },
-      { label: 'Services', url: '/services' },
-      { label: 'About', url: '/about' },
-      { label: 'Contact', url: '/contact' },
-    ],
-    buttonLabel,
-    buttonUrl: '/contact',
-    background,
-    textColor,
-    sticky,
-    layout,
-  }, { base: { paddingBlock: layout === 'minimal' ? '14px' : '20px', paddingInline: '5%' } }, {}, 'Global header');
+  const rootId = builder.add('Navigation', { brand: 'YOUR BRAND', logoUrl: '', links: [
+    { label: 'Home', url: '/' }, { label: 'Services', url: '/services' }, { label: 'About', url: '/about' }, { label: 'Contact', url: '/contact' },
+  ], buttonLabel, buttonUrl: '/contact', background, textColor, sticky, layout }, {}, { content: [] }, 'Global header');
+  builder.nodes[rootId].slots.content.push(buildNavigationContent(builder, builder.nodes[rootId].props));
   return { rootId, nodes: builder.nodes };
+}
+
+function buildFooterContent(builder: NodeBuilder, props: Record<string, unknown>) {
+  const section = builder.add('Section', {}, { base: { backgroundColor: 'transparent', paddingBlock: '48px', paddingInline: '5%' } }, { content: [] }, 'Footer section');
+  const container = builder.add('Container', { maxWidth: '1200px' }, {}, { content: [] }, 'Footer container');
+  const stack = builder.add('Stack', { direction: 'column', gap: '28px', align: 'stretch' }, {}, { items: [] }, 'Footer content');
+  const row = builder.add('Row', { gap: '36px', align: 'start', wrap: true }, { base: { justifyContent: 'space-between' } }, { columns: [] }, 'Footer columns');
+  builder.nodes[section].slots.content.push(container);
+  builder.nodes[container].slots.content.push(stack);
+  builder.nodes[stack].slots.items.push(row);
+  const brandColumn = builder.add('Column', { width: '40%' }, { base: { flex: '1 1 280px' } }, { content: [] }, 'Footer brand');
+  const linksColumn = builder.add('Column', { width: '30%' }, { base: { flex: '1 1 180px' } }, { content: [] }, 'Footer links');
+  const contactColumn = builder.add('Column', { width: '30%' }, { base: { flex: '1 1 180px' } }, { content: [] }, 'Footer contact');
+  builder.nodes[row].slots.columns.push(brandColumn, linksColumn, contactColumn);
+  builder.nodes[brandColumn].slots.content.push(builder.add('Heading', { text: String(props.brand ?? 'YOUR BRAND'), level: 'h3', align: 'left' }, { base: { fontSize: '22px' } }, {}, 'Footer brand name'));
+  builder.nodes[brandColumn].slots.content.push(builder.add('RichText', { content: String(props.description ?? '') }, { base: { maxWidth: '420px', lineHeight: '1.7' } }, {}, 'Footer description'));
+  builder.nodes[linksColumn].slots.content.push(builder.add('Heading', { text: 'Explore', level: 'h4', align: 'left' }, { base: { fontSize: '15px' } }, {}, 'Footer links heading'));
+  const links = Array.isArray(props.links) ? props.links : [{ label: 'Privacy', url: '/privacy' }, { label: 'Terms', url: '/terms' }, { label: 'Contact', url: '/contact' }];
+  for (const item of links) {
+    if (!item || typeof item !== 'object') continue;
+    const link = item as Record<string, unknown>;
+    builder.nodes[linksColumn].slots.content.push(builder.add('NavigationLink', { label: String(link.label ?? 'Link'), url: String(link.url ?? '/'), target: '_self' }, { base: { color: String(props.textColor ?? '#ffffff'), fontSize: '14px', textDecoration: 'none' } }, {}, String(link.label ?? 'Footer link')));
+  }
+  builder.nodes[contactColumn].slots.content.push(builder.add('Heading', { text: 'Get in touch', level: 'h4', align: 'left' }, { base: { fontSize: '15px' } }, {}, 'Contact heading'));
+  builder.nodes[contactColumn].slots.content.push(builder.add('RichText', { content: 'Tell visitors how to reach your team.' }, { base: { lineHeight: '1.7' } }, {}, 'Contact details'));
+  if (typeof props.buttonLabel === 'string' && props.buttonLabel.trim()) builder.nodes[contactColumn].slots.content.push(builder.add('Button', { label: String(props.buttonLabel), url: String(props.buttonUrl ?? '/contact'), variant: 'outline' }, {}, {}, 'Footer call to action'));
+  builder.nodes[stack].slots.items.push(builder.add('RichText', { content: String(props.copyright ?? '© 2026 Your Company. All rights reserved.') }, { base: { fontSize: '12px', opacity: '0.72', borderTop: '1px solid rgba(148,163,184,.28)', paddingTop: '20px' } }, {}, 'Copyright'));
+  return section;
 }
 
 function footerTemplate(
@@ -84,20 +130,17 @@ function footerTemplate(
   description: string,
 ): AvioTemplateSubtree {
   const builder = createNodeBuilder(createId);
-  const rootId = builder.add('Footer', {
-    brand: 'YOUR BRAND',
-    description,
-    links: [
-      { label: 'Privacy', url: '/privacy' },
-      { label: 'Terms', url: '/terms' },
-      { label: 'Contact', url: '/contact' },
-    ],
-    copyright: '© 2026 Your Company. All rights reserved.',
-    background,
-    textColor,
-    layout,
-  }, { base: { paddingBlock: layout === 'minimal' ? '24px' : '48px', paddingInline: '5%' } }, {}, 'Global footer');
+  const rootId = builder.add('Footer', { brand: 'YOUR BRAND', description, links: [
+    { label: 'Privacy', url: '/privacy' }, { label: 'Terms', url: '/terms' }, { label: 'Contact', url: '/contact' },
+  ], copyright: '© 2026 Your Company. All rights reserved.', background, textColor, layout }, {}, { content: [] }, 'Global footer');
+  builder.nodes[rootId].slots.content.push(buildFooterContent(builder, builder.nodes[rootId].props));
   return { rootId, nodes: builder.nodes };
+}
+
+export function createAvioGlobalPartContent(kind: 'header' | 'footer', props: Record<string, unknown>, createId: () => string) {
+  const builder = createNodeBuilder(createId);
+  const childId = kind === 'header' ? buildNavigationContent(builder, props) : buildFooterContent(builder, props);
+  return { childIds: [childId], nodes: builder.nodes };
 }
 
 function sectionTemplate(
