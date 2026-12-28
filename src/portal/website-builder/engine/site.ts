@@ -1,6 +1,7 @@
 import { validateAvioPageDocument } from './document.js';
 import { createAvioTemplateSubtree } from './templates.js';
 import { mergeAvioSiteTheme, validateAvioSiteTheme } from './theme.js';
+import { validateAvioStylePresetCollection } from './stylePresets.js';
 import type {
   AvioGlobalPart,
   AvioGlobalPartKind,
@@ -98,6 +99,9 @@ export function validateAvioSiteManifest(input: unknown): AvioDocumentValidation
     }
     if (settings.domain !== undefined && (typeof settings.domain !== 'string' || (settings.domain.trim() !== '' && !isValidAvioSiteDomain(settings.domain.trim())))) {
       issue(issues, 'invalid_site_domain', '$.settings.domain', 'Site domain must be a valid hostname or HTTPS domain URL.');
+    }
+    if (settings.stylePresets !== undefined && !validateAvioStylePresetCollection(settings.stylePresets)) {
+      issue(issues, 'invalid_style_presets', '$.settings.stylePresets', 'Style presets must be a valid collection of up to 40 unique, safe presets.');
     }
   }
   if (!isRecord(input.globalParts)) {
