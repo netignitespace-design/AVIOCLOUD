@@ -1988,7 +1988,10 @@ export function AvioNativeEditor({
                 {renderStyleField('Font size', 'fontSize', 'e.g. 32px')}
               </div>
               {selectedNode.type === 'Grid' && (
-                <label className="avio-native-field"><span>Grid columns</span><select value={String(selectedNode.props.columns ?? 3)} onChange={(event) => updateProp('columns', Number(event.target.value))}>{[1, 2, 3, 4, 5, 6].map((value) => <option key={value} value={value}>{value} columns</option>)}</select></label>
+                <>
+                  <label className="avio-native-field"><span>Grid columns</span><select value={String(selectedNode.props.columns ?? 3)} onChange={(event) => updateProp('columns', Number(event.target.value))}>{[1, 2, 3, 4, 5, 6].map((value) => <option key={value} value={value}>{value} columns</option>)}</select></label>
+                  <label className="avio-native-field"><span>Grid gap</span><input value={String(selectedNode.props.gap ?? '24px')} onChange={(event) => updateProp('gap', event.target.value)} placeholder="24px" /></label>
+                </>
               )}
               {selectedNode.type === 'Row' && (
                 <>
