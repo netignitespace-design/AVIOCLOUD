@@ -445,6 +445,9 @@ assert.ok(nativeEditor.includes("inspectorTab === 'style'") && nativeEditor.incl
 
 assert.ok(nativeEditor.includes('onResizeColumn={resizeColumnPair}') && nativePageRenderer.includes('function ColumnResizeHandle') && nativePageRenderer.includes('onPointerMove') && nativePageRenderer.includes('onKeyDown'), 'Canvas column resizing must be connected to undoable editor commands and keyboard controls.');
 assert.ok(nativeEditor.includes('onResizeGrid={resizeGridTracks}') && nativePageRenderer.includes('function GridResizeHandles') && nativePageRenderer.includes('avio-native-grid-resize-overlay') && nativePageRenderer.includes('originalTracks'), 'Grid tracks must be resizable directly and create a single history update only when the user changes a boundary.');
+assert.ok(nativePageRenderer.includes("parentDisplay?.display === 'grid'") && nativePageRenderer.includes("'data-avio-drop-axis'"), 'Canvas drag insertion positions must follow the selected parent layout axis.');
+assert.ok(nativeEditor.includes('borderStyle: selectedStyle.borderStyle') === false || nativeEditor.includes("onChange={(value) => updateStyle('borderStyle', value)}"), 'The Style inspector must expose visual border treatment.');
+
 
 assert.ok(nativePageRenderer.includes("property === 'width'") && nativePageRenderer.includes("'flex-basis:' + cssValue + ' !important'"), 'Responsive column widths must update flex-basis as well as width.');
 assert.ok(nativeTypes.includes("'paddingTop'") && nativeTypes.includes("'paddingLeft'") && nativeTypes.includes("'marginBottom'") && nativeTypes.includes("'flexGrow'") && nativeTypes.includes("'flexBasis'") && nativeTypes.includes("'alignSelf'"), 'The editor document model must support edge spacing and individual flex item layout.');
