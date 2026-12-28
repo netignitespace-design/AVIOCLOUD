@@ -1,7 +1,7 @@
 import type { AvioComponentDefinition, AvioComponentRegistry, JsonObject } from './types';
 
 const noSlots = {} as const;
-const anyContent = ['Section', 'Container', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'ContactForm', 'Image', 'Spacer', 'Divider', 'Navigation', 'Footer', 'Progress', 'VideoEmbed', 'MapEmbed'] as const;
+const anyContent = ['Section', 'Container', 'Row', 'Column', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'ContactForm', 'Image', 'Spacer', 'Divider', 'Navigation', 'Footer', 'Progress', 'VideoEmbed', 'MapEmbed'] as const;
 
 const isString = (value: unknown): value is string => typeof value === 'string';
 const isSafeCssValue = (value: unknown): boolean =>
@@ -104,6 +104,30 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     defaultProps: { maxWidth: '1200px' },
     slots: { content: { label: 'Container content', accepts: anyContent } },
     validateProps: propsValidator([], { maxWidth: isSafeCssValue }),
+  }),
+  Row: component({
+    type: 'Row',
+    version: 1,
+    label: 'Row',
+    category: 'structure',
+    description: 'A horizontal layout row that contains one or more columns.',
+    defaultProps: { gap: '24px', align: 'stretch', wrap: true },
+    slots: { columns: { label: 'Columns', accepts: ['Column'] } },
+    validateProps: propsValidator([], {
+      gap: (value) => isString(value) || isNumber(value),
+      align: (value) => isOneOf(value, ['start', 'center', 'end', 'stretch']),
+      wrap: (value) => typeof value === 'boolean',
+    }),
+  }),
+  Column: component({
+    type: 'Column',
+    version: 1,
+    label: 'Column',
+    category: 'structure',
+    description: 'A flexible column that contains nested layout and content components.',
+    defaultProps: {},
+    slots: { content: { label: 'Column content', accepts: anyContent } },
+    validateProps: propsValidator([], {}),
   }),
   Stack: component({
     type: 'Stack',
