@@ -102,8 +102,8 @@ export function analyzeAvioAccessibility(document: AvioPageDocument): AvioStudio
       if (level === 1) h1Nodes.push(node.id);
     }
 
-    const foreground = node.styles.base?.color ?? node.props.textColor ?? node.props.color;
-    const background = node.styles.base?.backgroundColor ?? node.props.backgroundColor ?? node.props.background;
+    const foreground = node.styles?.base?.color ?? node.props.textColor ?? node.props.color;
+    const background = node.styles?.base?.backgroundColor ?? node.props.backgroundColor ?? node.props.background;
     const ratio = contrastRatio(foreground, background);
     if (ratio !== null && ratio < 4.5) {
       issues.push({
