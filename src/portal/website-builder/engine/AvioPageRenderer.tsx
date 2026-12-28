@@ -546,14 +546,15 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const description = stringProp(node, 'description');
       const buttonLabel = stringProp(node, 'buttonLabel', 'Get started');
       const buttonUrl = safeUrl(node.props.buttonUrl);
-      const align = stringProp(node, 'align', 'center');
+      const align = String(baseStyle(node).textAlign ?? stringProp(node, 'align', 'center'));
+      const contentAlignment = align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start';
       return (
         <section {...common} className={`avio-native-cta avio-native-cta--${align}`} style={{
           backgroundColor: stringProp(node, 'background', '#f3f6fa'),
           color: stringProp(node, 'textColor', '#172438'),
           ...baseStyle(node),
         }}>
-          <div className="avio-native-cta__inner">
+          <div className="avio-native-cta__inner" style={{ alignItems: contentAlignment, textAlign: align as CSSProperties['textAlign'] }}>
             <h2>{title}</h2>
             {description && <p>{description}</p>}
             {buttonLabel && buttonUrl && <a className="avio-native-button avio-native-button--primary" href={buttonUrl}>{buttonLabel}</a>}
