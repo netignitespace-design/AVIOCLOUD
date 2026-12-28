@@ -312,7 +312,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
       features: (value) => Array.isArray(value) && value.length <= 20 && value.every((item) => typeof item === 'string' && item.length <= 240),
       buttonLabel: isString,
       buttonUrl: isSafeUrlOrEmpty,
-      featured: isBoolean,
+      featured: (value) => typeof value === 'boolean',
       badgeText: isString,
     }),
   }),
