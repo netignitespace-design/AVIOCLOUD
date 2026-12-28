@@ -721,8 +721,10 @@ test('native inspector exposes editable properties for layout and content compon
   await expect(buttonDestination).toHaveValue('tel:+27123456789');
 
   await addBlock('Contact form');
-  await expect(page.getByLabel('Contact form anchor ID')).toHaveValue('contact');
-  await expect(page.locator('#contact')).toBeVisible();
+  const contactAnchor = page.getByLabel('Contact form anchor ID');
+  await expect(contactAnchor).toHaveValue('');
+  await contactAnchor.fill('contact-form');
+  await expect(page.locator('#contact-form')).toBeVisible();
 });
 
 test('builder stays focused on editing and keeps theme switching available', async ({ page }) => {
