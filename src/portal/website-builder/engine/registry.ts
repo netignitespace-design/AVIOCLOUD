@@ -19,6 +19,7 @@ const isSafeUrl = (value: unknown): boolean => {
 };
 
 const isSafeUrlOrEmpty = (value: unknown): boolean => value === '' || isSafeUrl(value);
+const isSafeAnchorId = (value: unknown): boolean => value === '' || (typeof value === 'string' && /^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(value));
 
 function isSafeVideoEmbedUrl(value: string): boolean {
   try {
@@ -88,11 +89,12 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     label: 'Section',
     category: 'structure',
     description: 'A full-width page section with its own background and spacing.',
-    defaultProps: { background: 'transparent', contentWidth: '1200px' },
+    defaultProps: { background: 'transparent', contentWidth: '1200px', anchorId: '' },
     slots: { content: { label: 'Section content', accepts: anyContent } },
     validateProps: propsValidator([], {
       background: isSafeCssValue,
       contentWidth: isSafeCssValue,
+      anchorId: isSafeAnchorId,
     }),
   }),
   Container: component({
@@ -101,9 +103,9 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     label: 'Container',
     category: 'structure',
     description: 'A content wrapper that controls width and horizontal alignment.',
-    defaultProps: { maxWidth: '1200px' },
+    defaultProps: { maxWidth: '1200px', anchorId: '' },
     slots: { content: { label: 'Container content', accepts: anyContent } },
-    validateProps: propsValidator([], { maxWidth: isSafeCssValue }),
+    validateProps: propsValidator([], { maxWidth: isSafeCssValue, anchorId: isSafeAnchorId }),
   }),
   Stack: component({
     type: 'Stack',
@@ -183,7 +185,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     slots: noSlots,
     inlineEditableProps: ['label'],
     validateProps: propsValidator(['label', 'url'], {
-      url: isString,
+      url: isSafeUrl,
       variant: (value) => isOneOf(value, ['primary', 'secondary', 'outline', 'text']),
     }),
   }),
@@ -303,7 +305,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
         textColor: isSafeCssValue,
         layout: (value) => isOneOf(value, ['columns', 'minimal', 'split', 'centered']),
       })(props);
-      if (props.links !== undefined && (!Array.isArray(props.links) || props.links.some((link) => !link || typeof link !== 'object' || typeof (link as Record<string, unknown>).label !== 'string' || typeof (link as Record<string, unknown>).url !== 'string'))) {
+      if (props.links !== undefined && (!Array.isArray(props.links) || props.links.some((link) => !link || typeof link !== 'object' || typeof (link as Record<string, unknown>).label !== 'string' || !isSafeUrl((link as Record<string, unknown>).url)))) {
         issues.push('"links" must be an array of label/url objects.');
       }
       return issues;
