@@ -1017,6 +1017,14 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByRole('button', { name: 'Edit in canvas' }).click();
   await expect(page.getByText('Northstar Demo / Editing global header')).toBeVisible();
   await expect(page.locator('.avio-native-inspector.is-open')).toBeVisible();
+  await page.getByRole('button', { name: '＋ Add section or layout' }).click();
+  await expect(page.getByRole('dialog', { name: 'Add a section' })).toBeVisible();
+  await page.locator('.avio-native-section-template-grid button').first().click();
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section')).toHaveCount(1);
+  await page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-layout-insert').click();
+  await page.locator('.avio-native-layout-preset-grid button').filter({ hasText: 'Two equal columns' }).click();
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-row')).toHaveCount(1);
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-column')).toHaveCount(2);
   await page.locator('.avio-native-canvas-scroll .avio-native-navigation__brand').click();
   const navigationLinks = page.getByLabel('Navigation links · one per line');
   await navigationLinks.fill('Home');

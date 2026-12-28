@@ -148,3 +148,8 @@ Vercel preview deployment for source commit `40c23fed3f517d12699165320ff788aac3b
 Global header and footer editing now has an explicit **Add section or layout** action in the inspector. It opens the same section picker used by page editing, with both blank sections and the existing section templates. The insertion target is the selected global Navigation/Footer root's content slot, not the temporary PageRoot wrapper. This preserves the global-part root contract while allowing the shared header/footer to contain nested Section → Row → Column → Module layouts. The resulting edits continue through the existing document command/history and site-manifest validation path; no database migration is required.
 
 **Validation status:** Source change committed for review. TypeScript, unit and browser tests still need to run against this exact commit before the feature is considered verified.
+
+
+## Regression coverage — global section and row insertion
+
+The Website Studio Playwright flow now exercises the global header's **Add section or layout** action, inserts a section template, adds a two-column row, and asserts the resulting nested structure remains inside the Navigation root. This protects against accidentally inserting global content beside the temporary editor PageRoot wrapper.
