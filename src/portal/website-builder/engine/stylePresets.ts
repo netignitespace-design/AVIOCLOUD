@@ -72,7 +72,7 @@ export function validateAvioStylePresetCollection(value: unknown): boolean {
 
 export function readAvioStylePresets(settings: JsonObject): AvioStylePreset[] {
   const value = settings.stylePresets;
-  if (!validateAvioStylePresetCollection(value)) return [];
+  if (!Array.isArray(value) || !validateAvioStylePresetCollection(value)) return [];
   return value.map((preset) => JSON.parse(JSON.stringify(preset)) as AvioStylePreset);
 }
 
