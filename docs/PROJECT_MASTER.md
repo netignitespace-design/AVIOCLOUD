@@ -3769,3 +3769,12 @@ No production database, customer data, Vercel project setting, DNS/provider conf
 - Added `test:website-hosting` and included it in the standard build command so the contract test runs before TypeScript/Vite build.
 - Vercel preview deployment for exact source head `89ea316aa183706c0ebc6eb547886988ec80629f` is being validated. GitHub Actions CI still reports failure with unavailable job steps/logs; the encrypted backup workflow remains paused and is not authorised for secret configuration.
 - No production schema/data, provider resource, API credential, payment method, DNS, Vercel project setting or production deployment was changed.
+
+
+### Managed WordPress — provider and runtime decision refinement (29 December 2026)
+
+- Preferred pilot candidate is now **HostAfrica Linux VPS + CloudPanel Community Edition + WP-CLI**. CloudPanel is free, supports Ubuntu 24.04, per-site users, PHP/MySQL and CLI site/database management. WordPress can be installed with WP-CLI after the site and database are created.
+- HostAfrica public C4 listing: 2 vCPU, 4 GB RAM, 100 GB NVMe, R430/month recurring; current first-month promo R215 through 31 Dec 2026. C5: 4 vCPU, 8 GB RAM, 200 GB NVMe, R860/month recurring. C4 is only a pilot candidate, not a guaranteed site-count capacity.
+- Cloudflare R2 API returned HTTP 403 instructing that R2 must first be enabled in the dashboard. R2 is therefore not yet available for backup automation. Published free tier is 10 GB-month and 1M Class A / 10M Class B operations monthly; new PAYG Standard storage rate becomes $0.0185/GB-month from 1 Jan 2027.
+- CloudPanel isolation is per-site user/PHP-FPM pool/database and filesystem boundary, not a dedicated VM per customer. Higher-risk or higher-load customers can be moved to dedicated VPS resources later.
+- No VPS was ordered; no R2 bucket, billing method, backup add-on, DNS record, provider secret or production migration was created/changed.
