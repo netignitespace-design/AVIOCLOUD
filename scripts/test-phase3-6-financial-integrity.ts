@@ -755,6 +755,22 @@ async function runTestSuite() {
           if (table === 'payments') {
             return { data: filters.eqPaymentStatus === 'success' ? [] : { payment_status: 'success' }, error: null };
           }
+          if (table === 'affiliates') {
+            return {
+              data: {
+                id: AFFILIATE_UUID,
+                full_name: 'Gate Affiliate',
+                banking_details: {
+                  bankName: 'FNB',
+                  accountHolder: 'Gate Account Holder',
+                  accountNumber: encryptBankAccountNumber('1234567890'),
+                  branchCode: '250655',
+                  accountType: 'Cheque',
+                },
+              },
+              error: null,
+            };
+          }
           if (table === 'affiliate_commissions') {
             if (mode === 'update') {
               return { data: { id: COMMISSION_UUID, status: 'Approved' }, error: null };
