@@ -400,6 +400,16 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.locator('.avio-native-inspector-advanced summary').click();
     await page.getByRole('textbox', { name: 'Flex direction', exact: true }).fill('column');
     await expect(page.locator('.avio-native-flex').last()).toHaveCSS('flex-direction', 'column');
+
+    await openStudioTool(page, 'Content blocks');
+    await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
+    await page.locator('.avio-native-inspector-advanced summary').click();
+    const elementWidth = page.getByRole('textbox', { name: 'Width', exact: true });
+    await setRangeValue(page.getByRole('slider', { name: 'Width slider' }), '640');
+    await expect(elementWidth).toHaveValue('640px');
+    const cornerRadius = page.getByRole('textbox', { name: 'Corner radius', exact: true });
+    await setRangeValue(page.getByRole('slider', { name: 'Corner radius slider' }), '18');
+    await expect(cornerRadius).toHaveValue('18px');
   });
 
   test('renders draft contact forms without a submit-capable form element', async ({ page }) => {
