@@ -1,7 +1,7 @@
 import type { AvioComponentDefinition, AvioComponentRegistry, JsonObject } from './types';
 
 const noSlots = {} as const;
-const anyContent = ['Section', 'Container', 'Row', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'CallToAction', 'Testimonial', 'ContactForm', 'Image', 'Spacer', 'Divider', 'Navigation', 'Footer', 'Progress', 'VideoEmbed', 'MapEmbed'] as const;
+const anyContent = ['Section', 'Container', 'Row', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'CallToAction', 'Testimonial', 'Gallery', 'ContactForm', 'Image', 'Spacer', 'Divider', 'Navigation', 'Footer', 'Progress', 'VideoEmbed', 'MapEmbed'] as const;
 
 const isString = (value: unknown): value is string => typeof value === 'string';
 const isSafeCssValue = (value: unknown): boolean =>
@@ -251,6 +251,29 @@ export const avioComponentRegistry: AvioComponentRegistry = {
       author: isString,
       role: isString,
       company: isString,
+    }),
+  }),
+  Gallery: component({
+    type: 'Gallery',
+    version: 1,
+    label: 'Gallery',
+    category: 'content',
+    description: 'A responsive image gallery sourced from this website’s media library.',
+    defaultProps: { images: [], columns: 3, gap: 16, aspectRatio: '4/3' },
+    slots: noSlots,
+    validateProps: propsValidator([], {
+      images: (value) => Array.isArray(value) && value.length <= 24 && value.every((item) =>
+        Boolean(item && typeof item === 'object'
+          && typeof (item as Record<string, unknown>).assetId === 'string'
+          && /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(String((item as Record<string, unknown>).assetId))
+          && typeof (item as Record<string, unknown>).alt === 'string'
+          && String((item as Record<string, unknown>).alt).length <= 500
+          && typeof (item as Record<string, unknown>).caption === 'string'
+          && String((item as Record<string, unknown>).caption).length <= 500),
+      ),
+      columns: (value) => isOneOf(value, [2, 3, 4]),
+      gap: (value) => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 48,
+      aspectRatio: (value) => isOneOf(value, ['auto', '1/1', '4/3', '16/9']),
     }),
   }),
   ContactForm: component({

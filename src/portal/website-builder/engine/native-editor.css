@@ -2100,6 +2100,55 @@ html.light .avio-native-canvas-scroll {
   color: var(--avio-button-default-color);
 }
 
+.avio-native-gallery {
+  display: grid;
+  grid-template-columns: repeat(var(--avio-gallery-columns, 3), minmax(0, 1fr));
+  gap: var(--avio-gallery-gap, 16px);
+}
+
+.avio-native-gallery__item {
+  min-width: 0;
+  margin: 0;
+}
+
+.avio-native-gallery__item img {
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--avio-gallery-aspect-ratio, 4 / 3);
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.avio-native-gallery__item figcaption {
+  margin-top: 8px;
+  color: var(--avio-color-muted, #64748b);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.avio-native-gallery__empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 24px;
+  border: 1px dashed var(--avio-color-border, #cbd5e1);
+  border-radius: 12px;
+  color: var(--avio-color-muted, #64748b);
+  text-align: center;
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .avio-native-gallery {
+    grid-template-columns: repeat(min(2, var(--avio-gallery-columns, 3)), minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .avio-native-gallery {
+    grid-template-columns: 1fr;
+  }
+}
+
 .avio-native-cta {
   width: 100%;
   padding: clamp(32px, 5vw, 64px) 5%;

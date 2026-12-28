@@ -922,6 +922,26 @@ export function AvioNativeEditor({
       setSaveError('Choose an image from this website’s media library.');
       return;
     }
+    if (selectedNode?.type === 'Gallery') {
+      const currentImages = Array.isArray(selectedNode.props.images)
+        ? selectedNode.props.images as Array<{ assetId: string; alt: string; caption: string }>
+        : [];
+      if (currentImages.some((item) => item.assetId === asset.id)) {
+        setSaveError('That image is already in this gallery.');
+        return;
+      }
+      commit({
+        type: 'set-prop',
+        nodeId: selectedNode.id,
+        path: ['images'],
+        value: [...currentImages, { assetId: asset.id, alt: asset.altText, caption: '' }],
+      }, 'Add gallery image');
+      setActivePanel('assets');
+      setPanelOpen(true);
+      setInspectorOpen(false);
+      setDesktopPanelCollapsed(false);
+      return;
+    }
     if (selectedNode?.type === 'Section') {
       commit({
         type: 'batch',
@@ -1853,7 +1873,7 @@ export function AvioNativeEditor({
                   <h3>Structure</h3>
                   {['Section', 'Container', 'Row', 'Column', 'Stack', 'Grid', 'Flex', 'Spacer', 'Divider'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
                   <h3>Content</h3>
-                  {['Heading', 'RichText', 'Button', 'CallToAction', 'Testimonial', 'ContactForm', 'Image', 'Progress', 'VideoEmbed', 'MapEmbed'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
+                  {['Heading', 'RichText', 'Button', 'CallToAction', 'Testimonial', 'Gallery', 'ContactForm', 'Image', 'Progress', 'VideoEmbed', 'MapEmbed'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
                 </div>
               </>
             )}
@@ -2107,9 +2127,11 @@ export function AvioNativeEditor({
             )}{activePanel === 'assets' && (
               <>
                 <p className="avio-native-panel-copy">
-                  {selectedNode?.type === 'Section'
-                    ? 'Choose an image from this website’s media library to use as the section background.'
-                    : selectedNode?.type === 'Image'
+                  {selectedNode?.type === 'Gallery'
+                    ? 'Choose images from this website’s media library to add them to the selected gallery.'
+                    : selectedNode?.type === 'Section'
+                      ? 'Choose an image from this website’s media library to use as the section background.'
+                      : selectedNode?.type === 'Image'
                       ? 'Choose an image to replace the selected image. The page layout stays in place.'
                       : 'Choose an image already stored for this website to insert it into the selected section, or upload a new one.'}
                 </p>
@@ -2482,6 +2504,22 @@ export function AvioNativeEditor({
                   <label className="avio-native-field"><span>Alignment</span><select value={String(selectedNode.props.align ?? 'center')} onChange={(event) => updateProp('align', event.target.value)}><option value="left">Left</option><option value="center">Centre</option></select></label>
                   <ColorControl label="Background" value={String(selectedNode.props.background ?? '#f3f6fa')} onChange={(value) => updateProp('background', value)} />
                   <ColorControl label="Text colour" value={String(selectedNode.props.textColor ?? '#172438')} onChange={(value) => updateProp('textColor', value)} />
+                </>
+              )}
+              {selectedNode.type === 'Gallery' && (
+                <>
+                  <button type="button" className="avio-native-site-part" onClick={() => { setActivePanel('assets'); setPanelOpen(true); setInspectorOpen(false); setDesktopPanelCollapsed(false); }}>＋ Add images from media library</button>
+                  <label className="avio-native-field"><span>Columns</span><select value={String(selectedNode.props.columns ?? 3)} onChange={(event) => updateProp('columns', Number(event.target.value))}><option value="2">2 columns</option><option value="3">3 columns</option><option value="4">4 columns</option></select></label>
+                  <NumericRangeControl label="Image gap (px)" min={0} max={48} value={Number(selectedNode.props.gap ?? 16)} onChange={(value) => updateProp('gap', value)} />
+                  <label className="avio-native-field"><span>Image ratio</span><select value={String(selectedNode.props.aspectRatio ?? '4/3')} onChange={(event) => updateProp('aspectRatio', event.target.value)}><option value="auto">Original ratio</option><option value="1/1">Square</option><option value="4/3">4:3</option><option value="16/9">16:9</option></select></label>
+                  {Array.isArray(selectedNode.props.images) && (selectedNode.props.images as Array<{assetId: string; alt: string; caption: string}>).map((item, index, items) => (
+                    <div className="avio-native-gallery-editor-item" key={item.assetId}>
+                      <span>{assetLibrary.find((asset) => asset.id === item.assetId)?.fileName ?? 'Gallery image ' + (index + 1)}</span>
+                      <label className="avio-native-field"><span>Alternative text</span><input value={item.alt ?? ''} onChange={(event) => updateProp('images', items.map((image, imageIndex) => imageIndex === index ? { ...image, alt: event.target.value } : image))} /></label>
+                      <label className="avio-native-field"><span>Caption</span><input value={item.caption ?? ''} onChange={(event) => updateProp('images', items.map((image, imageIndex) => imageIndex === index ? { ...image, caption: event.target.value } : image))} /></label>
+                      <button type="button" className="avio-native-reset-style" onClick={() => updateProp('images', items.filter((_, imageIndex) => imageIndex !== index))}>Remove image</button>
+                    </div>
+                  ))}
                 </>
               )}
               {selectedNode.type === 'Testimonial' && (

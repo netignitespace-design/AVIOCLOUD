@@ -301,6 +301,37 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       if (!href) return <span {...common} style={buttonStyle} className={`avio-native-button avio-native-button--${variant}`}>{label}</span>;
       return <a {...common} style={buttonStyle} className={`avio-native-button avio-native-button--${variant}`} href={href}>{label}</a>;
     }
+    case 'Gallery': {
+      const images = Array.isArray(node.props.images)
+        ? node.props.images.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+        : [];
+      const columns = [2, 3, 4].includes(Number(node.props.columns)) ? Number(node.props.columns) : 3;
+      const gap = Number.isInteger(node.props.gap) && Number(node.props.gap) >= 0 && Number(node.props.gap) <= 48 ? Number(node.props.gap) : 16;
+      const aspectRatio = ['auto', '1/1', '4/3', '16/9'].includes(String(node.props.aspectRatio)) ? String(node.props.aspectRatio) : '4/3';
+      const renderedImages = images.map((item, index) => {
+        const assetId = typeof item.assetId === 'string' ? item.assetId : '';
+        const src = assetId ? resolveAsset?.(assetId) : undefined;
+        if (!src) return null;
+        const alt = typeof item.alt === 'string' ? item.alt : '';
+        const caption = typeof item.caption === 'string' ? item.caption : '';
+        return (
+          <figure key={assetId + '-' + index} className="avio-native-gallery__item">
+            <img src={src} alt={alt} loading="lazy" decoding="async" />
+            {caption && <figcaption>{caption}</figcaption>}
+          </figure>
+        );
+      }).filter(Boolean);
+      return (
+        <div {...common} className="avio-native-gallery" style={{
+          ...common.style,
+          '--avio-gallery-columns': columns,
+          '--avio-gallery-gap': gap + 'px',
+          '--avio-gallery-aspect-ratio': aspectRatio,
+        } as CSSProperties}>
+          {renderedImages.length > 0 ? renderedImages : <p className="avio-native-gallery__empty">Add images from this website’s media library.</p>}
+        </div>
+      );
+    }
     case 'CallToAction': {
       const title = stringProp(node, 'title', 'Ready to take the next step?');
       const description = stringProp(node, 'description');

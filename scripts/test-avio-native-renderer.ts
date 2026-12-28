@@ -76,6 +76,18 @@ const contentModuleDocument = {
     testimonial: testimonialNode,
   },
 };
+const galleryNode = node('Gallery', 'gallery', { images: [{ assetId: 'asset-gallery-1', alt: 'Office interior', caption: 'Our workspace' }], columns: 3, gap: 12, aspectRatio: '4/3' });
+const galleryDocument = {
+  ...contentModuleDocument,
+  nodes: { ...contentModuleDocument.nodes, section: { ...section, slots: { content: ['heading', 'button', 'image', 'gallery'] } }, gallery: galleryNode },
+};
+const galleryMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, {
+  document: galleryDocument,
+  resolveAsset: (assetId) => assetId === 'asset-gallery-1' ? 'https://fresh.example/gallery.webp' : undefined,
+}));
+assert.ok(galleryMarkup.includes('https://fresh.example/gallery.webp'), 'Gallery items must resolve through the website media library.');
+assert.ok(galleryMarkup.includes('alt="Office interior"'), 'Gallery items must preserve alternative text.');
+assert.ok(galleryMarkup.includes('Our workspace'), 'Gallery items must render captions.');
 const contentModuleMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: contentModuleDocument }));
 assert.ok(contentModuleMarkup.includes('Make the next move'), 'Call to action modules must render their heading.');
 assert.ok(contentModuleMarkup.includes('href="#contact"'), 'Call to action modules must preserve safe button destinations.');
@@ -108,6 +120,7 @@ assert.ok(sectionBackgroundMarkup.includes('https://fresh.example/section-backgr
 assert.ok(sectionBackgroundMarkup.includes('background-size:cover'), 'Section background sizing must be respected.');
 const backgroundAssetSite = createEmptyAvioSiteManifest('renderer-site', document.pageId);
 assert.equal(isAvioAssetInUse('asset-section-bg', [sectionWithBackground], backgroundAssetSite), true, 'Section background assets must be protected from deletion while in use.');
+assert.equal(isAvioAssetInUse('asset-gallery-1', [galleryDocument], backgroundAssetSite), true, 'Gallery assets must be protected from deletion while in use.');
 
 const html = renderAvioDocumentToHtml(document);
 assert.ok(html.startsWith('<!doctype html>'));
