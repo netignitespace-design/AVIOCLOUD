@@ -27,7 +27,7 @@ let document = createEmptyAvioPageDocument('renderer-page', id);
 const rootId = document.rootNodeId;
 const section = node('Section', 'section', { background: '#f8fafc', contentWidth: '1180px' });
 const heading = node('Heading', 'heading', { text: '<Welcome to AVIO>', level: 'h1' });
-heading.styles = { base: { color: '#172438', fontSize: '52px' }, mobile: { fontSize: '32px', textAlign: 'center' } };
+heading.styles = { base: { color: '#172438', fontSize: '52px', textAlign: 'right' }, mobile: { fontSize: '32px', textAlign: 'center' } };
 const button = node('Button', 'button', { label: 'Get started', url: '#contact', variant: 'primary' });
 const image = node('Image', 'image', { src: 'javascript:alert(1)', alt: 'Hero image' });
 section.slots.content = ['heading', 'button', 'image'];
@@ -48,6 +48,8 @@ assert.ok(markup.includes('data-avio-node-id="heading"'));
 assert.ok(markup.includes('&lt;Welcome to AVIO&gt;'));
 assert.ok(markup.includes('@media (max-width: 767px)'));
 assert.ok(markup.includes('font-size:32px'));
+assert.ok(markup.includes('text-align:right'), 'Base text alignment must render on editable content modules.');
+assert.ok(markup.includes('text-align:center !important'), 'Responsive text alignment must override the base style at the selected breakpoint.');
 assert.ok(markup.includes('href="#contact"'), 'Valid local links must be preserved.');
 assert.ok(!markup.includes('javascript:alert'));
 assert.ok(markup.includes('Choose an image'), 'Unsafe image sources should render a safe placeholder.');
@@ -119,8 +121,11 @@ const galleryMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer,
 assert.ok(galleryMarkup.includes('https://fresh.example/gallery.webp'), 'Gallery items must resolve through the website media library.');
 assert.ok(galleryMarkup.includes('alt="Office interior"'), 'Gallery items must preserve alternative text.');
 assert.ok(galleryMarkup.includes('Our workspace'), 'Gallery items must render captions.');
+ctaNode.styles = { base: { textAlign: 'right' } };
 const contentModuleMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: contentModuleDocument }));
 assert.ok(contentModuleMarkup.includes('Make the next move'), 'Call to action modules must render their heading.');
+assert.ok(contentModuleMarkup.includes('avio-native-cta--right'), 'CTA alignment must support right aligned content.');
+assert.ok(contentModuleMarkup.includes('align-items:flex-end'), 'CTA layout must align its content group to the selected text alignment.');
 assert.ok(contentModuleMarkup.includes('href="#contact"'), 'Call to action modules must preserve safe button destinations.');
 assert.ok(contentModuleMarkup.includes('Alex Morgan'), 'Testimonials must render customer attribution.');
 assert.ok(contentModuleMarkup.includes('<blockquote>'), 'Testimonials must use semantic blockquote markup.');
@@ -244,5 +249,36 @@ const unsafeLinkColorDoc = {
 };
 const unsafeLinkMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: unsafeLinkColorDoc as any }));
 assert.ok(unsafeLinkMarkup.includes('document structure is invalid'), 'Unsafe linkColor must fail document validation.');
+
+
+const resizeBase = createEmptyAvioPageDocument('renderer-resize', id);
+const resizeSection = node('Section', 'resize-section');
+const resizeRow = node('Row', 'resize-row');
+const resizeColumnA = node('Column', 'resize-column-a');
+const resizeColumnB = node('Column', 'resize-column-b');
+resizeColumnA.styles = { tablet: { width: '60%', flexGrow: 0, flexShrink: 1, flexBasis: '60%', alignSelf: 'center', paddingLeft: '12px' } };
+resizeRow.slots.columns = ['resize-column-a', 'resize-column-b'];
+resizeSection.slots.content = ['resize-row'];
+const resizeDocument = {
+  ...resizeBase,
+  nodes: {
+    ...resizeBase.nodes,
+    [resizeBase.rootNodeId]: { ...resizeBase.nodes[resizeBase.rootNodeId], slots: { content: ['resize-section'] } },
+    'resize-section': resizeSection,
+    'resize-row': resizeRow,
+    'resize-column-a': resizeColumnA,
+    'resize-column-b': resizeColumnB,
+  },
+};
+assert.equal(validateAvioPageDocument(resizeDocument).valid, true, 'The expanded flex, spacing and individual alignment properties must validate.');
+const resizeMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, {
+  document: resizeDocument,
+  interactive: true,
+  onResizeColumn: () => undefined,
+}));
+assert.equal((resizeMarkup.match(/avio-native-column-resize/g) ?? []).length, 1, 'Interactive two-column rows must render one resize handle between the columns.');
+assert.ok(resizeMarkup.includes('flex-basis:60% !important'), 'Responsive column widths must override the flex basis used by the renderer.');
+const publishedResizeMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: resizeDocument }));
+assert.ok(!publishedResizeMarkup.includes('avio-native-column-resize'), 'Column resize handles must not appear on published or non-interactive output.');
 
 console.log('AVIO native renderer and responsive security checks passed.');
