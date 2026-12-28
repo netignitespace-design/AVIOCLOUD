@@ -155,6 +155,7 @@ assert.ok(registry.includes('url: isSafeUrl'), 'Button destinations must be vali
 assert.ok(registry.includes('anchorId: isSafeAnchorId'), 'Section and container anchor IDs must be validated.');
 assert.ok(documentEngine.includes('duplicate_anchor_id'), 'A page must reject duplicate fragment anchor IDs.');
 assert.ok(nativePageRenderer.includes("id={stringProp(node, 'anchorId') || undefined}"), 'Section and container anchor IDs must render as real fragment targets.');
+assert.ok(nativePageRenderer.includes("background: stringProp(node, 'background', 'transparent')") && nativePageRenderer.includes("maxWidth: stringProp(node, 'contentWidth', '1200px')") && nativePageRenderer.includes("maxWidth: stringProp(node, 'maxWidth', '1200px')"), 'Section background/content width and Container max width must affect rendered layout.');
 assert.ok(nativeEditor.includes('Button destination') && nativeEditor.includes('HTML anchor ID'), 'The inspector must expose button destinations and section anchors.');
 assert.ok(nativeEditorCss.includes('.avio-native-canvas--interactive .avio-native-column:empty{min-height:'), 'Empty columns must expose a visible drop target in the editor.');
 assert.ok(nativeEditor.includes("['Section', 'Container', 'Row', 'Column', 'Stack'"), 'The block palette must expose row and column layout primitives.');
