@@ -194,6 +194,18 @@ export function validateAvioPageDocument(
     if (validateNodeShape(value, id, '$.nodes.' + id, issues)) nodes[id] = value as unknown as AvioNode;
   }
 
+  const anchorOwners = new Map<string, string>();
+  for (const [nodeId, node] of Object.entries(nodes)) {
+    const anchorId = node.props.anchorId;
+    if (typeof anchorId !== 'string' || anchorId.trim() === '') continue;
+    const previousNodeId = anchorOwners.get(anchorId);
+    if (previousNodeId) {
+      addIssue(issues, 'duplicate_anchor_id', '$.nodes.' + nodeId + '.props.anchorId', 'Anchor ID "' + anchorId + '" is already used by node "' + previousNodeId + '".');
+    } else {
+      anchorOwners.set(anchorId, nodeId);
+    }
+  }
+
   const root = nodes[String(input.rootNodeId)];
   if (!root) {
     addIssue(issues, 'missing_root', '$.rootNodeId', 'The root node does not exist.');
