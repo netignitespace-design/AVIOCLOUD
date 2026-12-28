@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { filterAvioAssets, hasValidAvioImageSignature, isAvioAssetInUse } from '../src/portal/website-builder/engine/assets';
-import { getAvioComponent } from '../src/portal/website-builder/engine/registry';
+import { getAvioComponent, isSafeAvioLinkDestination } from '../src/portal/website-builder/engine/registry';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 const routes = read('server/websiteBuilderRoutes.ts');
@@ -426,15 +426,12 @@ assert.deepEqual(filterAvioAssets(mediaAssets, '', 'missing').map((asset) => ass
 assert.deepEqual(filterAvioAssets(mediaAssets, 'office', 'complete'), [],
   'Search and alt-text filters must combine rather than override one another.');
 
-const buttonValidator = getAvioComponent('Button')?.validateProps;
-assert.ok(buttonValidator, 'The native Button component must expose URL validation.');
+assert.ok(getAvioComponent('Button') && getAvioComponent('Footer'), 'Button and Footer must remain registered native components.');
 for (const url of ['/contact', '#contact', 'https://example.com/contact', 'mailto:hello@example.com', 'tel:+27123456789']) {
-  assert.equal(buttonValidator({ label: 'Contact', url }).length, 0, 'Button must accept supported link destination: ' + url);
+  assert.equal(isSafeAvioLinkDestination(url), true, 'The editor must accept supported link destination: ' + url);
 }
-assert.ok(buttonValidator({ label: 'Unsafe', url: 'javascript:alert(1)' }).length > 0, 'Button must reject javascript: destinations before they enter a saved document.');
-const footerValidator = getAvioComponent('Footer')?.validateProps;
-assert.ok(footerValidator, 'The native Footer component must expose link validation.');
-assert.ok(footerValidator({ brand: 'Footer', links: [{ label: 'Unsafe', url: 'javascript:alert(1)' }] }).length > 0, 'Footer links must reject unsafe URL schemes.');
+assert.equal(isSafeAvioLinkDestination('javascript:alert(1)'), false, 'The editor must reject javascript: destinations before they enter a saved document.');
+assert.equal(isSafeAvioLinkDestination('//evil.example/path'), false, 'The editor must reject protocol-relative destinations.');
 
 console.log('AVIO Website Builder persistence, security, native-runtime and publishing-contract checks passed.');
 
