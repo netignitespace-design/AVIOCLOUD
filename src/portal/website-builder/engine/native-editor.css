@@ -3649,3 +3649,67 @@ html.light .avio-native-section-template-grid > button {
   background: rgba(220, 38, 38, .12);
   color: #ef4444;
 }
+
+/* Direct grid track resizing */
+.avio-native-grid {
+  position: relative;
+}
+
+.avio-native-grid-resize-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.avio-native-grid-resize {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 48px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--avio-studio-accent-border);
+  border-radius: 8px;
+  background: var(--avio-studio-panel);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .16);
+  color: var(--avio-studio-accent-text);
+  cursor: col-resize;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  transition: opacity 120ms ease, background-color 120ms ease, border-color 120ms ease;
+  touch-action: none;
+  pointer-events: auto;
+}
+
+.avio-native-grid:hover .avio-native-grid-resize,
+.avio-native-grid:focus-within .avio-native-grid-resize,
+.avio-native-grid-resize:focus-visible {
+  opacity: 1;
+}
+
+.avio-native-grid-resize span {
+  width: 3px;
+  height: 25px;
+  border-left: 1px solid currentColor;
+  border-right: 1px solid currentColor;
+}
+
+.avio-native-grid-resize:hover:not(:disabled) {
+  border-color: var(--avio-studio-accent);
+  background: var(--avio-studio-accent-soft);
+}
+
+.avio-native-grid-resize:focus-visible {
+  outline: 2px solid var(--avio-studio-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .avio-native-grid-resize {
+    display: none;
+  }
+}
