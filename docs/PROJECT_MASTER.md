@@ -3511,3 +3511,18 @@ Playwright coverage now checks that all page layouts, section templates and comp
 - Pending link drafts also contribute to the editor's dirty state, allowing the parent workspace's page/site navigation guards to block switches before the Save handler is reached.
 - Helper text documents the supported destination formats: relative paths, section anchors, `mailto:`, `tel:`, and full HTTPS URLs.
 - Browser coverage checks partial text retention, incomplete-entry protection, valid commit, and rendered header/footer link destinations.
+
+
+## Website Studio visual layout and editor programme — 2026-12-28
+
+**Workstream:** WEB-08 — Visual layout system and professional editor workflow  
+**Implementation branch:** `feat/website-studio-visual-layout-system-2026-12-28`  
+**Programme specification:** [Website Studio visual layout programme](./website-studio-visual-layout-programme.md)
+
+The owner approved the complete five-phase programme, including the Section → Row → Columns → Modules model, contextual hover/focus plus controls, responsive layout editing, reusable design features, editing safeguards, accessibility assistant, design assistant and page-performance indicators. The Layers navigator must remain hidden by default and open only when explicitly requested; the canvas remains the primary workspace.
+
+The 28 December read-only source audit confirmed the native AVIO document engine, component registry, slot validation, command/history system, renderer, responsive styles, drag-and-drop, autosave/recovery, and global header/footer editing are already present. Row and Column nodes already exist in the registry and global-part editing. This programme extends the current engine rather than replacing it.
+
+**First source batch on `feat/website-studio-visual-layout-system-2026-12-28`:** added equal/unequal row-column layout presets, contextual row insertion at the end of sections, editable column widths with safe registry validation, default mobile stacking with mobile overrides, compact hover/focus section plus controls, and a Playwright acceptance test. Exact-head CI and browser validation are pending. These changes are not merged, deployed or production-verified. No database migration, production data, DNS/provider, payment, customer email, secret or Vercel setting change was made.
+
+**Release boundary:** owner approval covers the programme scope, not a production deployment or production schema/data operation. Preview validation and owner testing must precede a separate release decision.
