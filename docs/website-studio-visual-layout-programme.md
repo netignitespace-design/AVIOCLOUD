@@ -320,7 +320,7 @@ The following improvements are implemented in branch feat/website-studio-builder
 - The complete test:website-studio command passed all eight constituent regression groups on Vercel preview deployment dpl_8f9d6MucM9DSbivPU7ugxQiF4Eix, commit fef83facc4f8c83922b6733d0ed87e5bbc8a79a0.
 - The same run continued through TypeScript (tsc --noEmit) and the Vite production build successfully; the preview reached READY.
 - The temporary validation-only build hook was removed afterwards. package.json has been restored to the normal command: tsc --noEmit && vite build.
-- A subsequent clean preview is being produced from the restored build configuration.
+- The subsequent clean preview completed successfully from the restored build configuration: deployment dpl_HZiLhDGUa5wdhA2V9jHAAgzXtRbY, commit a90ca0e2434f2813ad3a2ac775d8b02079c005d9, state READY.
 - Playwright browser interactions have been added/updated but have not been executed in a usable browser environment. The repository CI runs have not exposed usable runner steps/logs, and previous Vercel build-image browser attempts were blocked by missing OS browser libraries. Pointer/keyboard interaction, live editor save/reload and publish parity must therefore remain explicit manual/browser release checks; they are not marked as passed.
 
 ### Architecture and release boundary
