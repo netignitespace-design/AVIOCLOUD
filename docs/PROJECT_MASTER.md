@@ -3508,5 +3508,6 @@ Playwright coverage now checks that all page layouts, section templates and comp
 - Navigation and Footer link textareas now retain partial lines as local drafts while the user types.
 - Complete entries are validated and committed on blur; incomplete or unsafe entries stay visible with an inline error instead of disappearing.
 - Saving/autosaving and exiting global-part editing are blocked while an active document contains unfinished link drafts.
+- Pending link drafts also contribute to the editor's dirty state, allowing the parent workspace's page/site navigation guards to block switches before the Save handler is reached.
 - Helper text documents the supported destination formats: relative paths, section anchors, `mailto:`, `tel:`, and full HTTPS URLs.
 - Browser coverage checks partial text retention, incomplete-entry protection, valid commit, and rendered header/footer link destinations.
