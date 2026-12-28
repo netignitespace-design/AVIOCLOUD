@@ -1,8 +1,8 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 3.20 — Paystack, project-progress and Resend readiness hardening in PR #88  
-**Audit snapshot:** 10 December 2026 (South Africa, Africa/Johannesburg)  
+**Version:** 3.21 — Website Studio visual-builder release and direct-canvas UX follow-up  
+**Audit snapshot:** 29 December 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
 **Production application release commit:** `db20c2e8c5304cca60f6e75688b42957bf0e1747` (PR #66 admin services/pricing hardening and consent-based recurring billing; merged to `main`)  
@@ -3712,3 +3712,36 @@ The owner approved a coordinated upgrade inspired by Elementor and Divi 5, focus
 
 ### Follow-on scope, not included in this delivery
 A full class selector system, synchronised reusable component instances, Grid row-height resizing and a complete generic pseudo-state editor for every module are not included. Current style presets and saved sections are not synchronised components.
+
+
+## Website Studio post-release UX follow-up — 29 December 2026
+
+**Production release:** PR #163 was squash-merged to `main` as `a92959d7979a5d4fe8e2c3cfd26515cac9da7aad`. Vercel deployment `dpl_3YRSjjpwhtAEatp1ZE97soio22Q2` reached `READY` with production aliases `www.aviocloud.space`, `aviocloud.space` and `aviocloud.vercel.app`. The production homepage returned HTTP 200. The runtime error query returned no errors in its selected one-hour window. These observations do not prove that authenticated editor interactions work correctly.
+
+### Owner feedback and source audit
+
+After reviewing the release, the owner reported that the Studio had improved but the building experience remained poor. The follow-up audit identified that the existing editor still depends on a hover toolbar, inspector and separate Blocks panel for common workflows. More importantly, every canvas node was marked as an HTML drag source; this allows a move gesture to compete with selecting text and interacting with nested content. The current canvas can also outline multiple ancestors while hovering a nested element.
+
+The next iteration therefore addresses the interaction model before adding more style controls.
+
+### Isolated implementation branch
+
+**Branch:** `fix/website-studio-direct-canvas-editing-2026-12-29`
+
+Committed source changes on this branch:
+
+- Existing canvas nodes are no longer draggable surfaces. Existing-node movement starts from an explicit drag grip in the contextual toolbar; locked and protected nodes retain their guards.
+- Common editable text elements expose an **Edit text** action in the canvas toolbar. The existing double-click shortcut and command/history editing path are retained.
+- An **Add element** toolbar action opens the Blocks panel while preserving the selected element as the insertion context.
+- Hover feedback is limited to the deepest hovered AVIO node, reducing overlapping nested outlines.
+- Canvas selection positions the contextual toolbar, including after a click/tap; toolbar placement falls below nodes near the top edge.
+- Playwright coverage is updated for contextual text editing, contextual insertion and handle-only drag initiation/movement.
+- The current native page/site document structure and site-manifest storage are unchanged; no database migration or production data mutation is included.
+
+### Validation status and remaining work
+
+These follow-up changes are source-only and are not yet approved for production. The next validation step is an exact-head Vercel preview build, followed by the targeted Website Studio Playwright suite and review of the live authenticated editor workflow. Existing GitHub Actions CI and encrypted production-backup runs have shown failures with unavailable step logs; they remain unresolved and must not be represented as passed.
+
+Acceptance must include selection without accidental drag, Edit text, Add element insertion into the intended compatible container, intentional movement with the grip, Layers-based movement, undo/redo, save/reload, responsive breakpoints and multi-site isolation. The user should review the preview before any separate production release decision.
+
+No production database, customer data, Vercel project setting, DNS/provider configuration, payment, customer email or secret was changed in this follow-up.
