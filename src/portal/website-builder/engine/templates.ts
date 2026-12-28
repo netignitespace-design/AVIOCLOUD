@@ -52,8 +52,8 @@ function buildNavigationContent(builder: NodeBuilder, props: Record<string, unkn
   const section = builder.add('Section', {}, { base: { backgroundColor: 'transparent', paddingBlock: '18px', paddingInline: '5%' } }, { content: [] }, 'Header section');
   const container = builder.add('Container', { maxWidth: '1200px' }, {}, { content: [] }, 'Header container');
   const row = builder.add('Row', { gap: '28px', align: 'center', wrap: true }, { base: { justifyContent: 'space-between', alignItems: 'center' } }, { columns: [] }, 'Header layout');
-  const brandColumn = builder.add('Column', { width: '180px' }, { base: { flex: '0 1 180px' } }, { content: [] }, 'Brand');
-  const menuColumn = builder.add('Column', {}, { base: { flex: '1 1 auto' } }, { content: [] }, 'Navigation menu');
+  const brandColumn = builder.add('Column', { width: '180px' }, { base: { width: '180px' } }, { content: [] }, 'Brand');
+  const menuColumn = builder.add('Column', {}, { base: { width: 'auto' } }, { content: [] }, 'Navigation menu');
   builder.nodes[section].slots.content.push(container);
   builder.nodes[container].slots.content.push(row);
   builder.nodes[row].slots.columns.push(brandColumn, menuColumn);
@@ -68,10 +68,10 @@ function buildNavigationContent(builder: NodeBuilder, props: Record<string, unkn
   for (const item of links) {
     if (!item || typeof item !== 'object') continue;
     const link = item as Record<string, unknown>;
-    builder.nodes[menu].slots.items.push(builder.add('NavigationLink', { label: String(link.label ?? 'Link'), url: String(link.url ?? '/'), target: '_self' }, { base: { color: String(props.textColor ?? '#172438'), fontSize: '14px', fontWeight: '600', textDecoration: 'none' } }, {}, String(link.label ?? 'Navigation link')));
+    builder.nodes[menu].slots.items.push(builder.add('NavigationLink', { label: String(link.label ?? 'Link'), url: String(link.url ?? '/'), target: '_self' }, { base: { color: String(props.textColor ?? '#172438'), fontSize: '14px', fontWeight: '600' } }, {}, String(link.label ?? 'Navigation link')));
   }
   if (typeof props.buttonLabel === 'string' && props.buttonLabel.trim()) {
-    const actionColumn = builder.add('Column', { width: 'auto' }, { base: { flex: '0 0 auto' } }, { content: [] }, 'Header action');
+    const actionColumn = builder.add('Column', { width: 'auto' }, { base: { width: 'auto' } }, { content: [] }, 'Header action');
     builder.nodes[row].slots.columns.push(actionColumn);
     builder.nodes[actionColumn].slots.content.push(builder.add('Button', { label: props.buttonLabel, url: String(props.buttonUrl ?? '/contact'), variant: 'primary' }, {}, {}, 'Header call to action'));
   }
@@ -102,8 +102,8 @@ function buildFooterContent(builder: NodeBuilder, props: Record<string, unknown>
   builder.nodes[section].slots.content.push(container);
   builder.nodes[container].slots.content.push(stack);
   builder.nodes[stack].slots.items.push(row);
-  const brandColumn = builder.add('Column', { width: '40%' }, { base: { flex: '1 1 280px' } }, { content: [] }, 'Footer brand');
-  const linksColumn = builder.add('Column', { width: '30%' }, { base: { flex: '1 1 180px' } }, { content: [] }, 'Footer links');
+  const brandColumn = builder.add('Column', { width: '40%' }, { base: { width: '40%' } }, { content: [] }, 'Footer brand');
+  const linksColumn = builder.add('Column', { width: '30%' }, { base: { width: '30%' } }, { content: [] }, 'Footer links');
   const contactColumn = builder.add('Column', { width: '30%' }, { base: { flex: '1 1 180px' } }, { content: [] }, 'Footer contact');
   builder.nodes[row].slots.columns.push(brandColumn, linksColumn, contactColumn);
   builder.nodes[brandColumn].slots.content.push(builder.add('Heading', { text: String(props.brand ?? 'YOUR BRAND'), level: 'h3', align: 'left' }, { base: { fontSize: '22px' } }, {}, 'Footer brand name'));
@@ -118,7 +118,7 @@ function buildFooterContent(builder: NodeBuilder, props: Record<string, unknown>
   builder.nodes[contactColumn].slots.content.push(builder.add('Heading', { text: 'Get in touch', level: 'h4', align: 'left' }, { base: { fontSize: '15px' } }, {}, 'Contact heading'));
   builder.nodes[contactColumn].slots.content.push(builder.add('RichText', { content: 'Tell visitors how to reach your team.' }, { base: { lineHeight: '1.7' } }, {}, 'Contact details'));
   if (typeof props.buttonLabel === 'string' && props.buttonLabel.trim()) builder.nodes[contactColumn].slots.content.push(builder.add('Button', { label: String(props.buttonLabel), url: String(props.buttonUrl ?? '/contact'), variant: 'outline' }, {}, {}, 'Footer call to action'));
-  builder.nodes[stack].slots.items.push(builder.add('RichText', { content: String(props.copyright ?? '© 2026 Your Company. All rights reserved.') }, { base: { fontSize: '12px', opacity: '0.72', borderTop: '1px solid rgba(148,163,184,.28)', paddingTop: '20px' } }, {}, 'Copyright'));
+  builder.nodes[stack].slots.items.push(builder.add('RichText', { content: String(props.copyright ?? '© 2026 Your Company. All rights reserved.') }, { base: { fontSize: '12px', borderTop: '1px solid rgba(148,163,184,.28)' } }, {}, 'Copyright'));
   return section;
 }
 
