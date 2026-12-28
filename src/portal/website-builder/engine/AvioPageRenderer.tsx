@@ -533,7 +533,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const style = { ...baseStyle(node), backgroundColor: stringProp(node, 'background', '#ffffff'), color: stringProp(node, 'textColor', '#172438'), ...(node.props.sticky === true ? { position: 'sticky' as const, top: 0, zIndex: 50 } : {}) };
       const layout = stringProp(node, 'layout', 'split');
       const content = childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt }, interactive, dropTarget);
-      if (content.length > 0 || String(node.meta?.label ?? '').startsWith('Blank ')) return <header {...common} className={`avio-native-navigation avio-native-navigation--${layout} avio-native-navigation--builder`} style={style}><div className="avio-native-global-part-content">{content}</div></header>;
+      if (content.length > 0 || node.props.builderMode === 'modular' || String(node.meta?.label ?? '').startsWith('Blank ')) return <header {...common} className={`avio-native-navigation avio-native-navigation--${layout} avio-native-navigation--builder`} style={style}><div className="avio-native-global-part-content">{content}</div></header>;
       return (
         <header {...common} className={`avio-native-navigation avio-native-navigation--${layout}`} style={style}>
           <a className="avio-native-navigation__brand" href={brandUrl} data-avio-node-id={node.id} data-avio-inline-prop="brand">{editing?.nodeId === node.id && editing.property === 'brand' ? <input autoFocus className="avio-native-inline-editor" value={editing.value} onChange={(event) => onInlineEditChange?.(event.target.value)} onBlur={() => onInlineEditCommit?.()} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); onInlineEditCancel?.(); } else if (event.key === 'Enter') { event.preventDefault(); onInlineEditCommit?.(); } }} aria-label="Edit brand name" /> : stringProp(node, 'brand', 'Your brand')}</a>
@@ -557,7 +557,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const style = { ...baseStyle(node), backgroundColor: stringProp(node, 'background', '#101827'), color: stringProp(node, 'textColor', '#ffffff') };
       const layout = stringProp(node, 'layout', 'columns');
       const content = childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt }, interactive, dropTarget);
-      if (content.length > 0 || String(node.meta?.label ?? '').startsWith('Blank ')) return <footer {...common} className={`avio-native-footer avio-native-footer--${layout} avio-native-footer--builder`} style={style}><div className="avio-native-global-part-content">{content}</div></footer>;
+      if (content.length > 0 || node.props.builderMode === 'modular' || String(node.meta?.label ?? '').startsWith('Blank ')) return <footer {...common} className={`avio-native-footer avio-native-footer--${layout} avio-native-footer--builder`} style={style}><div className="avio-native-global-part-content">{content}</div></footer>;
       return (
         <footer {...common} className={`avio-native-footer avio-native-footer--${layout}`} style={style}>
           <div className="avio-native-footer__brand">
