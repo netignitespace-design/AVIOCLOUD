@@ -3459,7 +3459,7 @@ html.light .avio-native-section-template-grid > button {
   margin-bottom: 10px;
 }
 
-.avio-native-spacing-heading legend {
+.avio-native-spacing-title {
   float: left;
   padding: 0;
   color: var(--avio-studio-text-secondary);
