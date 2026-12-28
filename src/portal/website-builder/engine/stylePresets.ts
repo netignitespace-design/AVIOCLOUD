@@ -1,6 +1,6 @@
 import { validateAvioPageDocument } from './document.js';
 import { getAvioComponent } from './registry.js';
-import type { AvioNode, AvioPageDocument, AvioResponsiveStyles, JsonObject } from './types.js';
+import type { AvioNode, AvioPageDocument, AvioResponsiveStyles } from './types.js';
 
 export type AvioStylePreset = {
   id: string;
