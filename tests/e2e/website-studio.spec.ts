@@ -481,6 +481,8 @@ test('homepage and page-order actions refuse unsaved changes and run after save'
   await page.getByLabel('Heading text').fill('Unsaved page-management guard test');
 
   await openStudioTool(page, 'Pages');
+  const pageRowDebug = await page.locator('.avio-native-page-row').evaluateAll((rows) => rows.map((row) => ({ text: row.textContent, buttons: Array.from(row.querySelectorAll('button')).map((button) => ({ title: button.title, ariaLabel: button.getAttribute('aria-label'), disabled: (button as HTMLButtonElement).disabled })) })));
+  console.log('STUDIO_PAGE_ROW_DEBUG', JSON.stringify(pageRowDebug));
   await expect(page.getByRole('button', { name: 'Open page About' })).toBeVisible();
   const aboutRow = page.locator('.avio-native-page-row').nth(1);
   await expect(aboutRow).toContainText('About');
