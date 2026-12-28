@@ -3657,4 +3657,4 @@ The 28 December read-only source audit confirmed the native AVIO document engine
 - The drag calculation accounts for the editor canvas zoom level, clamps values to a safe range, and respects the active desktop/tablet/mobile breakpoint.
 - No schema migration or production data changes are required; the new style properties use the existing page document style model.
 
-**Validation:** Pending preview build and browser-level verification. This work is on a separate feature branch and is not deployed to production.
+**Validation:** Vercel preview deployment `dpl_xFmi4W8WEaDVspqnaGUDGADGC81N` for commit `af2e0a4f2b9488238759f66819e9be844fc19e83` reached READY with `tsc --noEmit && vite build` passing. Renderer regression assertions and Playwright pointer/keyboard coverage are added; browser-level tests have not yet run because the current browser runner cannot launch Chromium. This work remains in draft PR #161 and is not deployed to production.
