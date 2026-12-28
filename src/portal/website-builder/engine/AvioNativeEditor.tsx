@@ -1277,6 +1277,17 @@ export function AvioNativeEditor({
     setInspectorOpen(true);
   };
 
+  const openAddPanelForNode = (nodeId: string) => {
+    const target = document.nodes[nodeId];
+    if (!target || target.meta?.locked) return;
+    setSelectedId(nodeId);
+    setActivePanel('add');
+    setPanelOpen(true);
+    setDesktopPanelCollapsed(false);
+    setInspectorOpen(false);
+    setMoreMenuOpen(false);
+  };
+
   const openSectionPicker = (index: number) => {
     if (saving) return;
     const insertionParentId = globalPartEditingKind
@@ -2492,7 +2503,7 @@ export function AvioNativeEditor({
         <main className="avio-native-main">
           <div className={`avio-native-canvas-scroll avio-native-canvas-scroll--${viewport}`}>
             <div className="avio-native-canvas-frame" style={{ width: viewportWidth, transform: `scale(${zoom})`, transformOrigin: 'top center' }}>
-              {globalPartEditingKind ? <AvioPageRenderer document={document} theme={theme} interactive selectedNodeId={selectedId} protectedNodeIds={[siteManifest.globalParts[globalPartEditingKind]?.rootId ?? '']} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onDeleteNode={removeNode} onDuplicateNode={duplicateNode} onMoveNodeBy={moveNodeBy} onResizeColumn={resizeColumnPair} onResizeGrid={resizeGridTracks} onInsertRowAt={openLayoutPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} /> : <AvioSiteRenderer page={document} site={siteManifest} interactive selectedNodeId={selectedId} onSelectNode={(nodeId, globalKind) => { if (globalKind) { enterGlobalPartEdit(globalKind); return; } setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onDeleteNode={removeNode} onDuplicateNode={duplicateNode} onMoveNodeBy={moveNodeBy} onResizeColumn={resizeColumnPair} onResizeGrid={resizeGridTracks} onInsertSectionAt={openSectionPicker} onInsertRowAt={openLayoutPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} />}
+              {globalPartEditingKind ? <AvioPageRenderer document={document} theme={theme} interactive selectedNodeId={selectedId} protectedNodeIds={[siteManifest.globalParts[globalPartEditingKind]?.rootId ?? '']} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onDeleteNode={removeNode} onDuplicateNode={duplicateNode} onMoveNodeBy={moveNodeBy} onResizeColumn={resizeColumnPair} onResizeGrid={resizeGridTracks} onInsertRowAt={openLayoutPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onRequestAdd={openAddPanelForNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} /> : <AvioSiteRenderer page={document} site={siteManifest} interactive selectedNodeId={selectedId} onSelectNode={(nodeId, globalKind) => { if (globalKind) { enterGlobalPartEdit(globalKind); return; } setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onDeleteNode={removeNode} onDuplicateNode={duplicateNode} onMoveNodeBy={moveNodeBy} onResizeColumn={resizeColumnPair} onResizeGrid={resizeGridTracks} onInsertSectionAt={openSectionPicker} onInsertRowAt={openLayoutPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onRequestAdd={openAddPanelForNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} />}
             </div>
           </div>
         </main>
