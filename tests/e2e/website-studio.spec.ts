@@ -346,12 +346,10 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.goto('/portal/website/studio/native-lab');
     await expect(page.locator('.avio-native-editor')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Add section at top' }).click();
-    await page.getByRole('button', { name: 'Blank section' }).click();
+    await openStudioTool(page, 'Content blocks');
+    await page.locator('.avio-native-add-groups button').filter({ hasText: 'Section' }).click();
     const section = page.locator('.avio-native-canvas-scroll .avio-native-section').last();
-    await section.click();
-    const inspectorToggle = page.locator('.avio-native-inspector-toggle');
-    if (await inspectorToggle.getAttribute('aria-expanded') === 'false') await inspectorToggle.evaluate((element: HTMLButtonElement) => element.click());
+    await expect(page.getByLabel('Section background')).toBeVisible();
     await page.getByLabel('Section background').fill('#0f172a');
     await page.getByLabel('Content width').fill('960px');
     await expect(section).toHaveCSS('background-color', 'rgb(15, 23, 42)');
@@ -360,10 +358,10 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await openStudioTool(page, 'Content blocks');
     await page.locator('.avio-native-add-groups button').filter({ hasText: 'Container' }).click();
     const container = page.locator('.avio-native-canvas-scroll .avio-native-container').last();
+    await expect(page.getByLabel('Maximum content width')).toBeVisible();
     await page.getByLabel('Maximum content width').fill('720px');
     await expect(container).toHaveCSS('max-width', '720px');
   });
-
 
   test('renders draft contact forms without a submit-capable form element', async ({ page }) => {
     const { requests } = await installWebsiteStudioMocks(page);
