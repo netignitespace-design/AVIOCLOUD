@@ -16,6 +16,7 @@ import type { AvioAsset, AvioNode, AvioPageDocument, AvioSiteManifest, AvioSiteT
 import { filterAvioAssets, isAvioAssetInUse, validateAvioAsset, validateAvioAssetFile } from './assets';
 import { validateAvioSiteTheme } from './theme';
 import { analyzeAvioAccessibility, analyzeAvioDesign, analyzeAvioPerformance } from './diagnostics';
+import { cloneAvioSavedSection, createAvioSavedSection, readAvioSavedSections } from './reusableSections';
 import {
   buildAvioDraftStorageKey,
   evaluateAvioLocalDraftRecovery,
@@ -349,6 +350,7 @@ export function AvioNativeEditor({
   const latestSiteManifestRef = React.useRef(siteManifest);
   latestSiteManifestRef.current = siteManifest;
   const theme = siteManifest.theme;
+  const savedSections = React.useMemo(() => readAvioSavedSections(siteManifest.settings), [siteManifest.settings]);
   const historyRef = React.useRef<AvioDocumentHistory | null>(null);
   if (!historyRef.current) historyRef.current = new AvioDocumentHistory(document);
   const [selectedId, setSelectedId] = React.useState<string | null>(document.rootNodeId);
@@ -366,6 +368,7 @@ export function AvioNativeEditor({
   const [moreMenuOpen, setMoreMenuOpen] = React.useState(false);
   const [collapsedLayerIds, setCollapsedLayerIds] = React.useState<Set<string>>(() => new Set());
   const [blockSearch, setBlockSearch] = React.useState('');
+  const [savedSectionName, setSavedSectionName] = React.useState('');
   const [viewport, setViewport] = React.useState<NativeViewport>('desktop');
   const [activeBreakpoint, setActiveBreakpoint] = React.useState<'base' | 'tablet' | 'mobile'>('base');
   const [zoom, setZoom] = React.useState(1);
@@ -1288,6 +1291,66 @@ export function AvioNativeEditor({
     });
   };
 
+  const saveSelectedSection = () => {
+    if (!siteManifestEnabled || globalPartEditingKind || selectedNode?.type !== 'Section') return;
+    try {
+      const saved = createAvioSavedSection(document, selectedNode.id, savedSectionName, makeId());
+      if (savedSections.length >= 30) throw new Error('Your saved section library is full. Remove an old section before adding another.');
+      if (savedSections.some((item) => item.name.toLowerCase() === saved.name.toLowerCase())) throw new Error('A saved section with this name already exists.');
+      setSiteManifest((currentSite) => {
+        const next = { ...currentSite, settings: { ...currentSite.settings, savedSections: [...savedSections, saved] as unknown as JsonValue } };
+        const validation = validateAvioSiteManifest(next);
+        if (!validation.valid) {
+          setSaveError(validation.issues.map((item) => item.message).join(' '));
+          return currentSite;
+        }
+        setSaveError('');
+        setAutosavePaused(false);
+        setStatus('Unsaved changes');
+        return next;
+      });
+      setSavedSectionName('');
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'This section could not be saved.');
+    }
+  };
+
+  const insertSavedSection = (sectionId: string) => {
+    if (!siteManifestEnabled || globalPartEditingKind) return;
+    const section = savedSections.find((item) => item.id === sectionId);
+    if (!section) return;
+    const root = document.nodes[document.rootNodeId];
+    if (!root) return;
+    const selectedParent = selectedNode && Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(selectedNode.id)));
+    const selectedSlot = selectedParent && Object.entries(selectedParent.slots).find(([, ids]) => ids.includes(selectedNode!.id))?.[0];
+    const selectedIndex = selectedParent && selectedSlot ? selectedParent.slots[selectedSlot].indexOf(selectedNode!.id) : -1;
+    const insertIndex = selectedParent?.id === root.id && selectedSlot === 'content' ? selectedIndex + 1 : (root.slots.content ?? []).length;
+    try {
+      const nodes = cloneAvioSavedSection(section, makeId);
+      const result = commit({ type: 'restore-subtree', parentId: root.id, slot: 'content', index: insertIndex, nodes }, 'Insert saved section');
+      if (result) setSelectedId(Object.values(nodes).find((node) => node.type === 'Section')?.id ?? Object.keys(nodes)[0]);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'This saved section could not be inserted.');
+    }
+  };
+
+  const removeSavedSection = (sectionId: string) => {
+    const section = savedSections.find((item) => item.id === sectionId);
+    if (!section || typeof window !== 'undefined' && !window.confirm('Remove "' + section.name + '" from the saved section library? Existing pages will not be changed.')) return;
+    setSiteManifest((currentSite) => {
+      const next = { ...currentSite, settings: { ...currentSite.settings, savedSections: savedSections.filter((item) => item.id !== sectionId) as unknown as JsonValue } };
+      const validation = validateAvioSiteManifest(next);
+      if (!validation.valid) {
+        setSaveError(validation.issues.map((item) => item.message).join(' '));
+        return currentSite;
+      }
+      setSaveError('');
+      setAutosavePaused(false);
+      setStatus('Unsaved changes');
+      return next;
+    });
+  };
+
   const updateStyle = (property: AvioStyleProperty, value: string) => {
     if (!selectedNode) return;
     const base = { ...(selectedNode.styles[activeBreakpoint] ?? {}) };
@@ -1895,6 +1958,35 @@ export function AvioNativeEditor({
 
                 {(startMode === 'sections' || startMode === 'siteParts') && (
                   <>
+                    {startMode === 'sections' && (
+                      <section className="avio-native-saved-sections" aria-label="Your saved sections">
+                        <div className="avio-native-site-starters__heading">
+                          <strong>Your saved sections</strong>
+                          <span>Reuse your own layouts on any page in this website.</span>
+                        </div>
+                        {siteManifestEnabled ? (
+                          <>
+                            <div className="avio-native-saved-section-create">
+                              <input value={savedSectionName} onChange={(event) => setSavedSectionName(event.target.value)} placeholder="Name this section…" aria-label="Saved section name" maxLength={80} />
+                              <button type="button" onClick={saveSelectedSection} disabled={saving || globalPartEditingKind !== null || selectedNode?.type !== 'Section' || !savedSectionName.trim()}>Save selected section</button>
+                            </div>
+                            {selectedNode?.type !== 'Section' && <small className="avio-native-field-help">Select a Section on the canvas or in Layers to save it.</small>}
+                            <div className="avio-native-saved-section-list">
+                              {savedSections.filter((item) => !templateSearch.trim() || item.name.toLowerCase().includes(templateSearch.trim().toLowerCase())).map((item) => (
+                                <article key={item.id} className="avio-native-saved-section-card">
+                                  <div><strong>{item.name}</strong><small>{Object.keys(item.nodes).length} elements · reusable on this website</small></div>
+                                  <button type="button" onClick={() => insertSavedSection(item.id)} disabled={saving || globalPartEditingKind !== null}>Add section</button>
+                                  <button type="button" className="avio-native-saved-section-remove" onClick={() => removeSavedSection(item.id)} disabled={saving} aria-label={'Remove saved section ' + item.name} title="Remove from library">×</button>
+                                </article>
+                              ))}
+                              {savedSections.length === 0 && <div className="avio-native-coming-soon">No saved sections yet. Select a section and save it here.</div>}
+                            </div>
+                          </>
+                        ) : (
+                          <div className="avio-native-coming-soon">Your saved section library is available when this website has the site-manifest storage enabled.</div>
+                        )}
+                      </section>
+                    )}
                     {startMode === 'siteParts' && (
                       <div className="avio-native-template-tabs">
                         {(['header', 'footer'] as const).map((category) => <button key={category} type="button" className={templateCategory === category ? 'is-active' : ''} onClick={() => { setTemplateCategory(category); setSitePartKind(category); }}>{category === 'header' ? 'Headers' : 'Footers'}</button>)}
