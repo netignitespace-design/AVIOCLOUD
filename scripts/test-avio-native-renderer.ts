@@ -50,6 +50,7 @@ assert.ok(markup.includes('@media (max-width: 767px)'));
 assert.ok(markup.includes('font-size:32px'));
 assert.ok(markup.includes('text-align:right'), 'Base text alignment must render on editable content modules.');
 assert.ok(markup.includes('text-align:center !important'), 'Responsive text alignment must override the base style at the selected breakpoint.');
+assert.ok(markup.includes('color:#172438'), 'Regular element colour styles must render on content modules.');
 assert.ok(markup.includes('href="#contact"'), 'Valid local links must be preserved.');
 assert.ok(!markup.includes('javascript:alert'));
 assert.ok(markup.includes('Choose an image'), 'Unsafe image sources should render a safe placeholder.');
@@ -83,6 +84,38 @@ const footerDocument = {
 const footerMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: footerDocument }));
 assert.ok(footerMarkup.includes('avio-native-footer--builder'), 'Footer templates must use the editable global-part layout renderer.');
 assert.ok((footerMarkup.match(/avio-native-navigation-link/g) ?? []).length >= 3, 'Footer links must be separate editable navigation link modules.');
+
+
+const themeTokenHeading = {
+  ...heading,
+  styles: {
+    base: {
+      color: 'var(--avio-color-primary)',
+      fontFamily: 'var(--avio-font-heading)',
+      backgroundColor: 'var(--avio-color-surface)',
+      borderColor: 'var(--avio-color-border)',
+      borderWidth: '1px',
+      borderStyle: 'solid',
+      opacity: 0.9,
+    },
+  },
+};
+const themeTokenDocument = {
+  ...document,
+  nodes: { ...document.nodes, heading: themeTokenHeading },
+};
+assert.equal(validateAvioPageDocument(themeTokenDocument).valid, true, 'Site theme variables must be accepted as safe style values.');
+const themeTokenMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, {
+  document: themeTokenDocument,
+  theme: {
+    colors: { primary: '#172438', surface: '#f7f8fa', border: '#e2e8f0' },
+    typography: { heading: 'Inter, sans-serif' },
+    spacing: {},
+  },
+}));
+assert.ok(themeTokenMarkup.includes('var(--avio-color-primary)'), 'Element styles must preserve references to global site colour variables.');
+assert.ok(themeTokenMarkup.includes('var(--avio-font-heading)'), 'Element styles must preserve references to global site typography variables.');
+assert.ok(themeTokenMarkup.includes('--avio-color-primary:#172438'), 'The site renderer must define theme colour variables consumed by element styling.');
 
 const privateAssetDocument = {
   ...document,
