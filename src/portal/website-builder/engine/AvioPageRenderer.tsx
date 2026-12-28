@@ -467,6 +467,8 @@ function childNodes(node: AvioNode, document: AvioPageDocument, slotName: string
 }
 
 function inlineEditProperty(node: AvioNode): string | null {
+  if ((node.type === 'Navigation' || node.type === 'Footer')
+    && (node.props.builderMode === 'modular' || (node.slots.content ?? []).length > 0)) return null;
   const propertyByType: Record<string, string> = {
     Heading: 'text',
     RichText: 'content',
@@ -1135,7 +1137,7 @@ export function AvioPageRenderer({
         } : undefined}
       >
         {renderTree(root)}
-        {interactive && toolbarTarget && document.nodes[toolbarTarget.nodeId] && (() => {
+        {interactive && !editing && toolbarTarget && document.nodes[toolbarTarget.nodeId] && (() => {
           const targetNode = document.nodes[toolbarTarget.nodeId];
           const protectedNode = protectedNodeIds.includes(targetNode.id) || targetNode.type === 'PageRoot';
           const locked = Boolean(targetNode.meta?.locked);
