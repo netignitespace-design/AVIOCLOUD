@@ -481,23 +481,23 @@ test('homepage and page-order actions refuse unsaved changes and run after save'
   await page.getByLabel('Heading text').fill('Unsaved page-management guard test');
 
   await openStudioTool(page, 'Pages');
-  const aboutRow = page.locator('.avio-native-page-row').filter({ hasText: 'About' });
-  const makeHomepage = aboutRow.getByRole('button', { name: 'Make About the homepage' });
+  await expect(page.getByRole('button', { name: 'Open page About' })).toBeVisible();
+  const makeHomepage = page.getByRole('button', { name: 'Make About the homepage' });
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
   await expect(makeHomepage).toBeEnabled();
   await makeHomepage.click();
   await expect(page.getByText('Save your current page before changing the homepage.')).toBeVisible();
   expect(requests.filter((request) => request.method === 'POST' && request.path.endsWith('/homepage'))).toHaveLength(0);
 
-  await aboutRow.getByRole('button', { name: 'Move About up' }).click();
+  await page.getByRole('button', { name: 'Move About up' }).click();
   await expect(page.getByText('Save your current page before reordering pages.')).toBeVisible();
   expect(requests.filter((request) => request.method === 'POST' && request.path.endsWith('/pages/reorder'))).toHaveLength(0);
 
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('All changes saved')).toBeVisible();
-  await aboutRow.getByRole('button', { name: 'Make About the homepage' }).click();
+  await page.getByRole('button', { name: 'Make About the homepage' }).click();
   await expect(page.getByText('Homepage updated')).toBeVisible();
-  await aboutRow.getByRole('button', { name: 'Move About up' }).click();
+  await page.getByRole('button', { name: 'Move About up' }).click();
   await expect(page.getByText('Page order updated')).toBeVisible();
 
   expect(getPages()[0].id).toBe(ids.about);
