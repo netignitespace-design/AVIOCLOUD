@@ -11,7 +11,7 @@ const isSafeCssValue = (value: unknown): boolean =>
   !value.includes('\\') &&
   !/[;{}<>\u0000-\u001f\u007f]/.test(value) &&
   !/url\s*\(|expression\s*\(|javascript\s*:|@import|<\/style/i.test(value);
-const isSafeUrl = (value: unknown): boolean => {
+export const isSafeAvioLinkDestination = (value: unknown): value is string => {
   if (typeof value !== 'string' || value.trim() === '' || /[\u0000-\u001f\u007f]/.test(value)) return false;
   const url = value.trim();
   if (url.startsWith('//') || url.includes(String.fromCharCode(92))) return false;
@@ -19,6 +19,7 @@ const isSafeUrl = (value: unknown): boolean => {
   return !url.includes(':');
 };
 
+const isSafeUrl = isSafeAvioLinkDestination;
 const isSafeUrlOrEmpty = (value: unknown): boolean => value === '' || isSafeUrl(value);
 
 function isSafeVideoEmbedUrl(value: string): boolean {
@@ -184,7 +185,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     slots: noSlots,
     inlineEditableProps: ['label'],
     validateProps: propsValidator(['label', 'url'], {
-      url: isSafeUrl,
+      url: isString,
       variant: (value) => isOneOf(value, ['primary', 'secondary', 'outline', 'text']),
     }),
   }),
@@ -304,7 +305,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
         textColor: isSafeCssValue,
         layout: (value) => isOneOf(value, ['columns', 'minimal', 'split', 'centered']),
       })(props);
-      if (props.links !== undefined && (!Array.isArray(props.links) || props.links.some((link) => !link || typeof link !== 'object' || typeof (link as Record<string, unknown>).label !== 'string' || !isSafeUrl((link as Record<string, unknown>).url)))) {
+      if (props.links !== undefined && (!Array.isArray(props.links) || props.links.some((link) => !link || typeof link !== 'object' || typeof (link as Record<string, unknown>).label !== 'string' || typeof (link as Record<string, unknown>).url !== 'string'))) {
         issues.push('"links" must be an array of label/url objects.');
       }
       return issues;
