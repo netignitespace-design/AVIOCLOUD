@@ -3677,3 +3677,38 @@ The owner approved a coordinated upgrade inspired by Elementor and Divi 5, focus
 - Edits use existing document commands/history for undo/redo. Column drag does not persist incremental pointer events.
 - Browser testing and published-output parity are still release gates. A preview build or TypeScript pass alone does not prove pointer behaviour, save/reload or multi-site isolation.
 - Production deployment requires a separate explicit owner release approval.
+
+## Website Studio visual-builder implementation record — 28 December 2026
+
+**Workstream:** WEB-08 — Visual layout and professional editor workflow  
+**Implementation branch:** feat/website-studio-builder-experience-2026-12-28  
+**Draft PR:** https://github.com/netignitespace-design/AVIOCLOUD/pull/163  
+**Release state:** Source implementation available in preview; not merged and not deployed to production.
+
+### Delivered
+- Shared Content / Layout / Style / Advanced inspector.
+- Visual text, parent and individual alignment controls; Flex direction, alignment, distribution, wrapping and gaps.
+- Block/Flex/Grid modes on supported Containers and Columns.
+- Direct pointer and keyboard resizing for Row column pairs and Grid column tracks, including nested Grid-enabled Container/Column nodes. Drag previews stay in the canvas and final proportions commit through the existing undo/history command path at the active breakpoint.
+- Four-edge linked/unlinked margin and padding controls.
+- Visual typography, background/gradient, borders, radius, shadow, opacity, image-fit and button hover/focus controls.
+- Site-scoped theme-token selection for colour, typography, spacing, width, radii and shadows.
+- Validated per-site responsive style presets (maximum 40 per website).
+- Drag/drop insertion that follows the parent's horizontal or vertical layout axis.
+- Responsive Column width-to-flex-basis handling, nested Grid mobile fallback and locked-node drag protection.
+- Existing contextual canvas toolbar, optional Layers drawer, save/recovery and multi-site boundaries retained.
+
+### Validation
+- All eight test:website-studio regression groups passed in preview deployment dpl_8f9d6MucM9DSbivPU7ugxQiF4Eix at commit fef83facc4f8c83922b6733d0ed87e5bbc8a79a0.
+- TypeScript and Vite production build completed successfully in that validation preview; deployment reached READY.
+- The temporary test-only package.json build hook was then removed and the normal tsc --noEmit && vite build command restored.
+- Playwright browser tests are present but have not been executed in a usable browser. The current CI tooling did not expose usable runner steps/logs. Do not treat drag pointer behaviour, keyboard resizing, editor save/reload or published browser parity as browser-verified.
+
+### Compatibility and safety
+- Existing page document schema version remains unchanged; new CSS properties are added to the validated style-property allowlist.
+- Presets are stored per-site in the existing manifest settings and checked by the existing document validation path.
+- No database migration, production data mutation, provider/DNS change, Vercel project-setting change or production deployment occurred.
+- Production release still requires explicit owner approval after browser testing.
+
+### Follow-on scope, not included in this delivery
+A full class selector system, synchronised reusable component instances, Grid row-height resizing and a complete generic pseudo-state editor for every module are not included. Current style presets and saved sections are not synchronised components.
