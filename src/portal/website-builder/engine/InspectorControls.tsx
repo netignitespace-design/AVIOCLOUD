@@ -109,3 +109,36 @@ export function SpacingBoxControl({
     </fieldset>
   );
 }
+
+
+export function ThemeTokenControl({
+  label,
+  value,
+  tokens,
+  variablePrefix,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  tokens: Record<string, string | number>;
+  variablePrefix: string;
+  onChange: (value: string) => void;
+}) {
+  const variableName = (key: string) => variablePrefix + '-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase());
+  const tokenValue = (key: string) => 'var(' + variableName(key) + ')';
+  const selected = Object.keys(tokens).find((key) => value === tokenValue(key)) ?? '';
+
+  return (
+    <label className="avio-native-field avio-native-theme-token-control">
+      <span>{label}</span>
+      <select value={selected} onChange={(event) => onChange(event.target.value ? tokenValue(event.target.value) : '')}>
+        <option value="">Custom value / inherit</option>
+        {Object.entries(tokens).map(([key, token]) => (
+          <option key={key} value={key}>
+            {key.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase())} · {String(token)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
