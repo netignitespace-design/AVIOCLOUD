@@ -44,6 +44,7 @@ export function AvioSiteRenderer({ page, site, ...rendererProps }: AvioSiteRende
       onSelectNode={(nodeId) => rendererProps.onSelectNode?.(nodeId, globalPartForNode(nodeId))}
       onInlineEdit={(nodeId, property, value) => { if (!isGlobalNode(nodeId)) rendererProps.onInlineEdit?.(nodeId, property, value); }}
       onMoveNode={(sourceId, targetId, position) => { if (!isGlobalNode(sourceId) && !isGlobalNode(targetId)) rendererProps.onMoveNode?.(sourceId, targetId, position); }}
+      onRequestAdd={(nodeId) => { if (!isGlobalNode(nodeId)) rendererProps.onRequestAdd?.(nodeId); }}
       onDeleteNode={(nodeId) => { if (!isGlobalNode(nodeId)) rendererProps.onDeleteNode?.(nodeId); }}
       onDuplicateNode={(nodeId) => { if (!isGlobalNode(nodeId)) rendererProps.onDuplicateNode?.(nodeId); }}
       onMoveNodeBy={(nodeId, direction) => { if (!isGlobalNode(nodeId)) rendererProps.onMoveNodeBy?.(nodeId, direction); }}

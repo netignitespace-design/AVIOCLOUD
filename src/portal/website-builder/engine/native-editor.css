@@ -2007,8 +2007,8 @@ html.light .avio-native-canvas-scroll {
 /* =========================================================================
    Rendered Website Canvas Primitives (Client Theme Isolated)
    ========================================================================= */
-.avio-native-canvas--interactive [draggable="true"] { cursor: grab; }
-.avio-native-canvas--interactive [draggable="true"]:active { cursor: grabbing; }
+.avio-native-canvas--interactive .avio-native-node-drag-handle[draggable="true"] { cursor: grab; touch-action: none; user-select: none; }
+.avio-native-canvas--interactive .avio-native-node-drag-handle[draggable="true"]:active { cursor: grabbing; }
 
 .avio-native-page-root {
   width: 100%;
@@ -3334,6 +3334,8 @@ html.light .avio-native-section-template-grid > button {
 .avio-native-node-toolbar button:disabled { opacity: .35; cursor: not-allowed; }
 .avio-native-node-toolbar button.is-danger:hover:not(:disabled) { background: rgba(225, 29, 72, .2); color: #fecdd3; }
 .avio-native-node-toolbar svg { width: 14px; height: 14px; }
+.avio-native-node-toolbar .avio-native-node-drag-handle { cursor: grab; touch-action: none; user-select: none; }
+.avio-native-node-toolbar .avio-native-node-drag-handle:active { cursor: grabbing; }
 @media (pointer: coarse) {
   .avio-native-node-toolbar button { width: 34px; height: 34px; }
 }

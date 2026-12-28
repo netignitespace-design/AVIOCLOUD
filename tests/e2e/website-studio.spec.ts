@@ -591,6 +591,45 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
 });
 
 
+test('canvas text can be edited from the contextual toolbar and nodes drag only from a handle', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+  const heading = page.getByRole('heading', { name: 'A better space for your business.', exact: true });
+  await expect(heading).toBeVisible();
+
+  await heading.hover();
+  const toolbar = page.locator('.avio-native-node-toolbar');
+  await expect(toolbar).toBeVisible();
+  await expect(heading).not.toHaveAttribute('draggable', 'true');
+  await expect(toolbar.getByRole('button', { name: 'Drag element' })).toHaveAttribute('draggable', 'true');
+
+  await toolbar.getByRole('button', { name: 'Edit text' }).click();
+  const inlineEditor = page.locator('.avio-native-inline-editor');
+  await expect(inlineEditor).toBeVisible();
+  await inlineEditor.fill('Edit directly from the canvas');
+  await inlineEditor.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Edit directly from the canvas', exact: true })).toBeVisible();
+});
+
+test('contextual add action opens Blocks with the canvas element as its insertion context', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+  const heading = page.getByRole('heading', { name: 'A better space for your business.', exact: true });
+  await expect(heading).toBeVisible();
+  await heading.hover();
+
+  const toolbar = page.locator('.avio-native-node-toolbar');
+  await toolbar.getByRole('button', { name: 'Add element' }).click();
+  await expect(page.locator('.avio-native-left-panel.is-open')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Blocks', exact: true })).toBeVisible();
+
+  const headingBlock = page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).first();
+  await headingBlock.click();
+  const insertedHeading = page.locator('.avio-native-canvas-scroll [data-avio-inline-prop="text"]').filter({ hasText: 'Your heading' }).last();
+  await expect(insertedHeading).toBeVisible();
+  await expect.poll(() => heading.evaluate((element) => element.nextElementSibling?.getAttribute('data-avio-inline-prop'))).toBe('text');
+});
+
 test('media library reports load failures and supports retry without blocking page editing', async ({ page }) => {
   const { failNextAssetList } = await installWebsiteStudioMocks(page);
   failNextAssetList();
@@ -1205,17 +1244,20 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Row' }).click();
   await openStudioTool(page, 'Content blocks');
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Column' }).click();
-  const footerHeading = page.locator('.avio-native-canvas-scroll [draggable="true"]').filter({ hasText: 'Your heading' }).last();
+  const footerHeading = page.locator('.avio-native-canvas-scroll .avio-native-footer [data-avio-inline-prop="text"]').filter({ hasText: 'Your heading' }).last();
   const footerColumn = page.locator('.avio-native-canvas-scroll .avio-native-column').last();
-  await expect(footerHeading).toHaveAttribute('draggable', 'true');
-  await footerHeading.dragTo(footerColumn);
-  await expect(footerColumn.locator('[draggable="true"]').filter({ hasText: 'Your heading' })).toHaveCount(1);
+  await expect(footerHeading).not.toHaveAttribute('draggable', 'true');
+  await footerHeading.hover();
+  const footerDragHandle = page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Drag element' });
+  await expect(footerDragHandle).toHaveAttribute('draggable', 'true');
+  await footerDragHandle.dragTo(footerColumn);
+  await expect(footerColumn.locator('[data-avio-inline-prop="text"]').filter({ hasText: 'Your heading' })).toHaveCount(1);
 
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(footerColumn.locator('[draggable="true"]').filter({ hasText: 'Your heading' })).toHaveCount(0);
+  await expect(footerColumn.locator('[data-avio-inline-prop="text"]').filter({ hasText: 'Your heading' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Redo' }).click();
-  await expect(footerColumn.locator('[draggable="true"]').filter({ hasText: 'Your heading' })).toHaveCount(1);
+  await expect(footerColumn.locator('[data-avio-inline-prop="text"]').filter({ hasText: 'Your heading' })).toHaveCount(1);
 
   await openStudioTool(page, 'Content blocks');
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Contact form' }).click();
