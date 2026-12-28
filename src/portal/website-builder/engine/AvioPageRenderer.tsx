@@ -1125,7 +1125,7 @@ export function AvioPageRenderer({
   const root = document.nodes[document.rootNodeId];
 
   const renderTree = (node: AvioNode): ReactNode => {
-    const rendered = <AvioNodeView key={node.id} node={node} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} editing={editing} previewMode={previewMode} onInlineEditChange={onInlineEditChange} onInlineEditCommit={onInlineEditCommit} onInlineEditCancel={onInlineEditCancel} interactive={interactive} dropTarget={dropTarget} onInsertSectionAt={onInsertSectionAt} onInsertRowAt={onInsertRowAt} onResizeColumn={onResizeColumn} onResizeGrid={onResizeGrid} />;
+    const rendered = <AvioNodeView key={node.id} node={node} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} editing={editing} previewMode={previewMode} onInlineEditChange={onInlineEditChange} onInlineEditCommit={onInlineEditCommit} onInlineEditCancel={onInlineEditCancel} interactive={interactive} dropTarget={dropTarget} onInsertSectionAt={onInsertSectionAt} onInsertRowAt={onInsertRowAt} onResizeColumn={onResizeColumn} onResizeGrid={onResizeGrid} onSpacingChange={onSpacingChange} protectedNodeIds={protectedNodeIds} />;
     return rendered;
   };
 
