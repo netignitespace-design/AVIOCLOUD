@@ -522,6 +522,8 @@ test('native inspector exposes editable properties for layout and content compon
 
   await addBlock('Section');
   await expect(page.getByLabel('Section background')).toBeVisible();
+  await page.getByLabel('Section anchor ID').fill('studio-link-target');
+  await expect(page.locator('#studio-link-target')).toBeVisible();
   await page.getByLabel('Section background').fill('#f7f8fa');
   await page.getByLabel('Content width').fill('1120px');
 
@@ -554,12 +556,14 @@ test('native inspector exposes editable properties for layout and content compon
   await addBlock('Button');
   const linkUrl = page.getByLabel('Link URL');
   await expect(linkUrl).toHaveValue('#contact');
-  for (const destination of ['#contact', '/contact', 'https://example.com/contact', 'mailto:hello@example.com', 'tel:+27123456789']) {
+  for (const destination of ['#studio-link-target', '/contact', 'https://example.com/contact', 'mailto:hello@example.com', 'tel:+27123456789']) {
     await linkUrl.fill(destination);
     await expect(page.locator('.avio-native-canvas a.avio-native-button').last()).toHaveAttribute('href', destination);
   }
   await linkUrl.fill('javascript:alert(1)');
   await expect(linkUrl).toHaveValue('tel:+27123456789');
+  await addBlock('Contact form');
+  await expect(page.locator('#contact')).toBeVisible();
 });
 
 test('builder stays focused on editing and keeps theme switching available', async ({ page }) => {
