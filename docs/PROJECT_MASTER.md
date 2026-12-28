@@ -3454,3 +3454,13 @@ Playwright coverage now checks that all page layouts, section templates and comp
 
 - The Media Library now detects when an Image component is selected and explicitly explains that choosing an asset replaces that image without changing the page layout. When no image is selected, it explains that choosing an asset inserts a new image into a compatible section.
 - Asset actions expose matching accessible labels and visible replacement/insert hints. Contract coverage protects the distinction.
+
+
+## Website Studio global layout editing — 2026-12-28
+
+- Extended the native Navigation and Footer components with a validated nested content slot for sections, containers, stacks, grids, flex layouts, and approved content components.
+- The native renderer now renders that nested content inside a dedicated full-width region of each global site part.
+- Legacy global-part documents are normalized with newly declared empty slots when opened for editing; persisted data is only updated through the existing site-manifest save path.
+- Global header/footer editing now uses the same canvas selection, insertion, drag-and-drop, move and history command handlers as page content. The immutable temporary page root and the global part root remain protected from invalid moves or sibling insertion.
+- Added browser coverage for inserting a section and heading into a global header, editing its navigation brand, and confirming the nested content remains visible after leaving global-part edit mode.
+- No database migration, production data write, provider setting, or production deployment is included in this work.
