@@ -3579,3 +3579,18 @@ The 28 December read-only source audit confirmed the native AVIO document engine
 - Preview route access is protected by Vercel authentication and the AVIO client portal sign-in; no browser-level editor interaction was completed in the external inspection session.
 - GitHub Actions CI run `52297703358` failed before the job exposed any steps. The job log endpoint returned 404 because no downloadable log blob exists. A retry reproduced the same pre-step failure.
 - Unit/regression and Playwright suites therefore remain unverified. Keep PR #158 in draft; do not merge or deploy to production until GitHub Actions execution is restored and browser acceptance tests pass.
+
+
+## Website Studio follow-up implementation — 28 December 2026 (WEB-08)
+
+**Active branch:** `feat/website-studio-professional-builder-2026-12-28`  
+**Pull request:** [#159 — global header/footer layout editing and design controls](https://github.com/netignitespace-design/AVIOCLOUD/pull/159)  
+**Current implementation commit:** `78756da7a111418d2b8ea0bb0f1c5a433a98e848`
+
+- Added a direct **Add section or layout** action while editing a shared global header/footer. It inserts blank or templated sections into the global Navigation/Footer content slot, never beside the temporary PageRoot wrapper.
+- Added site-scoped section background image selection from the website media library, with cover/contain and focal-position settings. The renderer uses the existing asset resolver and asset deletion guards now account for background references in page and global-part documents.
+- Added button hover background/text colour controls, validated hex values, visible keyboard focus, and reduced-motion-aware transitions. Normal button styles remain controlled by the responsive style inspector.
+- Added/updated renderer and asset-lifecycle regression assertions and Playwright coverage for creating a nested section/two-column layout inside a global header.
+- No database migration, production data change, provider/DNS/payment change, secret exposure, or production deployment.
+
+**Validation checkpoint:** Vercel preview deployment `dpl_7KRanzd5HZvTuVS8ZdeNxix496iz` for commit `4f3724de84e7adac3b81d15abd4e42ed37ddb034` reached READY. The build executed `tsc --noEmit && vite build` successfully. The latest button-style and regression-test changes are newer than that deployment and need a fresh preview build. GitHub Actions did not report a check run for PR #159; unit/regression and Playwright execution are not confirmed. Keep PR #159 in draft and do not merge or deploy to production until exact-head build and browser/regression validation are complete.

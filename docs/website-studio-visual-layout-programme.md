@@ -3,7 +3,7 @@
 **Date:** 28 December 2026  
 **Status:** Owner-approved programme; implementation in progress  
 **Workstream:** WEB-08 — Visual layout system and professional editor workflow  
-**Branch:** `feat/website-studio-visual-layout-system-2026-12-28`  
+**Branch:** `feat/website-studio-professional-builder-2026-12-28`  
 **Production boundary:** Source and preview work only. No production deployment, database migration, production data mutation, DNS/provider operation, payment, customer email, secret or Vercel project-setting change is included.
 
 ## Owner-approved product direction
@@ -167,3 +167,13 @@ Sections can now use images from the current website's media library as backgrou
 The Button module now supports explicit hover background and text colours, edited through a collapsed **Hover colours** section so the inspector remains compact. Values are restricted to supported hex colours by the component registry. The renderer applies them as per-button CSS custom properties; the shared button styles include a visible keyboard focus ring and respect reduced-motion preferences. Existing normal-state styling remains available through the standard responsive style controls.
 
 **Validation status:** Renderer assertions added for both hover values. Exact-head Vercel build and test execution are pending.
+
+
+## Current implementation branch — PR #159 (28 December 2026)
+
+The active implementation branch is `feat/website-studio-professional-builder-2026-12-28`. In addition to the earlier five-phase foundation, the current batch adds:
+- A section-template insertion flow inside global Navigation/Footer roots, preserving the temporary editor PageRoot wrapper.
+- Site-scoped Section background images with cover/contain sizing and focal-position controls, resolved through the existing asset library and protected from deletion while referenced.
+- Per-button hover background/text colours, a keyboard-visible focus ring, and reduced-motion-aware transitions.
+
+Vercel preview deployment for commit `4f3724de84e7adac3b81d15abd4e42ed37ddb034` reached READY. Its production build command completed TypeScript validation and Vite bundling successfully. The current follow-up commit adds button hover styling and a restored Playwright global-header insertion test; it still requires a fresh exact-head preview build. GitHub Actions has not reported a check run for PR #159, so the unit/regression and Playwright suites remain unverified. The work remains in draft PR #159 and has not been merged or deployed to production.

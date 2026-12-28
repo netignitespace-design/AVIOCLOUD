@@ -286,8 +286,15 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const label = stringProp(node, 'label', 'Get started');
       const hoverBackground = stringProp(node, 'hoverBackground');
       const hoverTextColor = stringProp(node, 'hoverTextColor');
+      const buttonBaseStyle = { ...common.style };
+      const buttonBackground = typeof buttonBaseStyle.backgroundColor === 'string' ? buttonBaseStyle.backgroundColor : undefined;
+      const buttonColor = typeof buttonBaseStyle.color === 'string' ? buttonBaseStyle.color : undefined;
+      delete buttonBaseStyle.backgroundColor;
+      delete buttonBaseStyle.color;
       const buttonStyle = {
-        ...common.style,
+        ...buttonBaseStyle,
+        ...(buttonBackground ? { '--avio-button-default-background': buttonBackground } : {}),
+        ...(buttonColor ? { '--avio-button-default-color': buttonColor } : {}),
         ...(isSafeAvioCssColor(hoverBackground) ? { '--avio-button-hover-background': hoverBackground } : {}),
         ...(isSafeAvioCssColor(hoverTextColor) ? { '--avio-button-hover-color': hoverTextColor } : {}),
       } as CSSProperties;
