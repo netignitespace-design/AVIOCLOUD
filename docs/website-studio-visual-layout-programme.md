@@ -1,7 +1,7 @@
 # AVIO CLOUD Website Studio — Visual Layout and Editing Programme
 
 **Date:** 28 December 2026  
-**Status:** Owner-approved expanded builder experience programme; implementation in progress on an isolated branch  
+**Status:** Owner-approved first implementation batch complete on an isolated branch; browser interaction verification remains outstanding  
 **Workstream:** WEB-08 — Visual layout system and professional editor workflow  
 **Branch:** `feat/website-studio-builder-experience-2026-12-28`  
 **Production boundary:** Source and preview work only. No production deployment, database migration, production data mutation, DNS/provider operation, payment, customer email, secret or Vercel project-setting change is included.
@@ -295,3 +295,41 @@ This first batch is a foundation, not the completed programme. Remaining work in
 ### Release validation
 
 The branch must pass exact-head TypeScript, production build, targeted Website Studio regression tests and browser interaction tests before it is offered for owner acceptance. Browser tests are not considered passed merely because they have been written. Production remains unchanged until the owner separately approves a release.
+
+## Implementation completion record — 28 December 2026
+
+### Delivered in the first coordinated implementation batch
+
+The following improvements are implemented in branch feat/website-studio-builder-experience-2026-12-28 and available in the Vercel preview:
+
+- Shared Content / Layout / Style / Advanced inspector with accessible visual choices.
+- Shared visual text alignment and parent/individual alignment controls, plus direction, wrapping, distribution and gap controls for Flex layouts.
+- Block/Flex/Grid selection on supported Containers and Columns.
+- Custom Grid track controls, including pointer and keyboard track resizing for dedicated Grid blocks and nested Container/Column Grid layouts.
+- Direct pointer and keyboard resizing for adjacent Row columns; the selected breakpoint stores both adjacent width changes as one undoable operation.
+- Linked/unlinked four-edge margin and padding controls, with global spacing-token choices.
+- Visual typography controls, background and gradient values, borders, radius, shadows, opacity, image fit and button hover/focus colours.
+- Site theme token selection for colours, typography, spacing, content widths, radii and shadows.
+- Site-scoped responsive style presets (up to 40 per site) with validation through the existing AVIO document validator.
+- Axis-aware canvas drag-and-drop placement (left/right for horizontal parent layouts; above/below for vertical parent layouts), with contextual toolbar and existing Layers workflow retained.
+- Responsive Column width mapping to flex-basis, nested Grid mobile fallback, and guards against dragging locked nodes.
+- Regression assertions for the above behaviours.
+
+### Verified validation
+
+- The complete test:website-studio command passed all eight constituent regression groups on Vercel preview deployment dpl_8f9d6MucM9DSbivPU7ugxQiF4Eix, commit fef83facc4f8c83922b6733d0ed87e5bbc8a79a0.
+- The same run continued through TypeScript (tsc --noEmit) and the Vite production build successfully; the preview reached READY.
+- The temporary validation-only build hook was removed afterwards. package.json has been restored to the normal command: tsc --noEmit && vite build.
+- A subsequent clean preview is being produced from the restored build configuration.
+- Playwright browser interactions have been added/updated but have not been executed in a usable browser environment. The repository CI runs have not exposed usable runner steps/logs, and previous Vercel build-image browser attempts were blocked by missing OS browser libraries. Pointer/keyboard interaction, live editor save/reload and publish parity must therefore remain explicit manual/browser release checks; they are not marked as passed.
+
+### Architecture and release boundary
+
+- The AVIO page document schema version and site manifest structure remain compatible; new style properties are added to the validated allowlist.
+- Style presets and theme-token references remain stored in each website's existing site manifest settings/theme. They are not shared between a client's separate websites.
+- No production database migration, production data mutation, project-setting change or production deployment was performed.
+- Existing site ownership, asset validation, save/recovery and command-based undo/redo paths are retained.
+
+### Deliberately not claimed complete
+
+The first implementation makes the main layout and styling workflows substantially more accessible. It does not yet implement a full class selector system, synchronised reusable component instances, visual Grid row-height resizing, or a complete generic hover/focus pseudo-state editor for every module. These are separate follow-on capabilities; the current style presets and saved sections are not represented as synchronised components.
