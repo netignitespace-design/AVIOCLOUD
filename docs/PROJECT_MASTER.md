@@ -3460,6 +3460,7 @@ Playwright coverage now checks that all page layouts, section templates and comp
 
 - Extended the native Navigation and Footer components with a validated nested content slot for sections, containers, explicit rows and columns, stacks, grids, flex layouts, and approved content components.
 - Added explicit Row and Column nodes: rows accept columns only, columns accept nested layout/content, and rows stack vertically on mobile.
+- Empty columns retain a visible minimum drop zone in the editor so they can receive the first child by drag-and-drop.
 - The native renderer now renders that nested content inside a dedicated full-width region of each global site part.
 - Legacy global-part documents are normalized with newly declared empty slots when opened for editing; persisted data is only updated through the existing site-manifest save path.
 - Global header/footer editing now uses the same canvas selection, insertion, drag-and-drop, move and history command handlers as page content. The immutable temporary page root and the global part root remain protected from invalid moves or sibling insertion.
