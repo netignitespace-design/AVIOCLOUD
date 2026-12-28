@@ -115,3 +115,10 @@ Development branches and preview deployments may be used for verification. The o
 ## Follow-up implementation batch — diagnostics and editor navigation
 
 The source now includes a hidden-by-default collapsible Layers tree, searchable module list, accessibility diagnostics, optional rule-based design suggestions and page-performance risk indicators. The diagnostics deliberately avoid claiming full WCAG conformance, a live Lighthouse score or silent AI edits. Unit and browser tests have been added. Vercel preview build reached READY with TypeScript and Vite build successful; GitHub Actions failed before exposing steps or logs, so regression and browser suites remain unverified.
+
+
+## Follow-up implementation batch — reusable sections, design tokens and touch access
+
+The editor now supports a site-scoped saved-section library in the existing site manifest settings. Section subtrees are validated before saving, capped at 30 saved entries and 60 nodes per section, and cloned with fresh IDs when inserted. No database schema or migration was introduced. The design panel now exposes named content widths, radii and shadows in addition to colours, typography and spacing. Contextual insertion controls receive 44px touch targets on touch devices and remain keyboard-focusable. Unit and Playwright tests were added.
+
+**Validation:** Vercel preview for commit `3a578e98e17c05dffbe89be2673bf0dbd7c43c56` reached READY; TypeScript and Vite production build succeeded; preview HTML returned HTTP 200. GitHub Actions CI failed before exposing job steps or logs, so the unit/regression and Playwright suites remain unverified. Keep the pull request open and do not deploy to production until this blocker is resolved.
