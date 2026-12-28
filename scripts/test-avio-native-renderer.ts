@@ -154,6 +154,26 @@ assert.ok(sectionSpacingMarkup.includes('padding-top:104px'), 'Section top spaci
 assert.ok(sectionSpacingMarkup.includes('padding-bottom:56px'), 'Section bottom spacing must render from its document style.');
 assert.ok(sectionSpacingMarkup.includes('avio-native-section-spacing-handle--top'), 'Interactive sections must expose a top spacing handle.');
 assert.ok(sectionSpacingMarkup.includes('avio-native-section-spacing-handle--bottom'), 'Interactive sections must expose a bottom spacing handle.');
+
+const nestedSection = node('Section', 'nested-section');
+const nestedContainer = node('Container', 'nested-container');
+nestedContainer.slots.content = ['nested-section'];
+const nestedSpacingDocument = {
+  ...document,
+  nodes: {
+    ...document.nodes,
+    [rootId]: { ...document.nodes[rootId], slots: { content: ['nested-container'] } },
+    'nested-container': nestedContainer,
+    'nested-section': nestedSection,
+  },
+};
+const nestedSpacingMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, {
+  document: nestedSpacingDocument,
+  interactive: true,
+  onSpacingChange: () => undefined,
+}));
+assert.ok(nestedSpacingMarkup.includes('avio-native-section-spacing-handle--top'), 'Spacing handles must propagate through nested containers to nested sections.');
+
 const publishedSectionSpacingMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: sectionSpacingDocument }));
 assert.ok(!publishedSectionSpacingMarkup.includes('avio-native-section-spacing-handle'), 'Published output must not expose editor spacing handles.');
 
