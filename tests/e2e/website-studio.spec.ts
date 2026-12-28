@@ -764,6 +764,78 @@ test('creates responsive row and column layouts from the section insertion contr
   await expect(row.locator(':scope > .avio-native-column')).toHaveCount(3);
 });
 
+test('resizes columns directly on the canvas and supports keyboard precision', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+  const section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
+
+  await section.getByRole('button', { name: 'Add columns to section' }).click();
+  await page.getByRole('button', { name: 'Two equal columns' }).click();
+  const row = section.locator('.avio-native-row').last();
+  const columns = row.locator(':scope > .avio-native-column');
+  await expect(columns).toHaveCount(2);
+
+  const handle = row.locator('.avio-native-column-resize').first();
+  await expect(handle).toHaveAttribute('aria-label', 'Resize column boundary');
+  const before = await columns.first().evaluate((element) => getComputedStyle(element).flexBasis);
+  const handleBounds = await handle.boundingBox();
+  expect(handleBounds).not.toBeNull();
+  await page.mouse.move((handleBounds?.x ?? 0) + (handleBounds?.width ?? 12) / 2, (handleBounds?.y ?? 0) + (handleBounds?.height ?? 40) / 2);
+  await page.mouse.down();
+  await page.mouse.move((handleBounds?.x ?? 0) + (handleBounds?.width ?? 12) / 2 + 48, (handleBounds?.y ?? 0) + (handleBounds?.height ?? 40) / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => columns.first().evaluate((element) => getComputedStyle(element).flexBasis)).not.toBe(before);
+  await expect.poll(() => columns.nth(1).evaluate((element) => getComputedStyle(element).flexBasis)).not.toBe(before);
+
+  await handle.focus();
+  const beforeKeyboard = await columns.first().evaluate((element) => getComputedStyle(element).flexBasis);
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(() => columns.first().evaluate((element) => getComputedStyle(element).flexBasis)).not.toBe(beforeKeyboard);
+
+  await columns.first().click();
+  await page.getByRole('tab', { name: 'Layout' }).click();
+  const savedWidth = page.getByRole('textbox', { name: 'Width' });
+  await expect(savedWidth).not.toHaveValue('');
+});
+
+test('provides visual text alignment, edge spacing and reusable responsive style presets', async ({ page }) => {
+  const { requests } = await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
+  await page.getByRole('tab', { name: 'Style' }).click();
+
+  const alignment = page.getByRole('group', { name: 'Text alignment' });
+  await alignment.getByRole('button', { name: 'Right' }).click();
+  const firstHeading = page.locator('.avio-native-canvas-scroll h2').last();
+  await expect(firstHeading).toHaveCSS('text-align', 'right');
+
+  await page.getByRole('textbox', { name: 'Padding top' }).fill('24px');
+  await expect(firstHeading).toHaveCSS('padding-top', '24px');
+  await page.getByRole('textbox', { name: 'Margin left' }).fill('auto');
+  await expect(firstHeading).toHaveCSS('margin-left', 'auto');
+
+  await page.getByRole('textbox', { name: 'Preset name' }).fill('Hero heading');
+  await page.getByRole('button', { name: 'Save as reusable preset' }).click();
+  const preset = page.getByRole('button', { name: 'Hero heading', exact: true });
+  await expect(preset).toBeVisible();
+
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
+  await page.getByRole('tab', { name: 'Style' }).click();
+  await page.getByRole('button', { name: 'Hero heading', exact: true }).click();
+
+  const secondHeading = page.locator('.avio-native-canvas-scroll h2').last();
+  await expect(secondHeading).toHaveCSS('text-align', 'right');
+  await expect(secondHeading).toHaveCSS('padding-top', '24px');
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
+  const manifestSave = requests.find((item) => item.method === 'PUT' && item.path.includes('/website-builder/sites/'));
+  expect(JSON.stringify(manifestSave?.body ?? {})).toContain('Hero heading');
+});
+
 test('native inspector exposes editable properties for layout and content components', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
