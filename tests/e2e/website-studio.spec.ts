@@ -542,7 +542,6 @@ test('native inspector exposes editable properties for layout and content compon
   await openStudioTool(page, 'Layers');
   await page.getByRole('button', { name: 'Select layer Container' }).click();
   await addBlock('Flex');
-  await page.locator('.avio-native-inspector-advanced summary').click();
   await expect(page.getByPlaceholder('row or column')).toBeVisible();
   await page.getByPlaceholder('row or column').fill('column');
   await expect(page.locator('.avio-native-flex').last()).toHaveCSS('flex-direction', 'column');
