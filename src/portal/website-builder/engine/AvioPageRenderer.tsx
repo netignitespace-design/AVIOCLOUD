@@ -17,6 +17,7 @@ export type AvioPageRendererProps = {
   onDeleteNode?: (nodeId: string) => void;
   onDuplicateNode?: (nodeId: string) => void;
   onMoveNodeBy?: (nodeId: string, direction: -1 | 1) => void;
+  onSpacingChange?: (nodeId: string, property: 'paddingTop' | 'paddingBottom', value: string) => void;
   protectedNodeIds?: string[];
   resolveAsset?: (assetId: string) => string | undefined;
   onInlineEdit?: (nodeId: string, property: string, value: string) => void;
@@ -53,6 +54,8 @@ const CSS_PROPERTY_NAMES: Record<AvioStyleProperty, string> = {
   padding: 'padding',
   paddingBlock: 'padding-block',
   paddingInline: 'padding-inline',
+  paddingTop: 'padding-top',
+  paddingBottom: 'padding-bottom',
   gap: 'gap',
   rowGap: 'row-gap',
   columnGap: 'column-gap',
@@ -142,7 +145,106 @@ function responsiveCss(document: AvioPageDocument, nodeIndexes: Map<string, numb
   return rules.join('\n');
 }
 
-function childNodes(node: AvioNode, document: AvioPageDocument, slotName: string, nodeIndexes: Map<string, number>, selectedNodeId?: string | null, resolveAsset?: (assetId: string) => string | undefined, editProps?: Pick<AvioPageRendererProps, 'editing' | 'onInlineEditChange' | 'onInlineEditCommit' | 'onInlineEditCancel' | 'previewMode' | 'onInsertRowAt'>, interactive = false, dropTarget?: { nodeId: string; position: 'inside' | 'before' | 'after' } | null): ReactNode[] {
+type SectionSpacingEdge = 'top' | 'bottom';
+
+function SectionSpacingHandle({ nodeId, edge, onCommit }: {
+  nodeId: string;
+  edge: SectionSpacingEdge;
+  onCommit: NonNullable<AvioPageRendererProps['onSpacingChange']>;
+}) {
+  const dragRef = React.useRef<{
+    pointerId: number;
+    startY: number;
+    startValue: number;
+    value: number;
+    scaleY: number;
+    section: HTMLElement;
+  } | null>(null);
+  const [displayValue, setDisplayValue] = React.useState<number | null>(null);
+  const property = edge === 'top' ? 'paddingTop' : 'paddingBottom';
+  const cssProperty = edge === 'top' ? 'padding-top' : 'padding-bottom';
+  const readValue = (section: HTMLElement) => {
+    const value = Number.parseFloat(window.getComputedStyle(section)[property]);
+    return Number.isFinite(value) ? value : 0;
+  };
+  const applyValue = (section: HTMLElement, value: number) => {
+    section.style.setProperty(cssProperty, value + 'px', 'important');
+  };
+  const finishDrag = (event: React.PointerEvent<HTMLButtonElement>, commit: boolean) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    drag.section.style.removeProperty(cssProperty);
+    setDisplayValue(null);
+    if (commit && Math.abs(drag.value - drag.startValue) >= 1) {
+      onCommit(nodeId, property, Math.round(drag.value) + 'px');
+    }
+    event.stopPropagation();
+  };
+  const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return;
+    const section = event.currentTarget.closest<HTMLElement>('[data-avio-node-id]');
+    if (!section) return;
+    const rect = section.getBoundingClientRect();
+    const scaleY = section.offsetHeight > 0 ? rect.height / section.offsetHeight : 1;
+    const startValue = readValue(section);
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      startValue,
+      value: startValue,
+      scaleY: scaleY || 1,
+      section,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDisplayValue(Math.round(startValue));
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  const handlePointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const movement = (event.clientY - drag.startY) / drag.scaleY;
+    const delta = edge === 'top' ? -movement : movement;
+    const nextValue = Math.round(Math.min(480, Math.max(0, drag.startValue + delta)));
+    drag.value = nextValue;
+    applyValue(drag.section, nextValue);
+    setDisplayValue(nextValue);
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    const section = event.currentTarget.closest<HTMLElement>('[data-avio-node-id]');
+    if (!section) return;
+    const current = readValue(section);
+    const increase = edge === 'top' ? event.key === 'ArrowUp' : event.key === 'ArrowDown';
+    const next = Math.min(480, Math.max(0, current + (increase ? 4 : -4)));
+    onCommit(nodeId, property, next + 'px');
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  return (
+    <button
+      type="button"
+      className={'avio-native-section-spacing-handle avio-native-section-spacing-handle--' + edge}
+      aria-label={'Adjust section ' + edge + ' spacing. Drag vertically or use arrow keys.'}
+      title={'Drag to adjust ' + edge + ' spacing'}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={(event) => finishDrag(event, true)}
+      onPointerCancel={(event) => finishDrag(event, false)}
+      onLostPointerCapture={(event) => finishDrag(event, false)}
+      onKeyDown={handleKeyDown}
+      onClick={(event) => event.stopPropagation()}
+    >
+      <span aria-hidden="true">↕</span>
+      <span>{displayValue === null ? (edge === 'top' ? 'Top space' : 'Bottom space') : displayValue + 'px'}</span>
+    </button>
+  );
+}
+
+function childNodes(node: AvioNode, document: AvioPageDocument, slotName: string, nodeIndexes: Map<string, number>, selectedNodeId?: string | null, resolveAsset?: (assetId: string) => string | undefined, editProps?: Pick<AvioPageRendererProps, 'editing' | 'onInlineEditChange' | 'onInlineEditCommit' | 'onInlineEditCancel' | 'previewMode' | 'onInsertRowAt' | 'onSpacingChange'>, interactive = false, dropTarget?: { nodeId: string; position: 'inside' | 'before' | 'after' } | null): ReactNode[] {
   return (node.slots[slotName] ?? []).map((id) => {
     const child = document.nodes[id];
     return child ? <AvioNodeView key={id} node={child} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} {...editProps} interactive={interactive} dropTarget={dropTarget} /> : null;
@@ -164,9 +266,10 @@ type NodeViewProps = {
   dropTarget?: { nodeId: string; position: 'inside' | 'before' | 'after' } | null;
   onInsertSectionAt?: (index: number) => void;
   onInsertRowAt?: (sectionId: string) => void;
+  onSpacingChange?: AvioPageRendererProps['onSpacingChange'];
 };
 
-function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsset, editing, previewMode = false, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, interactive = false, dropTarget, onInsertSectionAt, onInsertRowAt }: NodeViewProps) {
+function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsset, editing, previewMode = false, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, interactive = false, dropTarget, onInsertSectionAt, onInsertRowAt, onSpacingChange }: NodeViewProps) {
   const common = {
     'data-avio-node-id': node.id,
     'data-avio-node-index': nodeIndexes.get(node.id),
@@ -188,7 +291,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
             if (!child) return null;
             return (
               <React.Fragment key={childId}>
-                <AvioNodeView node={child} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} editing={editing} previewMode={previewMode} onInlineEditChange={onInlineEditChange} onInlineEditCommit={onInlineEditCommit} onInlineEditCancel={onInlineEditCancel} interactive={interactive} dropTarget={dropTarget} onInsertRowAt={onInsertRowAt} />
+                <AvioNodeView node={child} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} editing={editing} previewMode={previewMode} onInlineEditChange={onInlineEditChange} onInlineEditCommit={onInlineEditCommit} onInlineEditCancel={onInlineEditCancel} interactive={interactive} dropTarget={dropTarget} onInsertRowAt={onInsertRowAt} onSpacingChange={onSpacingChange} />
                 {interactive && onInsertSectionAt && child.type !== 'Footer' && <button type="button" className="avio-native-section-insert" onClick={() => onInsertSectionAt(index + 1)} aria-label="Add section here"><span>＋</span><span>Add section</span></button>}
               </React.Fragment>
             );
@@ -217,8 +320,12 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
           } : {}),
         }}>
           <div className="avio-native-section__inner" style={{ width: '100%', minWidth: 0, maxWidth: stringProp(node, 'contentWidth', '1200px'), marginInline: 'auto' }}>
-            {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt }, interactive, dropTarget)}
+            {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onSpacingChange }, interactive, dropTarget)}
             {interactive && onInsertRowAt && <button type="button" className="avio-native-layout-insert" onClick={(event) => { event.stopPropagation(); onInsertRowAt(node.id); }} aria-label="Add columns to section" title="Add columns"><span aria-hidden="true">＋</span></button>}
+            {interactive && onSpacingChange && <>
+              <SectionSpacingHandle nodeId={node.id} edge="top" onCommit={onSpacingChange} />
+              <SectionSpacingHandle nodeId={node.id} edge="bottom" onCommit={onSpacingChange} />
+            </>}
           </div>
         </section>
       );
@@ -581,6 +688,7 @@ export function AvioPageRenderer({
   onDeleteNode,
   onDuplicateNode,
   onMoveNodeBy,
+  onSpacingChange,
   protectedNodeIds = [],
   resolveAsset,
   onInlineEdit,
@@ -643,7 +751,7 @@ export function AvioPageRenderer({
   const root = document.nodes[document.rootNodeId];
 
   const renderTree = (node: AvioNode): ReactNode => {
-    const rendered = <AvioNodeView key={node.id} node={node} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} editing={editing} previewMode={previewMode} onInlineEditChange={onInlineEditChange} onInlineEditCommit={onInlineEditCommit} onInlineEditCancel={onInlineEditCancel} interactive={interactive} dropTarget={dropTarget} onInsertSectionAt={onInsertSectionAt} onInsertRowAt={onInsertRowAt} />;
+    const rendered = <AvioNodeView key={node.id} node={node} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} editing={editing} previewMode={previewMode} onInlineEditChange={onInlineEditChange} onInlineEditCommit={onInlineEditCommit} onInlineEditCancel={onInlineEditCancel} interactive={interactive} dropTarget={dropTarget} onInsertSectionAt={onInsertSectionAt} onInsertRowAt={onInsertRowAt} onSpacingChange={onSpacingChange} />;
     return rendered;
   };
 

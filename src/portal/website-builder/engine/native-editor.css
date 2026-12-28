@@ -3337,3 +3337,53 @@ html.light .avio-native-section-template-grid > button {
 @media (pointer: coarse) {
   .avio-native-node-toolbar button { width: 34px; height: 34px; }
 }
+
+
+/* Drag handles for precise section top and bottom spacing. */
+.avio-native-section { position: relative; }
+.avio-native-section-spacing-handle {
+  position: absolute;
+  left: 50%;
+  z-index: 65;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 104px;
+  min-height: 22px;
+  padding: 2px 9px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(59, 130, 246, .65);
+  border-radius: 999px;
+  background: #10213a;
+  color: #eaf2ff;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, .22);
+  font: 600 10px/1.2 var(--avio-studio-font, sans-serif);
+  cursor: ns-resize;
+  touch-action: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+.avio-native-section-spacing-handle--top { top: 2px; }
+.avio-native-section-spacing-handle--bottom { bottom: 2px; }
+.avio-native-section:hover > .avio-native-section-spacing-handle,
+.avio-native-section[data-avio-selected="true"] > .avio-native-section-spacing-handle,
+.avio-native-section-spacing-handle:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.avio-native-section-spacing-handle:hover,
+.avio-native-section-spacing-handle:focus-visible {
+  background: #1d4ed8;
+  color: #fff;
+  outline: 2px solid rgba(96, 165, 250, .45);
+  outline-offset: 2px;
+}
+.avio-native-section-spacing-handle:active { cursor: grabbing; }
+@media (pointer: coarse) {
+  .avio-native-section-spacing-handle { min-height: 30px; min-width: 116px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .avio-native-section-spacing-handle { transition: none; }
+}

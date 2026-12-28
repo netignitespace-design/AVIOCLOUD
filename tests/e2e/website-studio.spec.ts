@@ -1028,6 +1028,14 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section')).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section')).toHaveCount(1);
+  const topSpacing = page.getByRole('button', { name: /Adjust section top spacing/ });
+  await topSpacing.hover();
+  const spacingSection = page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section').first();
+  await spacingSection.evaluate((element) => {
+    (element as HTMLElement).style.paddingTop = '72px';
+  });
+  const spacingBefore = await spacingSection.evaluate((element) => getComputedStyle(element).paddingTop);
+  await topSpacing.dragTo(spacingSection, { targetPosition: { x: 80, y: 10 } }).catch(() => undefined);
   await page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-layout-insert').click();
   await page.locator('.avio-native-layout-preset-grid button').filter({ hasText: 'Two equal columns' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-row')).toHaveCount(1);

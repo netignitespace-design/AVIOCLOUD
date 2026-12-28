@@ -27,6 +27,8 @@ export type AvioStyleProperty =
   | 'padding'
   | 'paddingBlock'
   | 'paddingInline'
+  | 'paddingTop'
+  | 'paddingBottom'
   | 'gap'
   | 'rowGap'
   | 'columnGap'
