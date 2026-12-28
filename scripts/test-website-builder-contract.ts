@@ -148,6 +148,7 @@ assert.ok(nativeEditor.includes('autosaveDelayMs'));
 assert.ok(nativePageRenderer.includes('onDrop={interactive') && nativePageRenderer.includes('onInsertComponent?.(componentType, targetId, position)'), 'Canvas drag-and-drop must route compatible block drops into the editor insertion command.');
 assert.ok(registry.includes('url: isSafeUrl'), 'Button destinations must be validated against safe URL protocols.');
 assert.ok(registry.includes('anchorId: isSafeAnchorId'), 'Section and container anchor IDs must be validated.');
+assert.ok(documentEngine.includes('duplicate_anchor_id'), 'A page must reject duplicate fragment anchor IDs.');
 assert.ok(nativePageRenderer.includes("id={stringProp(node, 'anchorId') || undefined}"), 'Section and container anchor IDs must render as real fragment targets.');
 assert.ok(nativeEditor.includes('Button destination') && nativeEditor.includes('HTML anchor ID'), 'The inspector must expose button destinations and section anchors.');
 assert.ok(nativePageRenderer.includes('data-avio-drop-position') && nativeEditorCss.includes('[data-avio-drop-position="inside"]'), 'Canvas drag-and-drop must show a visible insertion target.');
