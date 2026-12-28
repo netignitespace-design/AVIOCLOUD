@@ -200,3 +200,10 @@ The public app shell no longer imports the JavaScript animation runtime just to 
 The Content blocks panel now includes a responsive Gallery module. Users can add multiple images from the active website's media library, set 2–4 columns, adjust spacing and choose original, square, 4:3 or 16:9 image ratios. Each image has editable alternative text and a caption. The gallery renders with lazy-loaded images and collapses to fewer columns on smaller screens.
 
 Gallery assets are site-scoped, participate in asset-deletion protection for page and global-part documents, and are included in accessibility checks for missing alternative text and performance checks for large files.
+
+
+## Follow-up implementation batch — Gallery and asset lifecycle
+
+The responsive Gallery module is now implemented in the registry, renderer, inspector and Content blocks panel. It selects images only from the current website's media library, supports alt text and captions, offers column/gap/aspect-ratio settings, and adapts its grid for tablet and mobile. Asset-deletion protection includes Gallery items and Section background images in both pages and global parts. Accessibility diagnostics identify missing Gallery alt text; performance diagnostics include Gallery file sizes and large-image warnings.
+
+**Validation:** exact-head preview build for commit `2ac2f57a8c692bc1a05d51c206727bfaabad2643` reached READY. TypeScript and Vite production build passed. GitHub Actions again failed before any job steps were exposed; unit/regression and Playwright execution remain unverified.

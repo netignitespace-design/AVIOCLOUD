@@ -3602,3 +3602,15 @@ The 28 December read-only source audit confirmed the native AVIO document engine
 - Vercel preview deployment `dpl_AX5Mi615jUJ3cqFehv1vRe51Cdth` for commit `6bfbc6d647fb0e393527a9025af1f3ce1619aa9e` reached READY; `tsc --noEmit && vite build` completed successfully.
 - Replaced the app shell's JavaScript motion runtime with a lightweight CSS route transition that honours `prefers-reduced-motion`. The Vercel preview build reduced the main JS chunk from 618.73 kB (179.27 kB gzip) to 493.36 kB (138.28 kB gzip), a 125.37 kB / 40.99 kB gzip reduction. The main chunk is now below Vite's 500 kB warning threshold; the full build completed successfully.
 - GitHub Actions CI and encrypted-backup validation continue to fail before job steps/logs are available. Unit/regression and Playwright suites remain unverified; no production release is authorised by this workstream.
+
+
+### WEB-08 — Gallery module and current validation checkpoint (28 December 2026)
+
+- Added a responsive Gallery content module with 2–4 columns, image spacing, original/square/4:3/16:9 ratios, and mobile/tablet layout changes.
+- Gallery images are selected from the active website's media library; each item supports alt text and captions. Duplicate assets are blocked within one gallery.
+- Asset lifecycle checks now include Section background and Gallery references in both page documents and global site parts, preventing deletion of referenced images.
+- Accessibility diagnostics flag missing Gallery image alt text. Performance diagnostics count Gallery image bytes and flag oversized files.
+- Added renderer assertions for Gallery asset resolution, alt text, caption rendering and deletion protection, plus diagnostics assertions for missing alt text and large gallery images.
+- Fixed Gallery registry/renderer typing after the first preview build exposed strict TypeScript errors; the corrected source passes the subsequent Vercel build.
+
+**Validation:** Vercel preview deployment `dpl_EGNmBAa6e6VnuzLmDZ9YdSVGwir4` for commit `2ac2f57a8c692bc1a05d51c206727bfaabad2643` reached READY. The build command `tsc --noEmit && vite build` completed successfully. Main JavaScript remains 493.36 kB minified (138.27 kB gzip), below the 500 kB warning threshold. GitHub Actions runs `52313510817` (CI) and `52313510857` (encrypted-backup validation) failed before any steps/logs were available. Regression and Playwright suites remain unverified. PR #159 remains draft; no production deployment.
