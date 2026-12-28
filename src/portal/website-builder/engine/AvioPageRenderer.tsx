@@ -1206,7 +1206,7 @@ export function AvioPageRenderer({
               )?.id;
             }
           }
-          const allowed = Boolean(destinationAccepts) && !createsCycle && targetId !== document.rootNodeId;
+          const allowed = Boolean(destinationAccepts) && !createsCycle;
           event.preventDefault();
           event.dataTransfer.dropEffect = allowed ? (componentType ? 'copy' : 'move') : 'none';
           setDropTarget((current) => current?.nodeId === targetId && current.position === position && current.axis === axis && current.allowed === allowed
@@ -1257,7 +1257,7 @@ export function AvioPageRenderer({
                 )?.id;
               }
             }
-            const allowed = Boolean(destinationAccepts) && !createsCycle && targetId !== document.rootNodeId;
+            const allowed = Boolean(destinationAccepts) && !createsCycle;
             if (allowed && sourceId && sourceId !== targetId) {
               onMoveNode?.(sourceId, targetId, position);
             } else if (allowed && componentType) {
