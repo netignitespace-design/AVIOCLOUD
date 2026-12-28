@@ -201,6 +201,13 @@ export function AvioNativeEditor({
   const historyRef = React.useRef<AvioDocumentHistory | null>(null);
   if (!historyRef.current) historyRef.current = new AvioDocumentHistory(document);
   const [selectedId, setSelectedId] = React.useState<string | null>(document.rootNodeId);
+  const [linksDrafts, setLinksDrafts] = React.useState<Record<string, string>>({});
+  const [linksDraftErrors, setLinksDraftErrors] = React.useState<Record<string, string>>({});
+  React.useEffect(() => {
+    const existingNodeIds = new Set(Object.keys(document.nodes));
+    setLinksDrafts((current) => Object.fromEntries(Object.entries(current).filter(([nodeId]) => existingNodeIds.has(nodeId))));
+    setLinksDraftErrors((current) => Object.fromEntries(Object.entries(current).filter(([nodeId]) => existingNodeIds.has(nodeId))));
+  }, [document.nodes]);
   const initialCanvasIsEmpty = Object.values(document.nodes[document.rootNodeId]?.slots ?? {}).flat().length === 0;
   const [activePanel, setActivePanel] = React.useState<NativePanel>(initialCanvasIsEmpty ? 'templates' : 'add');
   const [panelOpen, setPanelOpen] = React.useState(false);
@@ -412,6 +419,10 @@ export function AvioNativeEditor({
 
   const save = React.useCallback(async (): Promise<boolean> => {
     if (!onSave || saving) return false;
+    if (Object.keys(linksDrafts).length > 0) {
+      setSaveError('Finish or correct the unfinished navigation/footer link edits before saving.');
+      return false;
+    }
     if (!isDirty) return true;
     setSaveError('');
     setAutosavePaused(false);
@@ -443,7 +454,7 @@ export function AvioNativeEditor({
       setSaveError(error instanceof Error ? error.message : 'Unable to save this page.');
       return false;
     }
-  }, [onSave, saving, isDirty, siteManifest, pages, document, clearLocalDraft]);
+  }, [onSave, saving, isDirty, siteManifest, pages, document, clearLocalDraft, linksDrafts]);
 
   React.useEffect(() => {
     if (
@@ -455,6 +466,7 @@ export function AvioNativeEditor({
       || Boolean(globalPartEditingKind)
       || autosavePaused
       || Boolean(recoveryCandidate)
+      || Object.keys(linksDrafts).length > 0
     ) {
       return;
     }
@@ -462,7 +474,7 @@ export function AvioNativeEditor({
       void save();
     }, autosaveDelayMs);
     return () => window.clearTimeout(timer);
-  }, [onSave, autosaveDelayMs, isDirty, saving, inlineEdit, globalPartEditingKind, autosavePaused, recoveryCandidate, save]);
+  }, [onSave, autosaveDelayMs, isDirty, saving, inlineEdit, globalPartEditingKind, autosavePaused, recoveryCandidate, linksDrafts, save]);
 
   const restoreLocalDraft = () => {
     if (!recoveryCandidate) return;
@@ -889,6 +901,10 @@ export function AvioNativeEditor({
   };
 
   const finishGlobalPartEdit = () => {
+    if (Object.keys(linksDrafts).length > 0) {
+      setSaveError('Finish or correct the unfinished link edits before leaving the global header/footer editor.');
+      return;
+    }
     const kind = globalPartEditingKind;
     const backup = pageDocumentBackupRef.current;
     const part = kind ? siteManifest.globalParts[kind] : undefined;
@@ -975,15 +991,36 @@ export function AvioNativeEditor({
       : '').filter(Boolean).join('\n')
     : '';
 
-  const updateLinks = (value: string) => {
-    const links = value.split('\n').map((line) => {
+  const updateLinks = (nodeId: string, value: string) => {
+    setLinksDrafts((current) => ({ ...current, [nodeId]: value }));
+    setLinksDraftErrors((current) => ({ ...current, [nodeId]: '' }));
+  };
+
+  const commitLinksDraft = (nodeId: string) => {
+    const value = linksDrafts[nodeId];
+    if (value === undefined) return;
+    const links: Array<{ label: string; url: string }> = [];
+    for (const line of value.split('\n').filter((item) => item.trim().length > 0)) {
       const separator = line.indexOf('|');
-      if (separator < 0) return null;
+      if (separator < 0) {
+        setLinksDraftErrors((current) => ({ ...current, [nodeId]: 'Each link needs a label and destination separated by |.' }));
+        return;
+      }
       const label = line.slice(0, separator).trim();
       const url = line.slice(separator + 1).trim();
-      return label && url ? { label, url } : null;
-    }).filter((link): link is { label: string; url: string } => !!link);
-    updatePropValue('links', links);
+      if (!label || !url) {
+        setLinksDraftErrors((current) => ({ ...current, [nodeId]: 'Complete both the link label and destination before saving.' }));
+        return;
+      }
+      links.push({ label, url });
+    }
+    const result = commit({ type: 'set-prop', nodeId, path: ['links'], value: links }, 'Change links', nodeId + ':prop:links');
+    if (!result) {
+      setLinksDraftErrors((current) => ({ ...current, [nodeId]: 'One or more destinations are invalid. Use a page path, #anchor, mailto:, tel:, or https:// URL.' }));
+      return;
+    }
+    setLinksDrafts((current) => { const next = { ...current }; delete next[nodeId]; return next; });
+    setLinksDraftErrors((current) => { const next = { ...current }; delete next[nodeId]; return next; });
   };
 
   const updatePageSetting = (key: string, value: string | boolean) => {
@@ -1881,10 +1918,11 @@ export function AvioNativeEditor({
                   <label className="avio-native-field"><span>Logo URL</span><input value={String(selectedNode.props.logoUrl ?? '')} onChange={(event) => updateProp('logoUrl', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Button label</span><input value={String(selectedNode.props.buttonLabel ?? '')} onChange={(event) => updateProp('buttonLabel', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Button URL</span><input value={String(selectedNode.props.buttonUrl ?? '')} onChange={(event) => updateProp('buttonUrl', event.target.value)} /></label>
+                  <small className="avio-native-field-help">Use /path, #anchor, mailto:, tel:, or a full https:// URL.</small>
                   <label className="avio-native-field"><span>Background</span><input value={String(selectedNode.props.background ?? '')} onChange={(event) => updateProp('background', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Text colour</span><input value={String(selectedNode.props.textColor ?? '')} onChange={(event) => updateProp('textColor', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Layout</span><select value={String(selectedNode.props.layout ?? 'split')} onChange={(event) => updateProp('layout', event.target.value)}><option value="split">Split</option><option value="centered">Centered</option><option value="minimal">Minimal</option><option value="pill">Pill</option></select></label>
-                  <label className="avio-native-field"><span>Navigation links · one per line</span><textarea rows={5} value={linksToText(selectedNode.props.links)} placeholder={'Home | /\\nServices | /services'} onChange={(event) => updateLinks(event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Navigation links · one per line</span><textarea rows={5} aria-invalid={Boolean(linksDraftErrors[selectedNode.id])} value={linksDrafts[selectedNode.id] ?? linksToText(selectedNode.props.links)} placeholder={'Home | /\\nServices | /services'} onChange={(event) => updateLinks(selectedNode.id, event.target.value)} onBlur={() => commitLinksDraft(selectedNode.id)} />{linksDraftErrors[selectedNode.id] && <small className="avio-native-field-error" role="alert">{linksDraftErrors[selectedNode.id]}</small>}<small className="avio-native-field-help">Use one link per line: Label | /path, #anchor, mailto:name@example.com, tel:+27123456789, or https:// URL.</small></label>
                 </>
               )}
               {selectedNode.type === 'Footer' && (
@@ -1895,7 +1933,7 @@ export function AvioNativeEditor({
                   <label className="avio-native-field"><span>Background</span><input value={String(selectedNode.props.background ?? '')} onChange={(event) => updateProp('background', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Text colour</span><input value={String(selectedNode.props.textColor ?? '')} onChange={(event) => updateProp('textColor', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Layout</span><select value={String(selectedNode.props.layout ?? 'columns')} onChange={(event) => updateProp('layout', event.target.value)}><option value="columns">Columns</option><option value="split">Split</option><option value="centered">Centered</option><option value="minimal">Minimal</option></select></label>
-                  <label className="avio-native-field"><span>Footer links · one per line</span><textarea rows={5} value={linksToText(selectedNode.props.links)} placeholder={'Privacy | /privacy\\nContact | /contact'} onChange={(event) => updateLinks(event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Footer links · one per line</span><textarea rows={5} aria-invalid={Boolean(linksDraftErrors[selectedNode.id])} value={linksDrafts[selectedNode.id] ?? linksToText(selectedNode.props.links)} placeholder={'Privacy | /privacy\\nContact | /contact'} onChange={(event) => updateLinks(selectedNode.id, event.target.value)} onBlur={() => commitLinksDraft(selectedNode.id)} />{linksDraftErrors[selectedNode.id] && <small className="avio-native-field-error" role="alert">{linksDraftErrors[selectedNode.id]}</small>}<small className="avio-native-field-help">Use one link per line: Label | /path, #anchor, mailto:name@example.com, tel:+27123456789, or https:// URL.</small></label>
                 </>
               )}
               {selectedNode.type === 'PageRoot' && !globalPartEditingKind && (
