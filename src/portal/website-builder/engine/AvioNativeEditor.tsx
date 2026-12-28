@@ -8,7 +8,7 @@ import { getAvioComponent } from './registry';
 import { AvioSiteRenderer } from './AvioSiteRenderer';
 import { AvioPageRenderer } from './AvioPageRenderer';
 import { TemplateLivePreview } from './TemplateLivePreview';
-import { createAvioTemplateSubtree, getAvioTemplates, type AvioTemplateCategory } from './templates';
+import { createAvioGlobalPartContent, createAvioTemplateSubtree, getAvioTemplates, type AvioTemplateCategory } from './templates';
 import { AVIO_PAGE_LAYOUTS, AVIO_SITE_STARTERS } from './siteStarters';
 import { createAvioGlobalPartFromTemplate, createEmptyAvioSiteManifest, validateAvioSiteManifest } from './site';
 import { createEmptyAvioPageDocument, validateAvioPageDocument } from './document';
@@ -1119,11 +1119,18 @@ export function AvioNativeEditor({
     const part = siteManifest.globalParts[kind];
     if (!part) return;
     const rootId = makeId();
-    const editablePartNodes = Object.fromEntries(Object.entries(part.nodes).map(([nodeId, node]) => {
+    const editablePartNodes: Record<string, AvioNode> = Object.fromEntries(Object.entries(part.nodes).map(([nodeId, node]) => {
       const definition = getAvioComponent(node.type);
       const declaredSlots = Object.fromEntries(Object.keys(definition?.slots ?? {}).map((slotName) => [slotName, node.slots[slotName] ?? []]));
       return [nodeId, { ...node, slots: { ...declaredSlots, ...node.slots } }];
     }));
+    const legacyRoot = editablePartNodes[part.rootId];
+    const hasIndividualNavigationLinks = Object.values(editablePartNodes).some((node) => node.type === 'NavigationLink');
+    if (legacyRoot && !hasIndividualNavigationLinks) {
+      const generated = createAvioGlobalPartContent(kind, legacyRoot.props, makeId);
+      Object.assign(editablePartNodes, generated.nodes);
+      legacyRoot.slots = { ...legacyRoot.slots, content: [...generated.childIds, ...(legacyRoot.slots.content?.filter((id) => id !== undefined) ?? [])] };
+    }
     const editDocument: AvioPageDocument = {
       schemaVersion: 1,
       pageId: 'global-' + kind,
@@ -2008,7 +2015,7 @@ export function AvioNativeEditor({
                 {siteManifest.globalParts[sitePartKind] ? (
                   <div className="avio-native-global-part-card"><span className="avio-native-global-part-status">Active site-wide {sitePartKind}</span><strong>{siteManifest.globalParts[sitePartKind]?.name}</strong><button type="button" className="avio-native-site-part" onClick={() => enterGlobalPartEdit(sitePartKind)}>Edit in canvas</button><button type="button" className="avio-native-site-part" onClick={() => { setTemplateCategory(sitePartKind); setStartMode('siteParts'); setTemplateSearch(''); setActivePanel('templates'); setPanelOpen(true); setDesktopPanelCollapsed(false); }}>Replace template</button><button type="button" className="avio-native-global-part-remove" onClick={() => { setSiteManifest((current) => { const globalParts = { ...current.globalParts }; delete globalParts[sitePartKind]; return { ...current, globalParts }; }); setStatus('Unsaved changes'); }}>Remove site-wide {sitePartKind}</button></div>
                 ) : (
-                  <div className="avio-native-coming-soon"><strong>No global {sitePartKind} yet</strong><p>Add a template to make this header or footer consistent across the whole website.</p><button type="button" className="avio-native-site-part" onClick={() => { setTemplateCategory(sitePartKind); setStartMode('siteParts'); setActivePanel('templates'); setPanelOpen(true); setDesktopPanelCollapsed(false); }}>Browse {sitePartKind} templates</button></div>
+                  <div className="avio-native-coming-soon"><strong>No global {sitePartKind} yet</strong><p>Start with a professionally designed template or build this {sitePartKind} from an empty canvas.</p><button type="button" className="avio-native-site-part" onClick={() => { setTemplateCategory(sitePartKind); setStartMode('siteParts'); setActivePanel('templates'); setPanelOpen(true); setDesktopPanelCollapsed(false); }}>Browse {sitePartKind} templates</button><button type="button" className="avio-native-site-part" onClick={() => { const root = defaultNode(sitePartKind === 'header' ? 'Navigation' : 'Footer'); if (!root) return; setSiteManifest((current) => ({ ...current, globalParts: { ...current.globalParts, [sitePartKind]: { id: makeId(), kind: sitePartKind, name: 'Blank ' + sitePartKind, rootId: root.id, nodes: { [root.id]: root }, enabled: true } } })); setStatus('Unsaved changes'); }}>＋ Start from scratch</button></div>
                 )}
 
                 </>
