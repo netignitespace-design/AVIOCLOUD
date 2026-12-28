@@ -3571,3 +3571,11 @@ The 28 December read-only source audit confirmed the native AVIO document engine
 - Touch users retain the inspector's Move up, Move down and Move into controls.
 
 **Validation:** Vercel preview for the latest source commit is building; TypeScript completed and Vite bundling is in progress. GitHub Actions CI again failed before exposing any steps or logs, so Playwright remains unverified.
+
+
+### Validation checkpoint — 28 December 2026
+
+- Vercel preview deployment for source commit `40c23fed3f517d12699165320ff788aac3b45012` reached READY. TypeScript validation and the Vite production build completed successfully.
+- Preview route access is protected by Vercel authentication and the AVIO client portal sign-in; no browser-level editor interaction was completed in the external inspection session.
+- GitHub Actions CI run `52297703358` failed before the job exposed any steps. The job log endpoint returned 404 because no downloadable log blob exists. A retry reproduced the same pre-step failure.
+- Unit/regression and Playwright suites therefore remain unverified. Keep PR #158 in draft; do not merge or deploy to production until GitHub Actions execution is restored and browser acceptance tests pass.
