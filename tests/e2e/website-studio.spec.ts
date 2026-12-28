@@ -1064,6 +1064,15 @@ test('adds a content block by dragging it from Blocks onto a compatible canvas s
 
   await openStudioTool(page, 'Layers');
   await expect(page.locator('.avio-native-layer-row')).toHaveCount(initialLayerCount + 1);
+
+  // A Section cannot be inserted as a sibling inside a Column. The canvas must
+  // reject the invalid destination rather than silently changing the tree.
+  await openStudioTool(page, 'Content blocks');
+  const sectionBlock = page.locator('.avio-native-add-groups button').filter({ hasText: /^Section/ }).first();
+  const headingTarget = page.locator('.avio-native-canvas-scroll [data-avio-inline-prop="text"]').first();
+  await sectionBlock.dragTo(headingTarget);
+  await openStudioTool(page, 'Layers');
+  await expect(page.locator('.avio-native-layer-row')).toHaveCount(initialLayerCount + 1);
 });
 
 test('reorders sections by dragging them in the collapsible Layers navigator', async ({ page }) => {
