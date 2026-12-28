@@ -341,6 +341,28 @@ async function openStudioTool(page: Page, label: string) {
 }
 
 test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
+  test('supports section anchors and safe button destinations', async ({ page }) => {
+    await installWebsiteStudioMocks(page);
+    await page.goto('/portal/website/studio/native-lab');
+    await expect(page.locator('.avio-native-editor')).toBeVisible();
+
+    await page.locator('.avio-native-canvas-scroll .avio-native-section').first().click();
+    await page.getByLabel('HTML anchor ID').fill('contact');
+    await openStudioTool(page, 'Content blocks');
+    await page.locator('.avio-native-add-groups button').filter({ hasText: 'Button' }).click();
+    const destination = page.getByLabel('Button destination');
+    await expect(destination).toHaveValue('#contact');
+    await destination.fill('mailto:hello@example.com');
+    await expect(destination).toHaveValue('mailto:hello@example.com');
+    await destination.fill('#contact');
+
+    await page.getByRole('button', { name: 'Preview website' }).click();
+    const anchorButton = page.locator('.avio-native-preview-body a.avio-native-button');
+    await expect(anchorButton).toHaveAttribute('href', '#contact');
+    await anchorButton.click();
+    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#contact');
+  });
+
   test('opens the AVIO-native editor, imports legacy pages, edits inline and saves the native document', async ({ page }) => {
     const { requests } = await installWebsiteStudioMocks(page, false);
 
