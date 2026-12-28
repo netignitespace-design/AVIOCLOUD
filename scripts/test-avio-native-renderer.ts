@@ -312,6 +312,37 @@ const resizeMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, 
   onResizeColumn: () => undefined,
 }));
 assert.equal((resizeMarkup.match(/avio-native-column-resize/g) ?? []).length, 1, 'Interactive two-column rows must render one resize handle between the columns.');
+const nestedGridContainer = node('Container', 'nested-grid-container');
+nestedGridContainer.styles = { base: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } };
+resizeSection.slots.content = ['nested-grid-container'];
+const nestedGridDocument = {
+  ...resizeBase,
+  nodes: {
+    ...resizeBase.nodes,
+    [resizeBase.rootNodeId]: { ...resizeBase.nodes[resizeBase.rootNodeId], slots: { content: ['resize-section'] } },
+    'resize-section': resizeSection,
+    'nested-grid-container': nestedGridContainer,
+  },
+};
+const nestedGridMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, {
+  document: nestedGridDocument,
+  interactive: true,
+  onResizeGrid: () => undefined,
+}));
+assert.ok(nestedGridMarkup.includes('avio-native-grid-layout') && nestedGridMarkup.includes('avio-native-grid-resize-overlay'), 'Containers using the visual Grid layout mode must render direct track resize handles.');
+const flexAlignmentNode = node('Flex', 'flex-alignment-node');
+flexAlignmentNode.props = { ...flexAlignmentNode.props, align: 'start' };
+const flexAlignmentDocument = {
+  ...resizeBase,
+  nodes: {
+    ...resizeBase.nodes,
+    [resizeBase.rootNodeId]: { ...resizeBase.nodes[resizeBase.rootNodeId], slots: { content: ['flex-alignment-node'] } },
+    'flex-alignment-node': flexAlignmentNode,
+  },
+};
+const flexAlignmentMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: flexAlignmentDocument }));
+assert.ok(flexAlignmentMarkup.includes('align-items:flex-start'), 'Flex node alignment props must remain distinct from content text alignment.');
+
 assert.ok(resizeMarkup.includes('flex-basis:60% !important'), 'Responsive column widths must override the flex basis used by the renderer.');
 const publishedResizeMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: resizeDocument }));
 assert.ok(!publishedResizeMarkup.includes('avio-native-column-resize'), 'Column resize handles must not appear on published or non-interactive output.');
