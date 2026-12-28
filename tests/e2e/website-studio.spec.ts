@@ -1364,6 +1364,7 @@ test('section spacing handles support direct pointer and keyboard adjustments', 
 });
 
 test('section spacing saves and reloads the selected responsive breakpoint', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   const { requests } = await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio');
   let section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
