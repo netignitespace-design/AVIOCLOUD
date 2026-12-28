@@ -814,7 +814,7 @@ test('provides visual text alignment, edge spacing and reusable responsive style
   await page.getByRole('textbox', { name: 'Padding top' }).fill('24px');
   await expect(firstHeading).toHaveCSS('padding-top', '24px');
   await page.getByRole('textbox', { name: 'Margin left' }).fill('auto');
-  await expect(firstHeading).toHaveCSS('margin-left', 'auto');
+  await expect.poll(() => firstHeading.evaluate((element) => (element as HTMLElement).style.marginLeft)).toBe('auto');
 
   await page.getByRole('textbox', { name: 'Preset name' }).fill('Hero heading');
   await page.getByRole('button', { name: 'Save as reusable preset' }).click();
