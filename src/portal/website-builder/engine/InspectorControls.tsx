@@ -76,9 +76,9 @@ export function SpacingBoxControl({
   };
 
   return (
-    <fieldset className="avio-native-spacing-box">
+    <fieldset className="avio-native-spacing-box" aria-label={label}>
       <div className="avio-native-spacing-heading">
-        <legend>{label}</legend>
+        <span className="avio-native-spacing-title">{label}</span>
         <button
           type="button"
           className={linked ? 'is-linked' : ''}
