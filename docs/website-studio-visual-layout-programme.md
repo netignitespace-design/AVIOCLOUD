@@ -1,9 +1,9 @@
 # AVIO CLOUD Website Studio — Visual Layout and Editing Programme
 
 **Date:** 28 December 2026  
-**Status:** Owner-approved programme; implementation in progress  
+**Status:** Owner-approved expanded builder experience programme; implementation in progress on an isolated branch  
 **Workstream:** WEB-08 — Visual layout system and professional editor workflow  
-**Branch:** `feat/website-studio-professional-builder-2026-12-28`  
+**Branch:** `feat/website-studio-builder-experience-2026-12-28`  
 **Production boundary:** Source and preview work only. No production deployment, database migration, production data mutation, DNS/provider operation, payment, customer email, secret or Vercel project-setting change is included.
 
 ## Owner-approved product direction
@@ -253,3 +253,45 @@ Global headers and footers now use the same composable document primitives as pa
 - Global changes remain site-scoped and continue to use the existing site manifest and document validation path. No database schema or production data migration is required.
 
 Validation is in progress. Browser-level interactions must be verified before this batch is considered ready for release.
+
+
+## Expanded editor experience programme — owner approval, 28 December 2026
+
+The owner approved a broader programme after reviewing Elementor and Divi 5 patterns. The objective is to make AVIO Website Studio feel like a modern professional visual builder: simple to discover, flexible in layout, consistent in styling and reliable across breakpoints.
+
+### Product requirements
+
+- Expose a consistent inspector with **Content**, **Layout**, **Style**, and **Advanced** tabs.
+- Provide distinct visual controls for text alignment, parent alignment/distribution, and individual item alignment.
+- Allow supported containers and columns to use Block, Flex or Grid layouts, with direction, wrapping, gaps, track definitions and per-item sizing/order controls.
+- Provide direct on-canvas column divider resizing, with keyboard adjustment and a single undoable commit.
+- Provide a four-edge margin/padding control with linked/unlinked values.
+- Make typography, backgrounds/gradients, borders, radii, shadows and image fitting easier to discover.
+- Provide site-scoped responsive style presets for supported element types, stored with desktop/tablet/mobile styles and validated before use.
+- Retain the existing canvas-first workspace, optional Layers panel, selected-site context, save/recovery and published renderer contracts.
+
+### Implementation batch — first foundation
+
+Implemented on the owner-approved development branch feat/website-studio-builder-experience-2026-12-28:
+- Added validated responsive style properties for individual spacing edges, flex growth/shrink/basis, order, align-self and justify-self.
+- Added the visual four-tab inspector and reusable choice/spacing controls.
+- Added visual Flex/Grid/Block controls for supported Containers and Columns, and shared alignment controls for applicable content modules.
+- Added direct column divider resizing. Pointer drag previews are local to the canvas, final widths commit through the existing command/history flow, and Arrow keys offer precise adjustment.
+- Applied responsive Column width overrides to flex-basis as well as width so the renderer's column sizing model is respected at tablet/mobile breakpoints.
+- Added site-scoped style presets, stored in existing site manifest settings, limited to 40 per site and validated by the existing AVIO document validation path.
+- Added renderer, document-engine, contract and Playwright coverage for the new controls and interactions.
+- No document schema version change, database migration, production data mutation or production configuration change.
+
+### Remaining delivery scope
+
+This first batch is a foundation, not the completed programme. Remaining work includes:
+- Verify and refine the inspector on every supported module type; ensure controls never offer properties that the renderer does not use.
+- Improve the canvas drag/drop insertion markers and direct movement across nested containers, including robust touch and keyboard alternatives.
+- Add true visual grid track resizing and richer column distribution without relying on CSS strings.
+- Expand spacing and typography controls, hover/focus state editing, background layers and more complete responsive controls.
+- Introduce design variables/classes and reusable component instances in a compatibility-safe way, after the style preset foundation is proven.
+- Test all important scenarios in an actual browser, including save/reload, undo/redo, mobile/desktop isolation, publish parity and multi-site ownership.
+
+### Release validation
+
+The branch must pass exact-head TypeScript, production build, targeted Website Studio regression tests and browser interaction tests before it is offered for owner acceptance. Browser tests are not considered passed merely because they have been written. Production remains unchanged until the owner separately approves a release.
