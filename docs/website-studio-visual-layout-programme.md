@@ -1,10 +1,10 @@
 # AVIO CLOUD Website Studio — Visual Layout and Editing Programme
 
-**Date:** 28 December 2026  
-**Status:** Owner-approved first implementation batch complete on an isolated branch; browser interaction verification remains outstanding  
+**Date:** 29 December 2026  
+**Status:** First visual layout batch (PR #163) merged and deployed; direct-canvas UX correction in progress on an isolated branch  
 **Workstream:** WEB-08 — Visual layout system and professional editor workflow  
-**Branch:** `feat/website-studio-builder-experience-2026-12-28`  
-**Production boundary:** Source and preview work only. No production deployment, database migration, production data mutation, DNS/provider operation, payment, customer email, secret or Vercel project-setting change is included.
+**Current branch:** `fix/website-studio-direct-canvas-editing-2026-12-29`  
+**Production boundary:** PR #163 is live on production. This follow-up remains source/preview work only; no production deployment, database migration, production data mutation, DNS/provider operation, payment, customer email, secret or Vercel project-setting change is included.
 
 ## Owner-approved product direction
 
@@ -13,6 +13,7 @@ The owner approved the complete five-phase programme, including:
 - Layers navigator hidden by default and opened only when requested.
 - A consistent Section → Row → Columns → Modules hierarchy.
 - Small contextual plus controls instead of bulky add-section bars.
+- Direct inline text editing and deliberate drag handles, so selecting text does not accidentally start moving the whole element.
 - Adjustable columns, nested layouts, drag-and-drop and responsive behaviour.
 - Contextual inspector, reusable components, global styles, templates and editing safeguards.
 - Accessibility assistant, design assistant and page-performance indicators.
@@ -333,3 +334,39 @@ The following improvements are implemented in branch feat/website-studio-builder
 ### Deliberately not claimed complete
 
 The first implementation makes the main layout and styling workflows substantially more accessible. It does not yet implement a full class selector system, synchronised reusable component instances, visual Grid row-height resizing, or a complete generic hover/focus pseudo-state editor for every module. These are separate follow-on capabilities; the current style presets and saved sections are not represented as synchronised components.
+
+
+## Post-release building-experience correction — 29 December 2026
+
+The owner reviewed the first production release and confirmed that, although the controls improved, the actual page-building experience remains poor. This is treated as a workflow problem, not a request for another large set of inspector settings.
+
+### Findings from the source audit
+
+- The canvas made every rendered node natively draggable. Dragging could therefore compete with selecting text, clicking links or working inside nested modules.
+- The floating toolbar was primarily hover-driven and offered settings, duplicate, move and delete; editing common text still relied on discovering the double-click behaviour or opening the inspector.
+- Adding content generally required opening the Blocks panel separately, then relying on the current selection to infer the insertion location.
+- Hover outlines applied to nested nodes and their ancestors, making the active element less clear.
+- Existing browser coverage uses isolated mocks. It does not replace authenticated customer-session acceptance of save/reload, nested drag/drop or publication.
+
+### Follow-up implementation on an isolated branch
+
+The current iteration introduces the following workflow changes:
+
+- Canvas nodes are no longer drag sources themselves. Moving a node starts from a dedicated drag grip in its contextual toolbar.
+- Supported text nodes expose an explicit **Edit text** action on the canvas. Double-click remains available as a shortcut.
+- A contextual **Add element** action opens Blocks with the current element retained as the insertion context.
+- Hover feedback is limited to the deepest nested AVIO node, reducing overlapping outlines.
+- The contextual toolbar is positioned below elements near the top of the canvas and is also made available after a canvas click/tap.
+- Playwright coverage is updated for toolbar text editing, contextual insertion and intentional drag handles.
+
+### Acceptance criteria for this follow-up
+
+1. Clicking/hovering an element clearly identifies only the element being edited.
+2. Selecting or highlighting text never starts a move operation.
+3. The drag grip is the only canvas drag source for existing elements; move still respects locked nodes and compatible destination slots.
+4. **Edit text** updates the visible text immediately and commits through the existing command/history path.
+5. **Add element** opens Blocks in context and adds the selected block to the nearest valid container without changing the document schema.
+6. The same actions remain usable with keyboard controls and do not break Layers-based movement.
+7. Save, reload, undo/redo, multi-site isolation and responsive layouts remain intact.
+
+This iteration is not yet marked complete: its exact-head preview build and the amended browser regression suite must be checked before it is offered for owner review. Production remains unchanged until separately authorized.
