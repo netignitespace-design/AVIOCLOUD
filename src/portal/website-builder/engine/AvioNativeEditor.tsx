@@ -4,7 +4,7 @@ import React from 'react';
 import { Blocks, FileText, Globe2, History, Images, Layers3, Palette, PanelsTopLeft, Settings2, Sparkles } from 'lucide-react';
 import { AvioDocumentHistory } from './history';
 import type { AvioCommand } from './commands';
-import { getAvioComponent } from './registry';
+import { getAvioComponent, isSafeAvioLinkDestination } from './registry';
 import { AvioSiteRenderer } from './AvioSiteRenderer';
 import { AvioPageRenderer } from './AvioPageRenderer';
 import { TemplateLivePreview } from './TemplateLivePreview';
@@ -1011,6 +1011,10 @@ export function AvioNativeEditor({
       }
       links.push({ label, url });
     }
+    if (links.some((link) => !isSafeAvioLinkDestination(link.url))) {
+      setLinksDraftErrors((current) => ({ ...current, [nodeId]: 'Use a relative page path, #section, https://, mailto: or tel: link destination.' }));
+      return;
+    }
     const result = commit({ type: 'set-prop', nodeId, path: ['links'], value: links }, 'Change links', nodeId + ':prop:links');
     if (!result) {
       setLinksDraftErrors((current) => ({ ...current, [nodeId]: 'One or more destinations are invalid. Use a page path, #anchor, mailto:, tel:, or https:// URL.' }));
@@ -1026,6 +1030,12 @@ export function AvioNativeEditor({
 
   const updateProp = (key: string, value: JsonValue) => {
     if (!selectedNode) return;
+    const isLinkDestination = (selectedNode.type === 'Button' && key === 'url') ||
+      (selectedNode.type === 'Navigation' && (key === 'logoUrl' || key === 'buttonUrl'));
+    if (isLinkDestination && typeof value === 'string' && !(value.trim() === '' && key !== 'url') && !isSafeAvioLinkDestination(value)) {
+      setSaveError('Use a relative page path, #section, https://, mailto: or tel: link destination.');
+      return;
+    }
     commit({ type: 'set-prop', nodeId: selectedNode.id, path: [key], value }, 'Edit ' + key, selectedNode.id + ':' + key);
   };
 
@@ -1913,8 +1923,17 @@ export function AvioNativeEditor({
                 <button type="button" onClick={removeSelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Delete">Delete</button>
               </div>
               <label className="avio-native-field"><span>Layer name</span><input value={selectedNode.meta?.label ?? ''} onChange={(event) => commit({ type: 'set-meta', nodeId: selectedNode.id, patch: { label: event.target.value } }, 'Rename layer', selectedNode.id + ':meta:label')} /></label>
-              {(selectedNode.type === 'Section' || selectedNode.type === 'Container') && (
-                <label className="avio-native-field"><span>HTML anchor ID</span><input aria-label="HTML anchor ID" value={String(selectedNode.props.anchorId ?? '')} onChange={(event) => updateProp('anchorId', event.target.value)} placeholder="contact" maxLength={64} /></label>
+              {(selectedNode.type === 'Section' || selectedNode.type === 'Container' || selectedNode.type === 'ContactForm') && (
+                <label className="avio-native-field">
+                  <span>{selectedNode.type === 'ContactForm' ? 'Contact form anchor ID' : 'HTML anchor ID'}</span>
+                  <input
+                    aria-label={selectedNode.type === 'ContactForm' ? 'Contact form anchor ID' : 'HTML anchor ID'}
+                    value={String(selectedNode.props.anchorId ?? '')}
+                    onChange={(event) => updateProp('anchorId', event.target.value)}
+                    placeholder="contact"
+                    maxLength={64}
+                  />
+                </label>
               )}
               {selectedNode.type === 'Navigation' && (
                 <>
