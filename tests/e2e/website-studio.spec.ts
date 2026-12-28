@@ -625,7 +625,9 @@ test('contextual add action opens Blocks with the canvas element as its insertio
 
   const headingBlock = page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).first();
   await headingBlock.click();
-  await expect(page.locator('.avio-native-canvas-scroll [data-avio-inline-prop="text"]')).toHaveCount(2);
+  const insertedHeading = page.locator('.avio-native-canvas-scroll [data-avio-inline-prop="text"]').filter({ hasText: 'Your heading' }).last();
+  await expect(insertedHeading).toBeVisible();
+  await expect.poll(() => heading.evaluate((element) => element.nextElementSibling?.getAttribute('data-avio-inline-prop'))).toBe('text');
 });
 
 test('media library reports load failures and supports retry without blocking page editing', async ({ page }) => {
