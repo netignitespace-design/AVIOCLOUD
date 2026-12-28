@@ -2675,7 +2675,6 @@ export function AvioNativeEditor({
                 </>
               )}
               {selectedNode.type === 'Image' && <><button type="button" className="avio-native-site-part" onClick={() => { setActivePanel('assets'); setPanelOpen(true); setInspectorOpen(false); setDesktopPanelCollapsed(false); }}>Choose from media library</button><label className="avio-native-field"><span>Image URL</span><input value={String(selectedNode.props.src ?? '')} onChange={(event) => updateProp('src', event.target.value)} /></label><label className="avio-native-field"><span>Alternative text</span><input value={String(selectedNode.props.alt ?? '')} onChange={(event) => updateProp('alt', event.target.value)} /></label><label className="avio-native-field"><span>Image link</span><input value={String(selectedNode.props.linkUrl ?? '')} onChange={(event) => updateProp('linkUrl', event.target.value)} placeholder="/, /about, https://" /></label></>}
-              {selectedNode.type === 'Image' && <label className="avio-native-field"><span>Image fit</span><select value={String(selectedNode.props.fit ?? 'cover')} onChange={(event) => updateProp('fit', event.target.value)}><option value="cover">Cover</option><option value="contain">Contain</option></select></label>
                             </>
               )}
               {inspectorTab === 'layout' && (
@@ -2846,6 +2845,7 @@ export function AvioNativeEditor({
                   <p className="avio-native-panel-copy">Style the selected element. Unset values inherit from the website design and parent layout.</p>
                   {activeBreakpoint !== 'base' && <p className="avio-native-inherited-help">Editing {activeBreakpoint}. Unset values inherit from {activeBreakpoint === 'mobile' ? 'tablet, then desktop' : 'desktop'}.</p>}
                   {renderStyleField('Background colour', 'backgroundColor', 'Transparent')}
+                  {renderStyleField('Background or gradient', 'background', 'colour or linear-gradient(...)')}
                   {renderStyleField('Text colour', 'color', 'Inherit')}
                   {['Heading', 'RichText', 'Button', 'CallToAction', 'Testimonial', 'PricingTable', 'NavigationLink', 'Navigation', 'Footer', 'ContactForm', 'Accordion', 'Progress'].includes(selectedNode.type) && (
                     <InspectorChoiceGroup
@@ -2896,6 +2896,7 @@ export function AvioNativeEditor({
                   {renderStyleField('Border', 'border', '1px solid #e2e8f0')}
                   {renderStyleField('Corner radius', 'borderRadius', 'e.g. 12px')}
                   {renderStyleField('Shadow', 'boxShadow', 'e.g. 0 8px 24px rgba(0,0,0,.12)')}
+                  {selectedNode.type === 'Image' && <label className="avio-native-field"><span>Image fit</span><select value={String(selectedNode.props.fit ?? 'cover')} onChange={(event) => updateProp('fit', event.target.value)}><option value="cover">Cover</option><option value="contain">Contain</option></select></label>}
                   <div className="avio-native-inspector-section">
                     <h3>Reusable style presets</h3>
                     <p className="avio-native-field-help">Save this element's desktop, tablet and mobile styling for reuse on other elements of the same type on this website.</p>
