@@ -919,6 +919,10 @@ export function AvioNativeEditor({
   };
 
   const addComponent = (type: string) => {
+    if (globalPartEditingKind && selectedId === document.rootNodeId) {
+      setSaveError('Select the global header/footer or one of its nested layout elements before adding content.');
+      return;
+    }
     const node = defaultNode(type);
     if (!node) return;
     const target = findInsertionTarget(document, selectedId, type);
@@ -1066,7 +1070,7 @@ export function AvioNativeEditor({
 
   const pasteCopied = (): boolean => {
     const clipboard = clipboardRef.current;
-    if (!clipboard || !selectedNode || selectedNode.meta?.locked) return false;
+    if (!clipboard || !selectedNode || selectedNode.meta?.locked || (globalPartEditingKind && selectedNode.id === document.rootNodeId)) return false;
 
     let parent: AvioNode | undefined;
     let slot: string | undefined;
