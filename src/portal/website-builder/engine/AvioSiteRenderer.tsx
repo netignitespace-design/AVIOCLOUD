@@ -26,6 +26,7 @@ export function AvioSiteRenderer({ page, site, ...rendererProps }: AvioSiteRende
       onMoveNode={(sourceId, targetId, position) => { if (!isGlobalNode(sourceId) && !isGlobalNode(targetId)) rendererProps.onMoveNode?.(sourceId, targetId, position); }}
       onInsertComponent={(type, targetId, position) => { if (!isGlobalNode(targetId)) rendererProps.onInsertComponent?.(type, targetId, position); }}
       onInsertSectionAt={(index) => rendererProps.onInsertSectionAt?.(Math.min(page.nodes[page.rootNodeId]?.slots.content?.length ?? 0, Math.max(0, index - (site.globalParts.header?.enabled ? 1 : 0))))}
+      onInsertRowAt={(sectionId) => { if (!isGlobalNode(sectionId)) rendererProps.onInsertRowAt?.(sectionId); }}
     />
   );
 }
