@@ -1,5 +1,5 @@
 import { validateAvioPageDocument } from './document';
-import type { AvioNode, AvioPageDocument } from './types';
+import type { AvioNode, AvioPageDocument, JsonObject } from './types';
 
 export type AvioSavedSection = {
   id: string;
