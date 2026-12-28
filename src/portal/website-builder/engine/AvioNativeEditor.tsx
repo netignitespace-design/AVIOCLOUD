@@ -399,8 +399,6 @@ export function AvioNativeEditor({
   const historyRef = React.useRef<AvioDocumentHistory | null>(null);
   if (!historyRef.current) historyRef.current = new AvioDocumentHistory(document);
   const [selectedId, setSelectedId] = React.useState<string | null>(document.rootNodeId);
-  const [linksDrafts, setLinksDrafts] = React.useState<Record<string, string>>({});
-  const [linksDraftErrors, setLinksDraftErrors] = React.useState<Record<string, string>>({});
   const initialCanvasIsEmpty = Object.values(document.nodes[document.rootNodeId]?.slots ?? {}).flat().length === 0;
   const [activePanel, setActivePanel] = React.useState<NativePanel>(initialCanvasIsEmpty ? 'templates' : 'add');
   const [panelOpen, setPanelOpen] = React.useState(false);
@@ -511,8 +509,7 @@ export function AvioNativeEditor({
   }, [document, siteManifest, onDocumentChange, globalPartEditingKind]);
 
   const currentHistory = historyRef.current!.getState();
-  const hasPendingLinkDrafts = Object.keys(linksDrafts).some((nodeId) => Boolean(document.nodes[nodeId]));
-  const isDirty = externalDirty || hasPendingLinkDrafts || JSON.stringify({ document, siteManifest }) !== savedSnapshot;
+  const isDirty = externalDirty || JSON.stringify({ document, siteManifest }) !== savedSnapshot;
   React.useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
   const selectedNode = selectedId ? document.nodes[selectedId] : null;
   const selectedNodeIsProtectedGlobalRoot = Boolean(globalPartEditingKind && selectedNode?.id === siteManifest.globalParts[globalPartEditingKind]?.rootId);
@@ -637,10 +634,6 @@ export function AvioNativeEditor({
 
   const save = React.useCallback(async (): Promise<boolean> => {
     if (!onSave || saving) return false;
-    if (Object.keys(linksDrafts).some((nodeId) => Boolean(document.nodes[nodeId]))) {
-      setSaveError('Finish or correct the unfinished navigation/footer link edits before saving.');
-      return false;
-    }
     if (!isDirty) return true;
     setSaveError('');
     setAutosavePaused(false);
@@ -672,7 +665,7 @@ export function AvioNativeEditor({
       setSaveError(error instanceof Error ? error.message : 'Unable to save this page.');
       return false;
     }
-  }, [onSave, saving, isDirty, siteManifest, pages, document, clearLocalDraft, linksDrafts]);
+  }, [onSave, saving, isDirty, siteManifest, pages, document, clearLocalDraft]);
 
   React.useEffect(() => {
     if (
@@ -684,7 +677,6 @@ export function AvioNativeEditor({
       || Boolean(globalPartEditingKind)
       || autosavePaused
       || Boolean(recoveryCandidate)
-      || Object.keys(linksDrafts).some((nodeId) => Boolean(document.nodes[nodeId]))
     ) {
       return;
     }
@@ -692,7 +684,7 @@ export function AvioNativeEditor({
       void save();
     }, autosaveDelayMs);
     return () => window.clearTimeout(timer);
-  }, [onSave, autosaveDelayMs, isDirty, saving, inlineEdit, globalPartEditingKind, autosavePaused, recoveryCandidate, linksDrafts, save]);
+  }, [onSave, autosaveDelayMs, isDirty, saving, inlineEdit, globalPartEditingKind, autosavePaused, recoveryCandidate, save]);
 
   const restoreLocalDraft = () => {
     if (!recoveryCandidate) return;
@@ -1174,10 +1166,6 @@ export function AvioNativeEditor({
   };
 
   const finishGlobalPartEdit = () => {
-    if (Object.keys(linksDrafts).some((nodeId) => Boolean(document.nodes[nodeId]))) {
-      setSaveError('Finish or correct the unfinished link edits before leaving the global header/footer editor.');
-      return;
-    }
     const kind = globalPartEditingKind;
     const backup = pageDocumentBackupRef.current;
     const part = kind ? siteManifest.globalParts[kind] : undefined;
@@ -1322,44 +1310,6 @@ export function AvioNativeEditor({
       setLayoutInsertSectionId(null);
       setInspectorOpen(true);
     }
-  };
-
-  const linksToText = (value: unknown): string => Array.isArray(value)
-    ? value.map((item) => item && typeof item === 'object'
-      ? String((item as Record<string, unknown>).label ?? '') + ' | ' + String((item as Record<string, unknown>).url ?? '')
-      : '').filter(Boolean).join('\n')
-    : '';
-
-  const updateLinks = (nodeId: string, value: string) => {
-    setLinksDrafts((current) => ({ ...current, [nodeId]: value }));
-    setLinksDraftErrors((current) => ({ ...current, [nodeId]: '' }));
-  };
-
-  const commitLinksDraft = (nodeId: string) => {
-    const value = linksDrafts[nodeId];
-    if (value === undefined) return;
-    const links: Array<{ label: string; url: string }> = [];
-    for (const line of value.split('\n').filter((item) => item.trim().length > 0)) {
-      const separator = line.indexOf('|');
-      if (separator < 0) {
-        setLinksDraftErrors((current) => ({ ...current, [nodeId]: 'Each link needs a label and destination separated by |.' }));
-        return;
-      }
-      const label = line.slice(0, separator).trim();
-      const url = line.slice(separator + 1).trim();
-      if (!label || !url) {
-        setLinksDraftErrors((current) => ({ ...current, [nodeId]: 'Complete both the link label and destination before saving.' }));
-        return;
-      }
-      links.push({ label, url });
-    }
-    const result = commit({ type: 'set-prop', nodeId, path: ['links'], value: links }, 'Change links', nodeId + ':prop:links');
-    if (!result) {
-      setLinksDraftErrors((current) => ({ ...current, [nodeId]: 'One or more destinations are invalid. Use a page path, #anchor, mailto:, tel:, or https:// URL.' }));
-      return;
-    }
-    setLinksDrafts((current) => { const next = { ...current }; delete next[nodeId]; return next; });
-    setLinksDraftErrors((current) => { const next = { ...current }; delete next[nodeId]; return next; });
   };
 
   const updatePageSetting = (key: string, value: string | boolean) => {
