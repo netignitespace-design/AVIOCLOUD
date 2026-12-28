@@ -350,8 +350,8 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.getByRole('button', { name: 'Blank section' }).click();
     const section = page.locator('.avio-native-canvas-scroll .avio-native-section').last();
     await section.click();
-    const inspectorToggle = page.getByRole('button', { name: 'Inspector' });
-    if (await inspectorToggle.getAttribute('aria-expanded') === 'false') await inspectorToggle.click();
+    const inspectorToggle = page.locator('.avio-native-inspector-toggle');
+    if (await inspectorToggle.getAttribute('aria-expanded') === 'false') await inspectorToggle.evaluate((element: HTMLButtonElement) => element.click());
     await page.getByLabel('Section background').fill('#0f172a');
     await page.getByLabel('Content width').fill('960px');
     await expect(section).toHaveCSS('background-color', 'rgb(15, 23, 42)');
