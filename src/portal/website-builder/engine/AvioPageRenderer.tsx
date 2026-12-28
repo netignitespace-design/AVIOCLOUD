@@ -143,13 +143,18 @@ function responsiveCss(document: AvioPageDocument, nodeIndexes: Map<string, numb
       const styles = node.styles?.[breakpoint];
       const index = nodeIndexes.get(nodeId);
       if (!styles || index === undefined) continue;
-      const values = Object.entries(styles).map(([property, value]) => {
+      const values = Object.entries(styles).flatMap(([property, value]) => {
         const cssProperty = CSS_PROPERTY_NAMES[property as AvioStyleProperty];
-        if (!cssProperty) return '';
+        if (!cssProperty) return [];
         const cssValue = String(value).trim();
-        if (cssValue.includes('\\') || /[;{}<>\u0000-\u001f\u007f]/.test(cssValue) || /url\s*\(|expression\s*\(|javascript\s*:|@import|<\/style/i.test(cssValue)) return '';
-        return cssValue ? `${cssProperty}:${cssValue} !important` : '';
-      }).filter(Boolean);
+        if (cssValue.includes('\\') || /[;{}<>\\u0000-\\u001f\\u007f]/.test(cssValue) || /url\\s*\\(|expression\\s*\\(|javascript\\s*:|@import|<\\/style/i.test(cssValue)) return [];
+        if (!cssValue) return [];
+        const declaration = `${cssProperty}:${cssValue} !important`;
+        // Column widths also control flex-basis in the normal renderer.
+        return node.type === 'Column' && property === 'width'
+          ? [declaration, `flex-basis:${cssValue} !important`]
+          : [declaration];
+      });     }).filter(Boolean);
       if (values.length) declarations.push(`[data-avio-node-index="${index}"]{${values.join(';')};}`);
     }
     if (declarations.length) rules.push(`@media ${RESPONSIVE_MEDIA[breakpoint]}{${declarations.join('')}}`);
