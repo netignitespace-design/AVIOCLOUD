@@ -654,7 +654,6 @@ export function AvioNativeEditor({
   };
 
   const handleInsertComponent = (type: string, targetId: string, position: 'inside' | 'before' | 'after') => {
-    if (globalPartEditingKind) return;
     if (type.startsWith('template:')) {
       insertTemplateAtTarget(type.slice('template:'.length), targetId, position);
       return;
@@ -868,6 +867,8 @@ export function AvioNativeEditor({
     setDocument(editDocument);
     setSelectedId(part.rootId);
     setGlobalPartEditingKind(kind);
+    setStartMode('sections');
+    setTemplateCategory('section');
     // Global parts are edited directly on the canvas; open the inspector for the
     // selected navigation/footer node so its properties are immediately usable.
     setActivePanel('layers');
@@ -912,7 +913,6 @@ export function AvioNativeEditor({
   };
 
   const addComponent = (type: string) => {
-    if (globalPartEditingKind) return;
     const node = defaultNode(type);
     if (!node) return;
     const target = findInsertionTarget(document, selectedId, type);
@@ -927,7 +927,7 @@ export function AvioNativeEditor({
   };
 
   const openSectionPicker = (index: number) => {
-    if (globalPartEditingKind || saving) return;
+    if (saving) return;
     setSectionInsertIndex(Math.max(0, Math.min(index, document.nodes[document.rootNodeId]?.slots.content?.length ?? 0)));
     setSectionPickerOpen(true);
     setInspectorOpen(false);
@@ -1121,7 +1121,6 @@ export function AvioNativeEditor({
   };
 
   const handleMoveNode = (sourceId: string, targetId: string, position: 'inside' | 'before' | 'after') => {
-    if (globalPartEditingKind) return;
     const source = document.nodes[sourceId];
     const target = document.nodes[targetId];
     if (!source || !target || sourceId === targetId) return;
@@ -1397,7 +1396,7 @@ export function AvioNativeEditor({
               ['history', <History size={17} strokeWidth={1.8} />, 'History'],
               ['settings', <Settings2 size={17} strokeWidth={1.8} />, 'Settings'],
             ] as const).map(([id, icon, label]) => (
-              <button key={id} type="button" className={activePanel === id && !desktopPanelCollapsed ? 'is-active' : ''} onClick={() => { setActivePanel(id); setPanelOpen(true); setDesktopPanelCollapsed(false); setInspectorOpen(false); }} aria-label={label} title={label} aria-current={activePanel === id ? 'page' : undefined} disabled={Boolean(globalPartEditingKind) && ['add', 'pages', 'history', 'site', 'templates', 'assets', 'settings'].includes(id)}>
+              <button key={id} type="button" className={activePanel === id && !desktopPanelCollapsed ? 'is-active' : ''} onClick={() => { setActivePanel(id); setPanelOpen(true); setDesktopPanelCollapsed(false); setInspectorOpen(false); }} aria-label={label} title={label} aria-current={activePanel === id ? 'page' : undefined} disabled={Boolean(globalPartEditingKind) && ['pages', 'history', 'site', 'settings'].includes(id)}>
                 <span className="avio-native-rail-icon">{icon}</span><span className="avio-native-rail-label">{label}</span>
               </button>
             ))}
@@ -1830,7 +1829,7 @@ export function AvioNativeEditor({
         <main className="avio-native-main">
           <div className={`avio-native-canvas-scroll avio-native-canvas-scroll--${viewport}`}>
             <div className="avio-native-canvas-frame" style={{ width: viewportWidth, transform: `scale(${zoom})`, transformOrigin: 'top center' }}>
-              {globalPartEditingKind ? <AvioPageRenderer document={document} theme={theme} interactive selectedNodeId={selectedId} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onInsertSectionAt={openSectionPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} /> : <AvioSiteRenderer page={document} site={siteManifest} interactive selectedNodeId={selectedId} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onInsertSectionAt={openSectionPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} />}
+              {globalPartEditingKind ? <AvioPageRenderer document={document} theme={theme} interactive selectedNodeId={selectedId} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} /> : <AvioSiteRenderer page={document} site={siteManifest} interactive selectedNodeId={selectedId} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onInsertSectionAt={openSectionPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} />}
             </div>
           </div>
         </main>
