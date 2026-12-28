@@ -3337,3 +3337,14 @@ html.light .avio-native-section-template-grid > button {
 @media (pointer: coarse) {
   .avio-native-node-toolbar button { width: 34px; height: 34px; }
 }
+
+
+/* Global parts are composed from the same editable layout and content nodes as pages. */
+.avio-native-navigation--builder,
+.avio-native-footer--builder { display: block; width: 100%; }
+.avio-native-navigation--builder > .avio-native-global-part-content,
+.avio-native-footer--builder > .avio-native-global-part-content { width: 100%; }
+.avio-native-navigation-link { display: inline-flex; align-items: center; color: inherit; text-decoration: none; cursor: pointer; }
+.avio-native-navigation-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.avio-native-image-link { display: inline-flex; max-width: 100%; color: inherit; text-decoration: none; }
+.avio-native-image-link img { display: block; }

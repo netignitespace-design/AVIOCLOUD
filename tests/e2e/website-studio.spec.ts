@@ -916,6 +916,7 @@ test('reorders sections by dragging them in the collapsible Layers navigator', a
   await page.goto('/portal/website/studio/native-lab');
 
   await openStudioTool(page, 'Content blocks');
+  await expect(page.locator('.avio-native-add-groups')).toContainText('Navigation link');
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Section' }).click();
   const sections = page.locator('.avio-native-canvas-scroll .avio-native-section');
   await expect(sections).toHaveCount(2);
@@ -1026,23 +1027,22 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await headerSection.hover({ position: { x: 4, y: 4 } });
   await page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Delete element' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section')).toHaveCount(0);
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation__brand')).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section')).toHaveCount(1);
   await page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-layout-insert').click();
   await page.locator('.avio-native-layout-preset-grid button').filter({ hasText: 'Two equal columns' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-row')).toHaveCount(1);
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-column')).toHaveCount(2);
-  await page.locator('.avio-native-canvas-scroll .avio-native-navigation__brand').click();
-  const navigationLinks = page.getByLabel('Navigation links · one per line');
-  await navigationLinks.fill('Home');
-  await expect(navigationLinks).toHaveValue('Home');
-  await navigationLinks.blur();
-  await expect(page.locator('.avio-native-field-error')).toContainText('Each link needs a label');
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation-link')).toHaveCount(4);
+  await page.locator('.avio-native-canvas-scroll .avio-native-navigation-link').first().click();
+  await expect(page.getByLabel('Link label')).toHaveValue('Home');
+  await page.getByLabel('Link label').fill('Start');
+  await page.getByLabel('Destination').fill('/start');
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation-link').first()).toHaveText('Start');
   await page.getByRole('button', { name: 'Done editing header' }).click();
   await expect(page.getByText('Northstar Demo / Editing global header')).toBeVisible();
-  await navigationLinks.fill('Home | /');
-  await navigationLinks.blur();
-  await expect(navigationLinks).toHaveValue('Home | /');
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation-link').first()).toHaveAttribute('href', '/start');
 
   // Global site parts use the same nested layout tree and insertion commands as pages.
   await openStudioTool(page, 'Content blocks');
@@ -1058,8 +1058,8 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   const globalHeadingBlock = page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).first();
   await globalHeadingBlock.dragTo(page.locator('.avio-native-column'));
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('Your heading');
-  await page.locator('.avio-native-canvas-scroll .avio-native-navigation__brand').click();
-  await page.getByLabel('Navigation brand name').fill('AVIO Global Header');
+  await page.locator('.avio-native-canvas-scroll .avio-native-navigation h3').first().click();
+  await page.getByLabel('Heading text').fill('AVIO Global Header');
   await page.getByRole('button', { name: 'Done editing header' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation a').filter({ hasText: 'Home' })).toHaveAttribute('href', '/');
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Header');
@@ -1072,13 +1072,12 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.locator('.avio-native-template-card').first().getByRole('button', { name: 'Use template' }).click();
   await page.locator('.avio-native-canvas-scroll .avio-native-footer').hover();
   await page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Edit element' }).click();
-  await page.locator('.avio-native-canvas-scroll .avio-native-footer__brand strong').click();
-  const footerLinks = page.getByLabel('Footer links · one per line');
-  await footerLinks.fill('Privacy');
-  await expect(footerLinks).toHaveValue('Privacy');
-  await footerLinks.fill('Privacy | /privacy');
-  await footerLinks.blur();
-  await expect(footerLinks).toHaveValue('Privacy | /privacy');
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-navigation-link')).toHaveCount(3);
+  await page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-navigation-link').first().click();
+  await expect(page.getByLabel('Link label')).toHaveValue('Privacy');
+  await page.getByLabel('Link label').fill('Privacy policy');
+  await page.getByLabel('Destination').fill('/privacy-policy');
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-navigation-link').first()).toHaveText('Privacy policy');
   await openStudioTool(page, 'Content blocks');
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Section' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-section')).toHaveCount(1);

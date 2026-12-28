@@ -477,7 +477,7 @@ assert.equal(getAvioTemplates('footer').length, 10);
 assert.ok(getAvioTemplates('section').length >= 10);
 let templateId = 0;
 let templateDocument = createEmptyAvioPageDocument('template-test', () => 'template-root-' + (++templateId));
-for (const template of getAvioTemplates()) {
+for (const template of getAvioTemplates('section')) {
   const subtree = createAvioTemplateSubtree(template.id, () => 'template-node-' + (++templateId));
   const root = templateDocument.nodes[templateDocument.rootNodeId];
   templateDocument = applyAvioCommand(templateDocument, {
@@ -489,7 +489,7 @@ for (const template of getAvioTemplates()) {
   }).document;
 }
 assert.equal(validateAvioPageDocument(templateDocument).valid, true);
-assert.equal(templateDocument.nodes[templateDocument.rootNodeId].slots.content.length, getAvioTemplates().length);
+assert.equal(templateDocument.nodes[templateDocument.rootNodeId].slots.content.length, getAvioTemplates('section').length);
 
 const navigationTemplate = createAvioTemplateSubtree('header-clean-split', () => 'navigation-check-' + (++templateId));
 const navigationProps = navigationTemplate.nodes[navigationTemplate.rootId].props as Record<string, any>;

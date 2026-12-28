@@ -8,7 +8,7 @@ import { getAvioComponent } from './registry';
 import { AvioSiteRenderer } from './AvioSiteRenderer';
 import { AvioPageRenderer } from './AvioPageRenderer';
 import { TemplateLivePreview } from './TemplateLivePreview';
-import { createAvioTemplateSubtree, getAvioTemplates, type AvioTemplateCategory } from './templates';
+import { createAvioGlobalPartContent, createAvioTemplateSubtree, getAvioTemplates, type AvioTemplateCategory } from './templates';
 import { AVIO_PAGE_LAYOUTS, AVIO_SITE_STARTERS } from './siteStarters';
 import { createAvioGlobalPartFromTemplate, createEmptyAvioSiteManifest, validateAvioSiteManifest } from './site';
 import { createEmptyAvioPageDocument, validateAvioPageDocument } from './document';
@@ -399,8 +399,6 @@ export function AvioNativeEditor({
   const historyRef = React.useRef<AvioDocumentHistory | null>(null);
   if (!historyRef.current) historyRef.current = new AvioDocumentHistory(document);
   const [selectedId, setSelectedId] = React.useState<string | null>(document.rootNodeId);
-  const [linksDrafts, setLinksDrafts] = React.useState<Record<string, string>>({});
-  const [linksDraftErrors, setLinksDraftErrors] = React.useState<Record<string, string>>({});
   const initialCanvasIsEmpty = Object.values(document.nodes[document.rootNodeId]?.slots ?? {}).flat().length === 0;
   const [activePanel, setActivePanel] = React.useState<NativePanel>(initialCanvasIsEmpty ? 'templates' : 'add');
   const [panelOpen, setPanelOpen] = React.useState(false);
@@ -511,8 +509,7 @@ export function AvioNativeEditor({
   }, [document, siteManifest, onDocumentChange, globalPartEditingKind]);
 
   const currentHistory = historyRef.current!.getState();
-  const hasPendingLinkDrafts = Object.keys(linksDrafts).some((nodeId) => Boolean(document.nodes[nodeId]));
-  const isDirty = externalDirty || hasPendingLinkDrafts || JSON.stringify({ document, siteManifest }) !== savedSnapshot;
+  const isDirty = externalDirty || JSON.stringify({ document, siteManifest }) !== savedSnapshot;
   React.useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
   const selectedNode = selectedId ? document.nodes[selectedId] : null;
   const selectedNodeIsProtectedGlobalRoot = Boolean(globalPartEditingKind && selectedNode?.id === siteManifest.globalParts[globalPartEditingKind]?.rootId);
@@ -637,10 +634,6 @@ export function AvioNativeEditor({
 
   const save = React.useCallback(async (): Promise<boolean> => {
     if (!onSave || saving) return false;
-    if (Object.keys(linksDrafts).some((nodeId) => Boolean(document.nodes[nodeId]))) {
-      setSaveError('Finish or correct the unfinished navigation/footer link edits before saving.');
-      return false;
-    }
     if (!isDirty) return true;
     setSaveError('');
     setAutosavePaused(false);
@@ -672,7 +665,7 @@ export function AvioNativeEditor({
       setSaveError(error instanceof Error ? error.message : 'Unable to save this page.');
       return false;
     }
-  }, [onSave, saving, isDirty, siteManifest, pages, document, clearLocalDraft, linksDrafts]);
+  }, [onSave, saving, isDirty, siteManifest, pages, document, clearLocalDraft]);
 
   React.useEffect(() => {
     if (
@@ -684,7 +677,6 @@ export function AvioNativeEditor({
       || Boolean(globalPartEditingKind)
       || autosavePaused
       || Boolean(recoveryCandidate)
-      || Object.keys(linksDrafts).some((nodeId) => Boolean(document.nodes[nodeId]))
     ) {
       return;
     }
@@ -692,7 +684,7 @@ export function AvioNativeEditor({
       void save();
     }, autosaveDelayMs);
     return () => window.clearTimeout(timer);
-  }, [onSave, autosaveDelayMs, isDirty, saving, inlineEdit, globalPartEditingKind, autosavePaused, recoveryCandidate, linksDrafts, save]);
+  }, [onSave, autosaveDelayMs, isDirty, saving, inlineEdit, globalPartEditingKind, autosavePaused, recoveryCandidate, save]);
 
   const restoreLocalDraft = () => {
     if (!recoveryCandidate) return;
@@ -1119,11 +1111,21 @@ export function AvioNativeEditor({
     const part = siteManifest.globalParts[kind];
     if (!part) return;
     const rootId = makeId();
-    const editablePartNodes = Object.fromEntries(Object.entries(part.nodes).map(([nodeId, node]) => {
+    const editablePartNodes: Record<string, AvioNode> = Object.fromEntries(Object.entries(part.nodes).map(([nodeId, node]) => {
       const definition = getAvioComponent(node.type);
       const declaredSlots = Object.fromEntries(Object.keys(definition?.slots ?? {}).map((slotName) => [slotName, node.slots[slotName] ?? []]));
       return [nodeId, { ...node, slots: { ...declaredSlots, ...node.slots } }];
     }));
+    const legacyRoot = editablePartNodes[part.rootId];
+    const hasIndividualNavigationLinks = Object.values(editablePartNodes).some((node) => node.type === 'NavigationLink');
+    if (legacyRoot) {
+      if (!hasIndividualNavigationLinks && !String(legacyRoot.meta?.label ?? '').startsWith('Blank ')) {
+        const generated = createAvioGlobalPartContent(kind, legacyRoot.props, makeId);
+        Object.assign(editablePartNodes, generated.nodes);
+        legacyRoot.slots = { ...legacyRoot.slots, content: [...generated.childIds, ...(legacyRoot.slots.content?.filter((id) => id !== undefined) ?? [])] };
+      }
+      legacyRoot.props = { ...legacyRoot.props, builderMode: 'modular' };
+    }
     const editDocument: AvioPageDocument = {
       schemaVersion: 1,
       pageId: 'global-' + kind,
@@ -1164,10 +1166,6 @@ export function AvioNativeEditor({
   };
 
   const finishGlobalPartEdit = () => {
-    if (Object.keys(linksDrafts).some((nodeId) => Boolean(document.nodes[nodeId]))) {
-      setSaveError('Finish or correct the unfinished link edits before leaving the global header/footer editor.');
-      return;
-    }
     const kind = globalPartEditingKind;
     const backup = pageDocumentBackupRef.current;
     const part = kind ? siteManifest.globalParts[kind] : undefined;
@@ -1312,44 +1310,6 @@ export function AvioNativeEditor({
       setLayoutInsertSectionId(null);
       setInspectorOpen(true);
     }
-  };
-
-  const linksToText = (value: unknown): string => Array.isArray(value)
-    ? value.map((item) => item && typeof item === 'object'
-      ? String((item as Record<string, unknown>).label ?? '') + ' | ' + String((item as Record<string, unknown>).url ?? '')
-      : '').filter(Boolean).join('\n')
-    : '';
-
-  const updateLinks = (nodeId: string, value: string) => {
-    setLinksDrafts((current) => ({ ...current, [nodeId]: value }));
-    setLinksDraftErrors((current) => ({ ...current, [nodeId]: '' }));
-  };
-
-  const commitLinksDraft = (nodeId: string) => {
-    const value = linksDrafts[nodeId];
-    if (value === undefined) return;
-    const links: Array<{ label: string; url: string }> = [];
-    for (const line of value.split('\n').filter((item) => item.trim().length > 0)) {
-      const separator = line.indexOf('|');
-      if (separator < 0) {
-        setLinksDraftErrors((current) => ({ ...current, [nodeId]: 'Each link needs a label and destination separated by |.' }));
-        return;
-      }
-      const label = line.slice(0, separator).trim();
-      const url = line.slice(separator + 1).trim();
-      if (!label || !url) {
-        setLinksDraftErrors((current) => ({ ...current, [nodeId]: 'Complete both the link label and destination before saving.' }));
-        return;
-      }
-      links.push({ label, url });
-    }
-    const result = commit({ type: 'set-prop', nodeId, path: ['links'], value: links }, 'Change links', nodeId + ':prop:links');
-    if (!result) {
-      setLinksDraftErrors((current) => ({ ...current, [nodeId]: 'One or more destinations are invalid. Use a page path, #anchor, mailto:, tel:, or https:// URL.' }));
-      return;
-    }
-    setLinksDrafts((current) => { const next = { ...current }; delete next[nodeId]; return next; });
-    setLinksDraftErrors((current) => { const next = { ...current }; delete next[nodeId]; return next; });
   };
 
   const updatePageSetting = (key: string, value: string | boolean) => {
@@ -1894,6 +1854,7 @@ export function AvioNativeEditor({
                   {['Section', 'Container', 'Row', 'Column', 'Stack', 'Grid', 'Flex', 'Spacer', 'Divider'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
                   <h3>Content</h3>
                   {['Heading', 'RichText', 'Button', 'CallToAction', 'Testimonial', 'Gallery', 'Accordion', 'PricingTable', 'ContactForm', 'Image', 'Progress', 'VideoEmbed', 'MapEmbed'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
+                  {globalPartEditingKind && <><h3>Site</h3>{['NavigationLink'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}</>}
                 </div>
               </>
             )}
@@ -2008,7 +1969,7 @@ export function AvioNativeEditor({
                 {siteManifest.globalParts[sitePartKind] ? (
                   <div className="avio-native-global-part-card"><span className="avio-native-global-part-status">Active site-wide {sitePartKind}</span><strong>{siteManifest.globalParts[sitePartKind]?.name}</strong><button type="button" className="avio-native-site-part" onClick={() => enterGlobalPartEdit(sitePartKind)}>Edit in canvas</button><button type="button" className="avio-native-site-part" onClick={() => { setTemplateCategory(sitePartKind); setStartMode('siteParts'); setTemplateSearch(''); setActivePanel('templates'); setPanelOpen(true); setDesktopPanelCollapsed(false); }}>Replace template</button><button type="button" className="avio-native-global-part-remove" onClick={() => { setSiteManifest((current) => { const globalParts = { ...current.globalParts }; delete globalParts[sitePartKind]; return { ...current, globalParts }; }); setStatus('Unsaved changes'); }}>Remove site-wide {sitePartKind}</button></div>
                 ) : (
-                  <div className="avio-native-coming-soon"><strong>No global {sitePartKind} yet</strong><p>Add a template to make this header or footer consistent across the whole website.</p><button type="button" className="avio-native-site-part" onClick={() => { setTemplateCategory(sitePartKind); setStartMode('siteParts'); setActivePanel('templates'); setPanelOpen(true); setDesktopPanelCollapsed(false); }}>Browse {sitePartKind} templates</button></div>
+                  <div className="avio-native-coming-soon"><strong>No global {sitePartKind} yet</strong><p>Start with a professionally designed template or build this {sitePartKind} from an empty canvas.</p><button type="button" className="avio-native-site-part" onClick={() => { setTemplateCategory(sitePartKind); setStartMode('siteParts'); setActivePanel('templates'); setPanelOpen(true); setDesktopPanelCollapsed(false); }}>Browse {sitePartKind} templates</button><button type="button" className="avio-native-site-part" onClick={() => { const root = defaultNode(sitePartKind === 'header' ? 'Navigation' : 'Footer'); if (!root) return; root.meta = { ...(root.meta ?? {}), label: 'Blank ' + sitePartKind }; root.props = { ...root.props, builderMode: 'modular', links: [], buttonLabel: '', buttonUrl: '' }; setSiteManifest((current) => ({ ...current, globalParts: { ...current.globalParts, [sitePartKind]: { id: makeId(), kind: sitePartKind, name: 'Blank ' + sitePartKind, rootId: root.id, nodes: { [root.id]: root }, enabled: true } } })); setStatus('Unsaved changes'); }}>＋ Start from scratch</button></div>
                 )}
 
                 </>
@@ -2430,28 +2391,26 @@ export function AvioNativeEditor({
                   ＋ Add section or layout
                 </button>
               )}
+              {selectedNode.type === 'NavigationLink' && (
+                <>
+                  <label className="avio-native-field"><span>Link label</span><input value={String(selectedNode.props.label ?? '')} onChange={(event) => updateProp('label', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Destination</span><input value={String(selectedNode.props.url ?? '')} onChange={(event) => updateProp('url', event.target.value)} placeholder="/page, #section, https://" /></label>
+                  <label className="avio-native-field"><span>Open link</span><select value={String(selectedNode.props.target ?? '_self')} onChange={(event) => updateProp('target', event.target.value)}><option value="_self">In this tab</option><option value="_blank">New tab</option></select></label>
+                </>
+              )}
               {selectedNode.type === 'Navigation' && (
                 <>
-                  <label className="avio-native-field"><span>Brand name</span><input aria-label={selectedNode.type === 'Navigation' ? 'Navigation brand name' : 'Footer brand name'} value={String(selectedNode.props.brand ?? '')} onChange={(event) => updateProp('brand', event.target.value)} /></label>
-                  <label className="avio-native-field"><span>Logo URL</span><input value={String(selectedNode.props.logoUrl ?? '')} onChange={(event) => updateProp('logoUrl', event.target.value)} /></label>
-                  <label className="avio-native-field"><span>Button label</span><input value={String(selectedNode.props.buttonLabel ?? '')} onChange={(event) => updateProp('buttonLabel', event.target.value)} /></label>
-                  <label className="avio-native-field"><span>Button URL</span><input value={String(selectedNode.props.buttonUrl ?? '')} onChange={(event) => updateProp('buttonUrl', event.target.value)} /></label>
-                  <small className="avio-native-field-help">Use /path, #anchor, mailto:, tel:, or a full https:// URL.</small>
-                  <ColorControl label="Background" value={String(selectedNode.props.background ?? '')} onChange={(value) => updateProp('background', value)} />
-                  <ColorControl label="Text colour" value={String(selectedNode.props.textColor ?? '')} onChange={(value) => updateProp('textColor', value)} />
-                  <label className="avio-native-field"><span>Layout</span><select value={String(selectedNode.props.layout ?? 'split')} onChange={(event) => updateProp('layout', event.target.value)}><option value="split">Split</option><option value="centered">Centered</option><option value="minimal">Minimal</option><option value="pill">Pill</option></select></label>
-                  <label className="avio-native-field"><span>Navigation links · one per line</span><textarea rows={5} aria-invalid={Boolean(linksDraftErrors[selectedNode.id])} value={linksDrafts[selectedNode.id] ?? linksToText(selectedNode.props.links)} placeholder={'Home | /\\nServices | /services'} onChange={(event) => updateLinks(selectedNode.id, event.target.value)} onBlur={() => commitLinksDraft(selectedNode.id)} />{linksDraftErrors[selectedNode.id] && <small className="avio-native-field-error" role="alert">{linksDraftErrors[selectedNode.id]}</small>}<small className="avio-native-field-help">Use one link per line: Label | /path, #anchor, mailto:name@example.com, tel:+27123456789, or https:// URL.</small></label>
+                  <ColorControl label="Header background" value={String(selectedNode.props.background ?? '#ffffff')} onChange={(value) => updateProp('background', value)} />
+                  <ColorControl label="Header text colour" value={String(selectedNode.props.textColor ?? '#172438')} onChange={(value) => updateProp('textColor', value)} />
+                  <label className="avio-native-lock"><input type="checkbox" checked={Boolean(selectedNode.props.sticky)} onChange={(event) => updateProp('sticky', event.target.checked)} />Keep header visible while scrolling</label>
+                  <small className="avio-native-field-help">Add and edit the logo, navigation links and call-to-action as separate canvas elements.</small>
                 </>
               )}
               {selectedNode.type === 'Footer' && (
                 <>
-                  <label className="avio-native-field"><span>Brand name</span><input aria-label="Footer brand name" value={String(selectedNode.props.brand ?? '')} onChange={(event) => updateProp('brand', event.target.value)} /></label>
-                  <label className="avio-native-field"><span>Description</span><textarea rows={3} value={String(selectedNode.props.description ?? '')} onChange={(event) => updateProp('description', event.target.value)} /></label>
-                  <label className="avio-native-field"><span>Copyright</span><input value={String(selectedNode.props.copyright ?? '')} onChange={(event) => updateProp('copyright', event.target.value)} /></label>
-                  <ColorControl label="Footer background" value={String(selectedNode.props.background ?? '')} onChange={(value) => updateProp('background', value)} />
-                  <ColorControl label="Footer text colour" value={String(selectedNode.props.textColor ?? '')} onChange={(value) => updateProp('textColor', value)} />
-                  <label className="avio-native-field"><span>Layout</span><select value={String(selectedNode.props.layout ?? 'columns')} onChange={(event) => updateProp('layout', event.target.value)}><option value="columns">Columns</option><option value="split">Split</option><option value="centered">Centered</option><option value="minimal">Minimal</option></select></label>
-                  <label className="avio-native-field"><span>Footer links · one per line</span><textarea rows={5} aria-invalid={Boolean(linksDraftErrors[selectedNode.id])} value={linksDrafts[selectedNode.id] ?? linksToText(selectedNode.props.links)} placeholder={'Privacy | /privacy\\nContact | /contact'} onChange={(event) => updateLinks(selectedNode.id, event.target.value)} onBlur={() => commitLinksDraft(selectedNode.id)} />{linksDraftErrors[selectedNode.id] && <small className="avio-native-field-error" role="alert">{linksDraftErrors[selectedNode.id]}</small>}<small className="avio-native-field-help">Use one link per line: Label | /path, #anchor, mailto:name@example.com, tel:+27123456789, or https:// URL.</small></label>
+                  <ColorControl label="Footer background" value={String(selectedNode.props.background ?? '#101827')} onChange={(value) => updateProp('background', value)} />
+                  <ColorControl label="Footer text colour" value={String(selectedNode.props.textColor ?? '#ffffff')} onChange={(value) => updateProp('textColor', value)} />
+                  <small className="avio-native-field-help">Build every footer column, link, logo and action from editable canvas elements.</small>
                 </>
               )}
               {selectedNode.type === 'PageRoot' && !globalPartEditingKind && (
@@ -2588,7 +2547,7 @@ export function AvioNativeEditor({
                   </details>
                 </>
               )}
-              {selectedNode.type === 'Image' && <><button type="button" className="avio-native-site-part" onClick={() => { setActivePanel('assets'); setPanelOpen(true); setInspectorOpen(false); setDesktopPanelCollapsed(false); }}>Choose from media library</button><label className="avio-native-field"><span>Image URL</span><input value={String(selectedNode.props.src ?? '')} onChange={(event) => updateProp('src', event.target.value)} /></label><label className="avio-native-field"><span>Alternative text</span><input value={String(selectedNode.props.alt ?? '')} onChange={(event) => updateProp('alt', event.target.value)} /></label></>}
+              {selectedNode.type === 'Image' && <><button type="button" className="avio-native-site-part" onClick={() => { setActivePanel('assets'); setPanelOpen(true); setInspectorOpen(false); setDesktopPanelCollapsed(false); }}>Choose from media library</button><label className="avio-native-field"><span>Image URL</span><input value={String(selectedNode.props.src ?? '')} onChange={(event) => updateProp('src', event.target.value)} /></label><label className="avio-native-field"><span>Alternative text</span><input value={String(selectedNode.props.alt ?? '')} onChange={(event) => updateProp('alt', event.target.value)} /></label><label className="avio-native-field"><span>Image link</span><input value={String(selectedNode.props.linkUrl ?? '')} onChange={(event) => updateProp('linkUrl', event.target.value)} placeholder="/, /about, https://" /></label></>}
               <div className="avio-native-inspector-section">
                 <h3>Style · {activeBreakpoint === 'base' ? 'Desktop' : activeBreakpoint === 'tablet' ? 'Tablet' : 'Mobile'}</h3>
                 {activeBreakpoint !== 'base' && <p className="avio-native-inherited-help">Unset values inherit from {activeBreakpoint === 'mobile' ? 'tablet, then desktop' : 'desktop'}. Reset removes this breakpoint override.</p>}
