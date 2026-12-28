@@ -1872,6 +1872,9 @@ export function AvioNativeEditor({
                 <button type="button" onClick={removeSelected} disabled={selectedNode.id === document.rootNodeId || selectedNode.meta?.locked} title="Delete">Delete</button>
               </div>
               <label className="avio-native-field"><span>Layer name</span><input value={selectedNode.meta?.label ?? ''} onChange={(event) => commit({ type: 'set-meta', nodeId: selectedNode.id, patch: { label: event.target.value } }, 'Rename layer', selectedNode.id + ':meta:label')} /></label>
+              {(selectedNode.type === 'Section' || selectedNode.type === 'Container') && (
+                <label className="avio-native-field"><span>HTML anchor ID</span><input aria-label="HTML anchor ID" value={String(selectedNode.props.anchorId ?? '')} onChange={(event) => updateProp('anchorId', event.target.value)} placeholder="contact" maxLength={64} /></label>
+              )}
               {selectedNode.type === 'Navigation' && (
                 <>
                   <label className="avio-native-field"><span>Brand name</span><input aria-label={selectedNode.type === 'Navigation' ? 'Navigation brand name' : 'Footer brand name'} value={String(selectedNode.props.brand ?? '')} onChange={(event) => updateProp('brand', event.target.value)} /></label>
@@ -1946,7 +1949,7 @@ export function AvioNativeEditor({
                   <label className="avio-native-field"><span>Map height (px)</span><input type="number" min="180" max="800" value={String(selectedNode.props.height ?? 360)} onChange={(event) => updateProp('height', Number(event.target.value))} /></label>
                 </>
               )}
-              {selectedNode.type === 'Button' && <><label className="avio-native-field"><span>Button label</span><input value={String(selectedNode.props.label ?? '')} onChange={(event) => updateProp('label', event.target.value)} /></label><label className="avio-native-field"><span>Link URL</span><input value={String(selectedNode.props.url ?? '')} onChange={(event) => updateProp('url', event.target.value)} /></label></>}
+              {selectedNode.type === 'Button' && <><label className="avio-native-field"><span>Button label</span><input value={String(selectedNode.props.label ?? '')} onChange={(event) => updateProp('label', event.target.value)} /></label><label className="avio-native-field"><span>Destination</span><input aria-label="Button destination" value={String(selectedNode.props.url ?? '')} onChange={(event) => updateProp('url', event.target.value)} placeholder="/page, #section, mailto:, tel:, https://" /><small className="avio-native-field-help">Use a page path, section anchor, email address, phone number or full URL.</small></label></>}
               {selectedNode.type === 'Image' && <><button type="button" className="avio-native-site-part" onClick={() => setActivePanel('assets')}>Choose from media library</button><label className="avio-native-field"><span>Image URL</span><input value={String(selectedNode.props.src ?? '')} onChange={(event) => updateProp('src', event.target.value)} /></label><label className="avio-native-field"><span>Alternative text</span><input value={String(selectedNode.props.alt ?? '')} onChange={(event) => updateProp('alt', event.target.value)} /></label></>}
               <div className="avio-native-inspector-section">
                 <h3>Style · {activeBreakpoint === 'base' ? 'Desktop' : activeBreakpoint === 'tablet' ? 'Tablet' : 'Mobile'}</h3>

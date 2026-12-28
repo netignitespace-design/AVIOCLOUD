@@ -3466,3 +3466,12 @@ Playwright coverage now checks that all page layouts, section templates and comp
 - Global header/footer editing now uses the same canvas selection, insertion, drag-and-drop, move and history command handlers as page content. The immutable temporary page root and the global part root remain protected from invalid moves, sibling insertion and paste operations.
 - Added browser coverage for inserting a section and heading into a global header, editing its navigation brand, and confirming the nested content remains visible after leaving global-part edit mode.
 - No database migration, production data write, provider setting, or production deployment is included in this work.
+
+
+## Website Studio links and anchor destinations — 2026-12-28
+
+- Button and footer link destinations are validated using the shared safe-URL policy, blocking script/data protocols, protocol-relative URLs, control characters and backslash-based URLs while allowing supported HTTP(S), relative, fragment, mailto and tel destinations.
+- Sections and containers support validated, page-unique HTML anchor IDs that render as real fragment targets with a scroll offset for sticky headers.
+- The inspector labels button destinations clearly and explains supported destination formats.
+- Added browser coverage for setting a section anchor and following a button fragment link in draft preview.
+- No external link navigation, customer email, phone call, production data, or production deployment is triggered by the editor tests.

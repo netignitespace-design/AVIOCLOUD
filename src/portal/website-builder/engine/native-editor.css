@@ -2948,3 +2948,8 @@ html.light .avio-native-section-template-grid > button {
 @media(max-width:767px){.avio-native-row{flex-direction:column!important;}}
 
 .avio-native-canvas--interactive .avio-native-column:empty{min-height:72px;border:1px dashed rgba(40,120,255,.45);border-radius:8px;background:rgba(40,120,255,.035);}
+
+
+.avio-native-field-help{display:block;margin-top:5px;color:#7b8798;font-size:10px;line-height:1.5;}
+
+.avio-native-section[id],.avio-native-container[id]{scroll-margin-top:96px;}
