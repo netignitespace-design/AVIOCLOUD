@@ -3687,6 +3687,8 @@ html.light .avio-native-section-template-grid > button {
 
 .avio-native-grid:hover .avio-native-grid-resize,
 .avio-native-grid:focus-within .avio-native-grid-resize,
+.avio-native-grid-layout:hover .avio-native-grid-resize,
+.avio-native-grid-layout:focus-within .avio-native-grid-resize,
 .avio-native-grid-resize:focus-visible {
   opacity: 1;
 }
