@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import { Copy, GripVertical, MoveDown, MoveUp, Pencil, Settings2, Trash2 } from 'lucide-react';
+import { Copy, GripVertical, MoveDown, MoveUp, Pencil, Plus, Settings2, Trash2 } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { AvioNode, AvioPageDocument, AvioSiteTheme, AvioStyleProperty } from './types';
 import { createAvioThemeCssVariables, validateAvioSiteTheme } from './theme.js';
@@ -27,6 +27,7 @@ export type AvioPageRendererProps = {
   onInlineEditCommit?: () => void;
   onInlineEditCancel?: () => void;
   onMoveNode?: (sourceId: string, targetId: string, position: 'inside' | 'before' | 'after') => void;
+  onRequestAdd?: (nodeId: string) => void;
   onInsertComponent?: (type: string, targetId: string, position: 'inside' | 'before' | 'after') => void;
   onInsertSectionAt?: (index: number) => void;
   onInsertRowAt?: (sectionId: string) => void;
@@ -959,6 +960,7 @@ export function AvioPageRenderer({
   onInlineEditCommit,
   onInlineEditCancel,
   onMoveNode,
+  onRequestAdd,
   onInsertComponent,
   onInsertSectionAt,
   onInsertRowAt,
@@ -1148,6 +1150,12 @@ export function AvioPageRenderer({
               onMouseDown={(event) => event.stopPropagation()}
               onClick={(event) => event.stopPropagation()}
             >
+              {!protectedNode && !locked && onRequestAdd && <button
+                type="button"
+                aria-label="Add element"
+                title="Add an element near this one"
+                onClick={() => onRequestAdd(targetNode.id)}
+              ><Plus size={14} /></button>}
               {!protectedNode && onMoveNode && <button
                 type="button"
                 className="avio-native-node-drag-handle"
