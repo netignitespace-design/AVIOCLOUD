@@ -104,7 +104,7 @@ function buildFooterContent(builder: NodeBuilder, props: Record<string, unknown>
   builder.nodes[stack].slots.items.push(row);
   const brandColumn = builder.add('Column', { width: '40%' }, { base: { width: '40%' } }, { content: [] }, 'Footer brand');
   const linksColumn = builder.add('Column', { width: '30%' }, { base: { width: '30%' } }, { content: [] }, 'Footer links');
-  const contactColumn = builder.add('Column', { width: '30%' }, { base: { flex: '1 1 180px' } }, { content: [] }, 'Footer contact');
+  const contactColumn = builder.add('Column', { width: '30%' }, { base: { width: '30%' } }, { content: [] }, 'Footer contact');
   builder.nodes[row].slots.columns.push(brandColumn, linksColumn, contactColumn);
   builder.nodes[brandColumn].slots.content.push(builder.add('Heading', { text: String(props.brand ?? 'YOUR BRAND'), level: 'h3', align: 'left' }, { base: { fontSize: '22px' } }, {}, 'Footer brand name'));
   builder.nodes[brandColumn].slots.content.push(builder.add('RichText', { content: String(props.description ?? '') }, { base: { maxWidth: '420px', lineHeight: '1.7' } }, {}, 'Footer description'));
@@ -113,7 +113,7 @@ function buildFooterContent(builder: NodeBuilder, props: Record<string, unknown>
   for (const item of links) {
     if (!item || typeof item !== 'object') continue;
     const link = item as Record<string, unknown>;
-    builder.nodes[linksColumn].slots.content.push(builder.add('NavigationLink', { label: String(link.label ?? 'Link'), url: String(link.url ?? '/'), target: '_self' }, { base: { color: String(props.textColor ?? '#ffffff'), fontSize: '14px', textDecoration: 'none' } }, {}, String(link.label ?? 'Footer link')));
+    builder.nodes[linksColumn].slots.content.push(builder.add('NavigationLink', { label: String(link.label ?? 'Link'), url: String(link.url ?? '/'), target: '_self' }, { base: { color: String(props.textColor ?? '#ffffff'), fontSize: '14px' } }, {}, String(link.label ?? 'Footer link')));
   }
   builder.nodes[contactColumn].slots.content.push(builder.add('Heading', { text: 'Get in touch', level: 'h4', align: 'left' }, { base: { fontSize: '15px' } }, {}, 'Contact heading'));
   builder.nodes[contactColumn].slots.content.push(builder.add('RichText', { content: 'Tell visitors how to reach your team.' }, { base: { lineHeight: '1.7' } }, {}, 'Contact details'));
