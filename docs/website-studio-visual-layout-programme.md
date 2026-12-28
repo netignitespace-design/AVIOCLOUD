@@ -239,3 +239,17 @@ The Content blocks catalogue now includes an editable Accordion (up to 20 Q&A it
 - Added Playwright assertions for direct header/footer entry and undoable deletion of a section from the canvas.
 
 **Validation:** Preview deployment dpl_AkrPK3pJJDKhE2ty7qEbYJor8Fs7 for source commit 088a7628befcec937b04fd09be1d3ee1f4602519 reached READY. The standard TypeScript and Vite production build passed. GitHub Actions CI failed before exposing runner steps or logs, and the available Vercel build image cannot launch Chromium because required OS libraries are missing; the new Playwright interactions are therefore added but not yet executed. This change remains in draft PR #160 and has not been deployed to production.
+
+
+## Global header and footer builder parity — 28 December 2026
+
+Global headers and footers now use the same composable document primitives as page content. The root Navigation/Footer component remains the site-wide wrapper, while its content is assembled from editable Sections, Containers, Rows, Columns, and individual modules.
+
+- Header navigation items are individual Navigation Link modules with their own label, destination, target, style and inline-edit controls.
+- Header CTAs use the standard Button module. Brand marks can use the standard Image module (including a configurable destination) or editable text.
+- Footer links, brand content, contact content and actions are independent modules inside normal layout columns.
+- Existing legacy global parts are converted into an editable layout when opened, preserving their current labels, destinations, colour settings and any existing nested sections.
+- A blank global header or footer can be created from the Site parts panel; prebuilt designs remain optional starting points, not locked layouts.
+- Global changes remain site-scoped and continue to use the existing site manifest and document validation path. No database schema or production data migration is required.
+
+Validation is in progress. Browser-level interactions must be verified before this batch is considered ready for release.
