@@ -2446,26 +2446,17 @@ export function AvioNativeEditor({
               )}
               {selectedNode.type === 'Navigation' && (
                 <>
-                  <label className="avio-native-field"><span>Brand name</span><input aria-label={selectedNode.type === 'Navigation' ? 'Navigation brand name' : 'Footer brand name'} value={String(selectedNode.props.brand ?? '')} onChange={(event) => updateProp('brand', event.target.value)} /></label>
-                  <label className="avio-native-field"><span>Logo URL</span><input value={String(selectedNode.props.logoUrl ?? '')} onChange={(event) => updateProp('logoUrl', event.target.value)} /></label>
-                  <label className="avio-native-field"><span>Button label</span><input value={String(selectedNode.props.buttonLabel ?? '')} onChange={(event) => updateProp('buttonLabel', event.target.value)} /></label>
-                  <label className="avio-native-field"><span>Button URL</span><input value={String(selectedNode.props.buttonUrl ?? '')} onChange={(event) => updateProp('buttonUrl', event.target.value)} /></label>
-                  <small className="avio-native-field-help">Use /path, #anchor, mailto:, tel:, or a full https:// URL.</small>
-                  <ColorControl label="Background" value={String(selectedNode.props.background ?? '')} onChange={(value) => updateProp('background', value)} />
-                  <ColorControl label="Text colour" value={String(selectedNode.props.textColor ?? '')} onChange={(value) => updateProp('textColor', value)} />
-                  <label className="avio-native-field"><span>Layout</span><select value={String(selectedNode.props.layout ?? 'split')} onChange={(event) => updateProp('layout', event.target.value)}><option value="split">Split</option><option value="centered">Centered</option><option value="minimal">Minimal</option><option value="pill">Pill</option></select></label>
-                  <label className="avio-native-field"><span>Navigation links · one per line</span><textarea rows={5} aria-invalid={Boolean(linksDraftErrors[selectedNode.id])} value={linksDrafts[selectedNode.id] ?? linksToText(selectedNode.props.links)} placeholder={'Home | /\\nServices | /services'} onChange={(event) => updateLinks(selectedNode.id, event.target.value)} onBlur={() => commitLinksDraft(selectedNode.id)} />{linksDraftErrors[selectedNode.id] && <small className="avio-native-field-error" role="alert">{linksDraftErrors[selectedNode.id]}</small>}<small className="avio-native-field-help">Use one link per line: Label | /path, #anchor, mailto:name@example.com, tel:+27123456789, or https:// URL.</small></label>
+                  <ColorControl label="Header background" value={String(selectedNode.props.background ?? '#ffffff')} onChange={(value) => updateProp('background', value)} />
+                  <ColorControl label="Header text colour" value={String(selectedNode.props.textColor ?? '#172438')} onChange={(value) => updateProp('textColor', value)} />
+                  <label className="avio-native-lock"><input type="checkbox" checked={Boolean(selectedNode.props.sticky)} onChange={(event) => updateProp('sticky', event.target.checked)} />Keep header visible while scrolling</label>
+                  <small className="avio-native-field-help">Add and edit the logo, navigation links and call-to-action as separate canvas elements.</small>
                 </>
               )}
               {selectedNode.type === 'Footer' && (
                 <>
-                  <label className="avio-native-field"><span>Brand name</span><input aria-label="Footer brand name" value={String(selectedNode.props.brand ?? '')} onChange={(event) => updateProp('brand', event.target.value)} /></label>
-                  <label className="avio-native-field"><span>Description</span><textarea rows={3} value={String(selectedNode.props.description ?? '')} onChange={(event) => updateProp('description', event.target.value)} /></label>
-                  <label className="avio-native-field"><span>Copyright</span><input value={String(selectedNode.props.copyright ?? '')} onChange={(event) => updateProp('copyright', event.target.value)} /></label>
-                  <ColorControl label="Footer background" value={String(selectedNode.props.background ?? '')} onChange={(value) => updateProp('background', value)} />
-                  <ColorControl label="Footer text colour" value={String(selectedNode.props.textColor ?? '')} onChange={(value) => updateProp('textColor', value)} />
-                  <label className="avio-native-field"><span>Layout</span><select value={String(selectedNode.props.layout ?? 'columns')} onChange={(event) => updateProp('layout', event.target.value)}><option value="columns">Columns</option><option value="split">Split</option><option value="centered">Centered</option><option value="minimal">Minimal</option></select></label>
-                  <label className="avio-native-field"><span>Footer links · one per line</span><textarea rows={5} aria-invalid={Boolean(linksDraftErrors[selectedNode.id])} value={linksDrafts[selectedNode.id] ?? linksToText(selectedNode.props.links)} placeholder={'Privacy | /privacy\\nContact | /contact'} onChange={(event) => updateLinks(selectedNode.id, event.target.value)} onBlur={() => commitLinksDraft(selectedNode.id)} />{linksDraftErrors[selectedNode.id] && <small className="avio-native-field-error" role="alert">{linksDraftErrors[selectedNode.id]}</small>}<small className="avio-native-field-help">Use one link per line: Label | /path, #anchor, mailto:name@example.com, tel:+27123456789, or https:// URL.</small></label>
+                  <ColorControl label="Footer background" value={String(selectedNode.props.background ?? '#101827')} onChange={(value) => updateProp('background', value)} />
+                  <ColorControl label="Footer text colour" value={String(selectedNode.props.textColor ?? '#ffffff')} onChange={(value) => updateProp('textColor', value)} />
+                  <small className="avio-native-field-help">Build every footer column, link, logo and action from editable canvas elements.</small>
                 </>
               )}
               {selectedNode.type === 'PageRoot' && !globalPartEditingKind && (
