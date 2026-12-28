@@ -782,6 +782,18 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Row' }).click();
   await openStudioTool(page, 'Content blocks');
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Column' }).click();
+  const footerHeading = page.locator('.avio-native-canvas-scroll [draggable="true"]').filter({ hasText: 'Your heading' }).last();
+  const footerColumn = page.locator('.avio-native-canvas-scroll .avio-native-column').last();
+  await expect(footerHeading).toHaveAttribute('draggable', 'true');
+  await footerHeading.dragTo(footerColumn);
+  await expect(footerColumn.locator('[draggable="true"]').filter({ hasText: 'Your heading' })).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(footerColumn.locator('[draggable="true"]').filter({ hasText: 'Your heading' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Redo' }).click();
+  await expect(footerColumn.locator('[draggable="true"]').filter({ hasText: 'Your heading' })).toHaveCount(1);
+
   await openStudioTool(page, 'Content blocks');
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Contact form' }).click();
   const footerContactForm = page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-contact-form');
