@@ -155,7 +155,7 @@ assert.ok(nativeEditor.includes('editablePartNodes'), 'Legacy global parts must 
 assert.ok(nativeEditor.includes('onMoveNode={handleMoveNode}') && nativeEditor.includes('onInsertComponent={handleInsertComponent}'), 'Global parts must use the shared move and insert command handlers.');
 assert.ok(registry.includes("Navigation: component({") && registry.includes("Footer: component({"));
 assert.ok((registry.match(/slots: \{ content: \{ label: 'Content'/g) ?? []).length >= 2, 'Navigation and Footer must expose nested content slots.');
-assert.ok((nativePageRenderer.match(/childNodes\\(node, document, 'content'/g) ?? []).length >= 4, 'Navigation and Footer must render their nested content in both global and page contexts.');
+assert.ok((nativePageRenderer.match(/childNodes\(node, document, 'content'/g) ?? []).length >= 4, 'Navigation and Footer must render their nested content in both global and page contexts.');
 assert.ok(nativeWorkspace.includes('onCreatePage'));
 assert.ok(nativeWorkspace.includes('onDeletePage'));
 assert.ok(nativeWorkspace.includes('previewPages={pages}'));
