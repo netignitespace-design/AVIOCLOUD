@@ -975,11 +975,6 @@ export function AvioNativeEditor({
     if (result) { setSelectedId(node.id); setSectionPickerOpen(false); setSectionInsertIndex(null); }
   };
 
-  const updatePropValue = (key: string, value: JsonValue) => {
-    if (!selectedNode) return;
-    commit({ type: 'set-prop', nodeId: selectedNode.id, path: [key], value }, 'Change ' + key, selectedNode.id + ':prop:' + key);
-  };
-
   const linksToText = (value: unknown): string => Array.isArray(value)
     ? value.map((item) => item && typeof item === 'object'
       ? String((item as Record<string, unknown>).label ?? '') + ' | ' + String((item as Record<string, unknown>).url ?? '')
