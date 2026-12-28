@@ -12,13 +12,16 @@ const document: AvioPageDocument = {
   rootNodeId: 'root',
   nodes: {
     root: node('root', 'PageRoot', {}, { content: ['section'] }),
-    section: node('section', 'Section', {}, { content: ['heading', 'image', 'button', 'contrast', 'video', 'map'] }),
+    section: node('section', 'Section', {}, { content: ['heading', 'heading-skip', 'image', 'button', 'contrast', 'video', 'video-two', 'map', 'map-two'] }),
     heading: node('heading', 'Heading', { text: 'Section title', level: 'h2' }),
+    'heading-skip': node('heading-skip', 'Heading', { text: 'Skipped level', level: 'h4' }),
     image: node('image', 'Image', { assetId: 'large-image', alt: '' }),
     button: node('button', 'Button', { label: '' }),
     contrast: node('contrast', 'RichText', { text: 'Low contrast' }, {}, { base: { color: '#777777', backgroundColor: '#888888' } }),
     video: node('video', 'VideoEmbed', { url: 'https://example.com/video' }),
+    'video-two': node('video-two', 'VideoEmbed', { url: 'https://example.com/video-two' }),
     map: node('map', 'MapEmbed', { address: 'Example' }),
+    'map-two': node('map-two', 'MapEmbed', { address: 'Example two' }),
   },
 };
 
@@ -38,7 +41,7 @@ const assets: AvioAsset[] = [{
 const accessibility = analyzeAvioAccessibility(document);
 assert.ok(accessibility.some((issue) => issue.id === 'image-alt:image'));
 assert.ok(accessibility.some((issue) => issue.id === 'button-label:button'));
-assert.ok(accessibility.some((issue) => issue.id === 'heading-order:heading'));
+assert.ok(accessibility.some((issue) => issue.id === 'heading-order:heading-skip'));
 assert.ok(accessibility.some((issue) => issue.id === 'contrast:contrast'));
 
 const design = analyzeAvioDesign(document);
