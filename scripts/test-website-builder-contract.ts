@@ -147,6 +147,7 @@ assert.ok(nativeEditor.includes('editingPageSlug'));
 assert.ok(nativeEditor.includes('autosaveDelayMs'));
 assert.ok(nativePageRenderer.includes('onDrop={interactive') && nativePageRenderer.includes('onInsertComponent?.(componentType, targetId, position)'), 'Canvas drag-and-drop must route compatible block drops into the editor insertion command.');
 assert.ok(nativePageRenderer.includes("case 'Row':") && nativePageRenderer.includes("case 'Column':"), 'The native renderer must support explicit row and column layout nodes.');
+assert.ok(nativeEditorCss.includes('.avio-native-canvas--interactive .avio-native-column:empty{min-height:'), 'Empty columns must expose a visible drop target in the editor.');
 assert.ok(nativeEditor.includes("['Section', 'Container', 'Row', 'Column', 'Stack'"), 'The block palette must expose row and column layout primitives.');
 assert.ok(nativePageRenderer.includes('data-avio-drop-position') && nativeEditorCss.includes('[data-avio-drop-position="inside"]'), 'Canvas drag-and-drop must show a visible insertion target.');
 assert.ok(nativeEditor.includes('latestDocumentRef.current') && nativeEditor.includes('latestSiteManifestRef.current'), 'Autosave must detect edits made while a save request is in flight.');
