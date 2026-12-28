@@ -747,8 +747,11 @@ test('native inspector exposes editable properties for layout and content compon
   await expect(page.getByLabel('Divider colour color picker')).toBeVisible();
   await page.getByLabel('Divider colour', { exact: true }).fill('#334455');
   await expect(page.getByLabel('Divider colour color picker')).toHaveValue('#334455');
-  await expect(page.getByLabel('Divider thickness (px)')).toHaveValue('1');
-  await page.getByLabel('Divider thickness (px)').fill('3');
+  const dividerThickness = page.getByRole('spinbutton', { name: 'Divider thickness (px)' });
+  const dividerThicknessSlider = page.getByRole('slider', { name: 'Divider thickness (px) slider' });
+  await expect(dividerThickness).toHaveValue('1');
+  await setRangeValue(dividerThicknessSlider, '3');
+  await expect(dividerThickness).toHaveValue('3');
 
   await addBlock('Progress bar');
   await expect(page.getByLabel('Progress value (%)')).toHaveValue('75');
