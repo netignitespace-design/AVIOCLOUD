@@ -668,6 +668,9 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByRole('button', { name: 'Edit in canvas' }).click();
   await expect(page.getByText('Northstar Demo / Editing global header')).toBeVisible();
   await expect(page.locator('.avio-native-inspector.is-open')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Copy selected element' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Duplicate' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeDisabled();
   await page.getByLabel('Navigation brand name').fill('AVIO Global Header');
   await openStudioTool(page, 'Content blocks');
   await page.getByRole('button', { name: 'Section' }).click();
