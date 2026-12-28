@@ -375,7 +375,8 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     ).toBeTruthy();
     expect(deleteDialogSeen).toBeTruthy();
     await openStudioTool(page, 'Pages');
-    await expect(page.locator('.avio-native-page-list')).not.toContainText('Contact');
+    await expect(page.getByRole('button', { name: 'Open page Home' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open page Contact' })).toHaveCount(0);
 
     const homePageButton = page.getByRole('button', { name: 'Open page Home' });
     if (!(await homePageButton.getAttribute('class'))?.includes('is-active')) await homePageButton.click();
