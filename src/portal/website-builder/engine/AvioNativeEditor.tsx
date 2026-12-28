@@ -2863,7 +2863,44 @@ export function AvioNativeEditor({
                   )}
                   {renderStyleField('Font family', 'fontFamily', 'Inherit')}
                   {renderStyleField('Font size', 'fontSize', 'e.g. 32px')}
-                  {renderStyleField('Font weight', 'fontWeight', 'e.g. 600')}
+                  <label className="avio-native-field">
+                    <span>Font weight</span>
+                    <select value={String(selectedStyle.fontWeight ?? '400')} onChange={(event) => updateStyle('fontWeight', event.target.value)}>
+                      {[
+                        ['300', 'Light'], ['400', 'Regular'], ['500', 'Medium'],
+                        ['600', 'Semi-bold'], ['700', 'Bold'], ['800', 'Extra bold'], ['900', 'Black'],
+                      ].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    </select>
+                  </label>
+                  <label className="avio-native-field">
+                    <span>Font style</span>
+                    <select value={String(selectedStyle.fontStyle ?? 'normal')} onChange={(event) => updateStyle('fontStyle', event.target.value)}>
+                      <option value="normal">Normal</option><option value="italic">Italic</option>
+                    </select>
+                  </label>
+                  <InspectorChoiceGroup
+                    label="Text transform"
+                    value={String(selectedStyle.textTransform ?? 'none')}
+                    options={[
+                      { value: 'none', label: 'Normal', shortLabel: 'Aa' },
+                      { value: 'uppercase', label: 'Uppercase', shortLabel: 'AA' },
+                      { value: 'lowercase', label: 'Lowercase', shortLabel: 'aa' },
+                      { value: 'capitalize', label: 'Capitalize', shortLabel: 'Ab' },
+                    ]}
+                    onChange={(value) => updateStyle('textTransform', value)}
+                    columns={4}
+                  />
+                  <InspectorChoiceGroup
+                    label="Text decoration"
+                    value={String(selectedStyle.textDecoration ?? 'none')}
+                    options={[
+                      { value: 'none', label: 'None', shortLabel: 'None' },
+                      { value: 'underline', label: 'Underline', shortLabel: 'U' },
+                      { value: 'line-through', label: 'Strike through', shortLabel: 'S' },
+                    ]}
+                    onChange={(value) => updateStyle('textDecoration', value)}
+                    columns={3}
+                  />
                   {renderStyleField('Line height', 'lineHeight', 'e.g. 1.4')}
                   {renderStyleField('Letter spacing', 'letterSpacing', 'e.g. 0.02em')}
                   <div className="avio-native-inspector-section">
@@ -2893,10 +2930,66 @@ export function AvioNativeEditor({
                       })}
                     />
                   </div>
-                  {renderStyleField('Border', 'border', '1px solid #e2e8f0')}
-                  {renderStyleField('Corner radius', 'borderRadius', 'e.g. 12px')}
-                  {renderStyleField('Shadow', 'boxShadow', 'e.g. 0 8px 24px rgba(0,0,0,.12)')}
+                  <div className="avio-native-inspector-section">
+                    <h3>Borders & effects</h3>
+                    <ColorControl label="Border colour" value={String(selectedStyle.borderColor ?? '#e2e8f0')} onChange={(value) => updateStyle('borderColor', value)} />
+                    <NumericRangeControl label="Border width (px)" min={0} max={12}
+                      value={Math.max(0, Math.min(12, Number.parseFloat(String(selectedStyle.borderWidth ?? '0')) || 0))}
+                      onChange={(value) => updateStyle('borderWidth', value === 0 ? '' : value + 'px')}
+                    />
+                    <InspectorChoiceGroup label="Border style" value={String(selectedStyle.borderStyle ?? 'solid')}
+                      options={[
+                        { value: 'solid', label: 'Solid', shortLabel: 'Solid' },
+                        { value: 'dashed', label: 'Dashed', shortLabel: 'Dash' },
+                        { value: 'dotted', label: 'Dotted', shortLabel: 'Dots' },
+                        { value: 'double', label: 'Double', shortLabel: 'Double' },
+                        { value: 'none', label: 'None', shortLabel: 'None' },
+                      ]}
+                      onChange={(value) => updateStyle('borderStyle', value)}
+                    />
+                    {renderStyleField('Corner radius', 'borderRadius', 'e.g. 12px')}
+                    {renderStyleField('Shadow', 'boxShadow', 'e.g. 0 8px 24px rgba(0,0,0,.12)')}
+                    <NumericRangeControl label="Opacity (%)" min={0} max={100}
+                      value={Math.round(Math.max(0, Math.min(1, Number(selectedStyle.opacity ?? 1))) * 100)}
+                      onChange={(value) => updateStyle('opacity', String(value / 100))}
+                    />
+                  </div>
                   {selectedNode.type === 'Image' && <label className="avio-native-field"><span>Image fit</span><select value={String(selectedNode.props.fit ?? 'cover')} onChange={(event) => updateProp('fit', event.target.value)}><option value="cover">Cover</option><option value="contain">Contain</option></select></label>}
+                  {selectedNode.type === 'Section' && (
+                    <>
+                      <ColorControl label="Section background" value={String(selectedNode.props.background ?? 'transparent')} onChange={(value) => updateProp('background', value)} />
+                      <button type="button" className="avio-native-site-part" onClick={() => { setActivePanel('assets'); setPanelOpen(true); setInspectorOpen(false); setDesktopPanelCollapsed(false); }}>Choose background image</button>
+                      {String(selectedNode.props.backgroundAssetId ?? '') && (
+                        <>
+                          <small className="avio-native-field-help">Background: {assetLibrary.find((asset) => asset.id === selectedNode.props.backgroundAssetId)?.fileName ?? 'Saved media image'}</small>
+                          <label className="avio-native-field"><span>Image sizing</span><select value={String(selectedNode.props.backgroundSize ?? 'cover')} onChange={(event) => updateProp('backgroundSize', event.target.value)}><option value="cover">Cover section</option><option value="contain">Contain</option></select></label>
+                          <label className="avio-native-field"><span>Image position</span><select value={String(selectedNode.props.backgroundPosition ?? 'center')} onChange={(event) => updateProp('backgroundPosition', event.target.value)}>{['center', 'top', 'bottom', 'left', 'right', 'top left', 'top center', 'top right', 'center left', 'center right', 'bottom left', 'bottom center', 'bottom right'].map((value) => <option key={value} value={value}>{value.replace(/\b\w/g, (letter) => letter.toUpperCase())}</option>)}</select></label>
+                          <button type="button" className="avio-native-reset-style" onClick={() => updateProp('backgroundAssetId', '')}>Remove background image</button>
+                        </>
+                      )}
+                    </>
+                  )}
+                  {selectedNode.type === 'CallToAction' && (
+                    <>
+                      <ColorControl label="Background" value={String(selectedNode.props.background ?? '#f3f6fa')} onChange={(value) => updateProp('background', value)} />
+                      <ColorControl label="Text colour" value={String(selectedNode.props.textColor ?? '#172438')} onChange={(value) => updateProp('textColor', value)} />
+                    </>
+                  )}
+                  {(selectedNode.type === 'Navigation' || selectedNode.type === 'Footer') && (
+                    <>
+                      <ColorControl label="Background" value={String(selectedNode.props.background ?? (selectedNode.type === 'Navigation' ? '#ffffff' : '#101827'))} onChange={(value) => updateProp('background', value)} />
+                      <ColorControl label="Text colour" value={String(selectedNode.props.textColor ?? (selectedNode.type === 'Navigation' ? '#172438' : '#ffffff'))} onChange={(value) => updateProp('textColor', value)} />
+                    </>
+                  )}
+                  {selectedNode.type === 'Button' && (
+                    <div className="avio-native-inspector-section">
+                      <h3>Hover & focus colours</h3>
+                      <ColorControl label="Hover background" value={String(selectedNode.props.hoverBackground ?? '')} onChange={(value) => updateProp('hoverBackground', value)} />
+                      <ColorControl label="Hover text colour" value={String(selectedNode.props.hoverTextColor ?? '')} onChange={(value) => updateProp('hoverTextColor', value)} />
+                      <small className="avio-native-field-help">These colours apply on pointer hover and keyboard focus. Leave blank to keep the normal button colours.</small>
+                    </div>
+                  )}
+
                   <div className="avio-native-inspector-section">
                     <h3>Reusable style presets</h3>
                     <p className="avio-native-field-help">Save this element's desktop, tablet and mobile styling for reuse on other elements of the same type on this website.</p>
