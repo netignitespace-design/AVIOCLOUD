@@ -1365,7 +1365,6 @@ test('section spacing handles support direct pointer and keyboard adjustments', 
 });
 
 test('section spacing saves and reloads the selected responsive breakpoint', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
   const { requests } = await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio');
   let section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
@@ -1374,6 +1373,7 @@ test('section spacing saves and reloads the selected responsive breakpoint', asy
   if (!sectionId) throw new Error('The section node ID is missing.');
 
   await page.getByRole('button', { name: 'mobile' }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
   const initial = Number.parseFloat(await section.evaluate((element) => getComputedStyle(element).paddingTop));
   const topHandle = page.getByRole('button', { name: /Adjust section top spacing/ }).first();
   await topHandle.focus();
@@ -1390,6 +1390,8 @@ test('section spacing saves and reloads the selected responsive breakpoint', asy
   await page.reload();
   section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
   await expect(section).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole('button', { name: 'mobile' }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => section.evaluate((element) => getComputedStyle(element).paddingTop)).toBe(expected + 'px');
 });
