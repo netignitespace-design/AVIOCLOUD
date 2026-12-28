@@ -47,7 +47,7 @@ assert.match(migration, /grant all on table public\.website_hosting_operations t
 assert.match(migration, /default 'avio'/i);
 assert.doesNotMatch(migration, /provider_api_token|database_password|ssh_private_key|root_password/i);
 
-assert.match(contracts, /Never return root passwords, SSH private keys, database passwords or provider API tokens/i);
+assert.match(contracts, /Never return root\\s+passwords,\\s*SSH private keys,\\s*database passwords or provider API tokens/i);
 assert.match(routes, /insert\(\{ client_id: clientId, name, primary_domain: primaryDomain \|\| null/);
 assert.doesNotMatch(routes, /platform:\s*req\.body\.platform/, 'Native Website Studio creation must not let clients silently switch engines.');
 
