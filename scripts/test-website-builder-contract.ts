@@ -151,6 +151,11 @@ assert.ok(nativeEditor.includes('latestDocumentRef.current') && nativeEditor.inc
 assert.ok(nativeEditor.includes('if (latestSnapshot === savedSnapshot)') && nativeEditor.includes('New changes need saving'), 'Autosave must preserve newer local recovery drafts instead of clearing them after an older save completes.');
 assert.ok(nativeEditor.includes('evaluateAvioLocalDraftRecovery'));
 assert.ok(nativeEditor.includes('AvioSiteRenderer'));
+assert.ok(nativeEditor.includes('editablePartNodes'), 'Legacy global parts must be normalized with newly declared slots before entering the shared editor.');
+assert.ok(nativeEditor.includes('onMoveNode={handleMoveNode}') && nativeEditor.includes('onInsertComponent={handleInsertComponent}'), 'Global parts must use the shared move and insert command handlers.');
+assert.ok(registry.includes("Navigation: component({") && registry.includes("Footer: component({"));
+assert.ok((registry.match(/slots: \{ content: \{ label: 'Content'/g) ?? []).length >= 2, 'Navigation and Footer must expose nested content slots.');
+assert.ok((nativePageRenderer.match(/childNodes\\(node, document, 'content'/g) ?? []).length >= 4, 'Navigation and Footer must render their nested content in both global and page contexts.');
 assert.ok(nativeWorkspace.includes('onCreatePage'));
 assert.ok(nativeWorkspace.includes('onDeletePage'));
 assert.ok(nativeWorkspace.includes('previewPages={pages}'));
