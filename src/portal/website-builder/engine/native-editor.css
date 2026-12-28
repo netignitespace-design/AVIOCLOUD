@@ -3044,3 +3044,10 @@ html.light .avio-native-section-template-grid > button {
 .avio-native-saved-section-card small{color:var(--avio-studio-muted);font-size:9px;}
 .avio-native-saved-section-card .avio-native-saved-section-remove{width:28px;height:28px;padding:0;border-color:var(--avio-studio-border);background:transparent;color:var(--avio-studio-muted);font-size:17px;}
 @media(max-width:560px){.avio-native-saved-section-create{grid-template-columns:1fr;}.avio-native-saved-section-card{grid-template-columns:minmax(0,1fr) auto;}.avio-native-saved-section-card .avio-native-saved-section-remove{grid-column:2;grid-row:1;}}
+
+
+@media(hover:none){
+  .avio-native-section-insert,.avio-native-layout-insert{width:44px;height:44px;min-height:44px;opacity:1;}
+  .avio-native-layout-insert{margin:8px auto -18px;}
+}
+.avio-native-section-insert:focus-visible,.avio-native-layout-insert:focus-visible{opacity:1;outline:2px solid var(--avio-studio-accent);outline-offset:3px;}
