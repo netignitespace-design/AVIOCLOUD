@@ -482,7 +482,10 @@ test('homepage and page-order actions refuse unsaved changes and run after save'
 
   await openStudioTool(page, 'Pages');
   const aboutRow = page.locator('.avio-native-page-row').filter({ hasText: 'About' });
-  await aboutRow.getByRole('button', { name: 'Make About the homepage' }).click();
+  const makeHomepage = aboutRow.getByRole('button', { name: 'Make About the homepage' });
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+  await expect(makeHomepage).toBeEnabled();
+  await makeHomepage.click();
   await expect(page.getByText('Save your current page before changing the homepage.')).toBeVisible();
   expect(requests.filter((request) => request.method === 'POST' && request.path.endsWith('/homepage'))).toHaveLength(0);
 
