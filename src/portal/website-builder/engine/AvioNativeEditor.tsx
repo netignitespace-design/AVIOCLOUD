@@ -2098,7 +2098,7 @@ export function AvioNativeEditor({
               {selectedNode.type === 'Divider' && (
                 <>
                   <ColorControl label="Divider colour" value={String(selectedNode.props.color ?? '#e2e8f0')} onChange={(value) => updateProp('color', value)} />
-                  <label className="avio-native-field"><span>Divider thickness (px)</span><input type="number" min="1" max="12" value={String(selectedNode.props.thickness ?? 1)} onChange={(event) => updateProp('thickness', Number(event.target.value))} /></label>
+                  <NumericRangeControl label="Divider thickness (px)" min={1} max={12} value={Number(selectedNode.props.thickness ?? 1)} onChange={(value) => updateProp('thickness', value)} />
                 </>
               )}
               {selectedNode.type === 'Progress' && (
