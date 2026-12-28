@@ -3752,7 +3752,7 @@ No production database, customer data, Vercel project setting, DNS/provider conf
 - Carried section spacing work forward on the current production baseline rather than merging stale PR #161.
 - Added top/bottom spacing handles to editable Sections, pointer drag previews, responsive breakpoint commits, keyboard adjustment, and touch-friendly styling.
 - Changes use the existing validated style model, command history and autosave path. Published output does not render editor handles.
-- Added static renderer assertions and Playwright pointer/keyboard coverage.
+- Added static renderer assertions and Playwright pointer/keyboard coverage. Coverage also includes nested-container propagation, global header/footer editing, responsive save/reload, and undo/redo expectations.
 - No database migration, production data mutation or production deployment.
 
 **Validation pending:** Exact-head Vercel preview build and available browser test execution. Keep this branch isolated until those checks and review are complete.
