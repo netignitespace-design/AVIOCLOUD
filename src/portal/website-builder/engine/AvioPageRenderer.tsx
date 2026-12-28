@@ -17,6 +17,7 @@ export type AvioPageRendererProps = {
   onDeleteNode?: (nodeId: string) => void;
   onDuplicateNode?: (nodeId: string) => void;
   onMoveNodeBy?: (nodeId: string, direction: -1 | 1) => void;
+  onResizeColumn?: (nodeId: string, nextNodeId: string, width: string, nextWidth: string) => void;
   protectedNodeIds?: string[];
   resolveAsset?: (assetId: string) => string | undefined;
   onInlineEdit?: (nodeId: string, property: string, value: string) => void;
@@ -156,7 +157,139 @@ function responsiveCss(document: AvioPageDocument, nodeIndexes: Map<string, numb
   return rules.join('\n');
 }
 
-function childNodes(node: AvioNode, document: AvioPageDocument, slotName: string, nodeIndexes: Map<string, number>, selectedNodeId?: string | null, resolveAsset?: (assetId: string) => string | undefined, editProps?: Pick<AvioPageRendererProps, 'editing' | 'onInlineEditChange' | 'onInlineEditCommit' | 'onInlineEditCancel' | 'previewMode' | 'onInsertRowAt'>, interactive = false, dropTarget?: { nodeId: string; position: 'inside' | 'before' | 'after' } | null): ReactNode[] {
+
+function ColumnResizeHandle({ nodeId, nextNodeId, onResize, disabled = false }: {
+  nodeId: string;
+  nextNodeId: string;
+  onResize: NonNullable<AvioPageRendererProps['onResizeColumn']>;
+  disabled?: boolean;
+}) {
+  const dragRef = React.useRef<{
+    pointerId: number;
+    startX: number;
+    firstStart: number;
+    secondStart: number;
+    availableWidth: number;
+    scaleX: number;
+    first: HTMLElement;
+    second: HTMLElement;
+    originalFirstFlex: string;
+    originalSecondFlex: string;
+    nextFirst: number;
+    nextSecond: number;
+  } | null>(null);
+  const [dragging, setDragging] = React.useState(false);
+
+  const measure = (handle: HTMLElement, delta = 0) => {
+    const first = handle.closest<HTMLElement>('.avio-native-column');
+    const second = first?.nextElementSibling instanceof HTMLElement
+      && first.nextElementSibling.matches('.avio-native-column')
+      ? first.nextElementSibling as HTMLElement
+      : null;
+    const row = first?.parentElement;
+    if (!first || !second || !row) return null;
+    const rowRect = row.getBoundingClientRect();
+    const scaleX = row.offsetWidth > 0 ? rowRect.width / row.offsetWidth : 1;
+    const firstWidth = first.getBoundingClientRect().width / (scaleX || 1);
+    const secondWidth = second.getBoundingClientRect().width / (scaleX || 1);
+    const columns = Array.from(row.children).filter((child) => (child as HTMLElement).matches('.avio-native-column'));
+    const gap = Number.parseFloat(window.getComputedStyle(row).columnGap || window.getComputedStyle(row).gap) || 0;
+    const availableWidth = Math.max(1, row.clientWidth - gap * Math.max(0, columns.length - 1));
+    const pairWidth = firstWidth + secondWidth;
+    const firstNext = Math.max(64, Math.min(pairWidth - 64, firstWidth + delta));
+    const secondNext = pairWidth - firstNext;
+    if (pairWidth <= 128) return null;
+    return {
+      first, second, firstNext, secondNext, availableWidth,
+      firstPercent: firstNext / availableWidth * 100,
+      secondPercent: secondNext / availableWidth * 100,
+      scaleX: scaleX || 1,
+    };
+  };
+
+  const commitResize = (handle: HTMLElement, delta: number) => {
+    const result = measure(handle, delta);
+    if (!result) return;
+    onResize(nodeId, nextNodeId, result.firstPercent.toFixed(3) + '%', result.secondPercent.toFixed(3) + '%');
+  };
+
+  const finish = (event: React.PointerEvent<HTMLButtonElement>, shouldCommit: boolean) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    drag.first.style.flex = drag.originalFirstFlex;
+    drag.second.style.flex = drag.originalSecondFlex;
+    setDragging(false);
+    if (shouldCommit && (Math.abs(drag.nextFirst - drag.firstStart) > 1 || Math.abs(drag.nextSecond - drag.secondStart) > 1)) {
+      const firstWidth = drag.nextFirst / drag.availableWidth * 100;
+      const secondWidth = drag.nextSecond / drag.availableWidth * 100;
+      onResize(nodeId, nextNodeId, firstWidth.toFixed(3) + '%', secondWidth.toFixed(3) + '%');
+    }
+    event.stopPropagation();
+  };
+
+  return (
+    <button
+      type="button"
+      className={`avio-native-column-resize${dragging ? ' is-dragging' : ''}`}
+      aria-label="Resize column boundary"
+      title="Drag to resize columns · use arrow keys for precise adjustment"
+      disabled={disabled}
+      onPointerDown={(event) => {
+        if (disabled || event.button !== 0) return;
+        const measured = measure(event.currentTarget);
+        if (!measured) return;
+        const pairWidth = measured.first.getBoundingClientRect().width / measured.scaleX
+          + measured.second.getBoundingClientRect().width / measured.scaleX;
+        dragRef.current = {
+          pointerId: event.pointerId,
+          startX: event.clientX,
+          firstStart: measured.first.getBoundingClientRect().width / measured.scaleX,
+          secondStart: measured.second.getBoundingClientRect().width / measured.scaleX,
+          availableWidth: measured.availableWidth,
+          scaleX: measured.scaleX,
+          first: measured.first,
+          second: measured.second,
+          originalFirstFlex: measured.first.style.flex,
+          originalSecondFlex: measured.second.style.flex,
+          nextFirst: measured.first.getBoundingClientRect().width / measured.scaleX,
+          nextSecond: measured.second.getBoundingClientRect().width / measured.scaleX,
+        };
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setDragging(true);
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+      onPointerMove={(event) => {
+        const drag = dragRef.current;
+        if (!drag || drag.pointerId !== event.pointerId) return;
+        const pairWidth = drag.firstStart + drag.secondStart;
+        const delta = (event.clientX - drag.startX) / drag.scaleX;
+        const nextFirst = Math.max(64, Math.min(pairWidth - 64, drag.firstStart + delta));
+        const nextSecond = pairWidth - nextFirst;
+        drag.nextFirst = nextFirst;
+        drag.nextSecond = nextSecond;
+        drag.first.style.flex = '0 1 ' + (nextFirst / drag.availableWidth * 100).toFixed(3) + '%';
+        drag.second.style.flex = '0 1 ' + (nextSecond / drag.availableWidth * 100).toFixed(3) + '%';
+        event.stopPropagation();
+      }}
+      onPointerUp={(event) => finish(event, true)}
+      onPointerCancel={(event) => finish(event, false)}
+      onKeyDown={(event) => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        event.stopPropagation();
+        const movement = (event.key === 'ArrowRight' ? 1 : -1) * (event.shiftKey ? 32 : 12);
+        commitResize(event.currentTarget, movement);
+      }}
+      onClick={(event) => event.stopPropagation()}
+    >
+      <span aria-hidden="true" />
+    </button>
+  );
+}
+
+function childNodes(node: AvioNode, document: AvioPageDocument, slotName: string, nodeIndexes: Map<string, number>, selectedNodeId?: string | null, resolveAsset?: (assetId: string) => string | undefined, editProps?: Pick<AvioPageRendererProps, 'editing' | 'onInlineEditChange' | 'onInlineEditCommit' | 'onInlineEditCancel' | 'previewMode' | 'onInsertRowAt' | 'onResizeColumn'>, interactive = false, dropTarget?: { nodeId: string; position: 'inside' | 'before' | 'after' } | null): ReactNode[] {
   return (node.slots[slotName] ?? []).map((id) => {
     const child = document.nodes[id];
     return child ? <AvioNodeView key={id} node={child} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} {...editProps} interactive={interactive} dropTarget={dropTarget} /> : null;
@@ -178,9 +311,10 @@ type NodeViewProps = {
   dropTarget?: { nodeId: string; position: 'inside' | 'before' | 'after' } | null;
   onInsertSectionAt?: (index: number) => void;
   onInsertRowAt?: (sectionId: string) => void;
+  onResizeColumn?: AvioPageRendererProps['onResizeColumn'];
 };
 
-function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsset, editing, previewMode = false, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, interactive = false, dropTarget, onInsertSectionAt, onInsertRowAt }: NodeViewProps) {
+function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsset, editing, previewMode = false, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, interactive = false, dropTarget, onInsertSectionAt, onInsertRowAt, onResizeColumn }: NodeViewProps) {
   const common = {
     'data-avio-node-id': node.id,
     'data-avio-node-index': nodeIndexes.get(node.id),
@@ -231,7 +365,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
           } : {}),
         }}>
           <div className="avio-native-section__inner" style={{ width: '100%', minWidth: 0, maxWidth: stringProp(node, 'contentWidth', '1200px'), marginInline: 'auto' }}>
-            {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt }, interactive, dropTarget)}
+            {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn }, interactive, dropTarget)}
             {interactive && onInsertRowAt && <button type="button" className="avio-native-layout-insert" onClick={(event) => { event.stopPropagation(); onInsertRowAt(node.id); }} aria-label="Add columns to section" title="Add columns"><span aria-hidden="true">＋</span></button>}
           </div>
         </section>
@@ -253,7 +387,17 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
     case 'Column': {
       const styles = baseStyle(node);
       const width = String(styles.width ?? stringProp(node, 'width', '')).trim();
-      return <div {...common} data-avio-mobile-width={node.styles?.mobile?.width ? 'custom' : undefined} className="avio-native-column" style={{ ...styles, flex: width && width !== 'auto' ? '0 1 ' + width : '1 1 0', minWidth: 0 }}>{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt }, interactive, dropTarget)}</div>;
+      const parentRow = Object.values(document.nodes).find((candidate) => candidate.type === 'Row' && (candidate.slots.columns ?? []).includes(node.id));
+      const columnIds = parentRow?.slots.columns ?? [];
+      const columnIndex = columnIds.indexOf(node.id);
+      const nextColumnId = columnIds[columnIndex + 1];
+      const nextColumn = nextColumnId ? document.nodes[nextColumnId] : undefined;
+      return (
+        <div {...common} data-avio-mobile-width={node.styles?.mobile?.width ? 'custom' : undefined} className="avio-native-column" style={{ ...styles, flex: width && width !== 'auto' ? '0 1 ' + width : '1 1 0', minWidth: 0 }}>
+          {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn }, interactive, dropTarget)}
+          {interactive && onResizeColumn && nextColumn?.type === 'Column' && !node.meta?.locked && !nextColumn.meta?.locked && <ColumnResizeHandle nodeId={node.id} nextNodeId={nextColumn.id} onResize={onResizeColumn} />}
+        </div>
+      );
     }
     case 'Stack': {
       const direction = stringProp(node, 'direction', 'column');
@@ -610,6 +754,7 @@ export function AvioPageRenderer({
   onDeleteNode,
   onDuplicateNode,
   onMoveNodeBy,
+  onResizeColumn,
   protectedNodeIds = [],
   resolveAsset,
   onInlineEdit,
@@ -672,7 +817,7 @@ export function AvioPageRenderer({
   const root = document.nodes[document.rootNodeId];
 
   const renderTree = (node: AvioNode): ReactNode => {
-    const rendered = <AvioNodeView key={node.id} node={node} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} editing={editing} previewMode={previewMode} onInlineEditChange={onInlineEditChange} onInlineEditCommit={onInlineEditCommit} onInlineEditCancel={onInlineEditCancel} interactive={interactive} dropTarget={dropTarget} onInsertSectionAt={onInsertSectionAt} onInsertRowAt={onInsertRowAt} />;
+    const rendered = <AvioNodeView key={node.id} node={node} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} editing={editing} previewMode={previewMode} onInlineEditChange={onInlineEditChange} onInlineEditCommit={onInlineEditCommit} onInlineEditCancel={onInlineEditCancel} interactive={interactive} dropTarget={dropTarget} onInsertSectionAt={onInsertSectionAt} onInsertRowAt={onInsertRowAt} onResizeColumn={onResizeColumn} />;
     return rendered;
   };
 
