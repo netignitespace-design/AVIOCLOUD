@@ -27,7 +27,7 @@ import {
   type AvioLocalDraftSnapshot,
 } from './draftRecovery';
 import { ThemeToggle } from '../../../components/ThemeToggle';
-import { InspectorChoiceGroup, SpacingBoxControl } from './InspectorControls';
+import { InspectorChoiceGroup, SpacingBoxControl, ThemeTokenControl } from './InspectorControls';
 import './native-editor.css';
 
 type NativePanel = 'add' | 'layers' | 'pages' | 'history' | 'site' | 'templates' | 'assets' | 'design' | 'settings' | 'accessibility' | 'assistant' | 'performance';
