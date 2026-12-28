@@ -987,7 +987,7 @@ export function AvioNativeEditor({
 
   const updateProp = (key: string, value: JsonValue) => {
     if (!selectedNode) return;
-    if (['url', 'logoUrl', 'buttonUrl'].includes(key) && typeof value === 'string' && !isSafeAvioLinkDestination(value)) {
+    if (['url', 'logoUrl', 'buttonUrl'].includes(key) && typeof value === 'string' && !(value.trim() === '' && key !== 'url') && !isSafeAvioLinkDestination(value)) {
       setSaveError('Use a relative page path, #section, https://, mailto: or tel: link destination.');
       return;
     }
