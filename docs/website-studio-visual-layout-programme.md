@@ -110,3 +110,8 @@ A phase is complete only when:
 ## Release boundary
 
 Development branches and preview deployments may be used for verification. The owner will be asked to test the completed programme on a preview/live-approved test environment before any production release request. The approval of this programme is not blanket approval to deploy, migrate production data or change production infrastructure.
+
+
+## Follow-up implementation batch — diagnostics and editor navigation
+
+The source now includes a hidden-by-default collapsible Layers tree, searchable module list, accessibility diagnostics, optional rule-based design suggestions and page-performance risk indicators. The diagnostics deliberately avoid claiming full WCAG conformance, a live Lighthouse score or silent AI edits. Unit and browser tests have been added. Vercel preview build reached READY with TypeScript and Vite build successful; GitHub Actions failed before exposing steps or logs, so regression and browser suites remain unverified.
