@@ -410,6 +410,8 @@ assert.ok(nativeEditor.includes('onMoveNode={handleMoveNode}') && nativeEditor.i
 assert.ok(registry.includes("slots: { content: { label: 'Header content', accepts: globalPartContent } }") && registry.includes("slots: { content: { label: 'Footer content', accepts: globalPartContent } }"), 'Global header/footer roots must accept approved nested layout and content nodes.');
 assert.ok(nativePageRenderer.includes('avio-native-navigation__content') && nativePageRenderer.includes('avio-native-footer__content'), 'Nested header/footer content must render in both Studio and published page output.');
 assert.ok(nativePageRenderer.includes('isSafeAvioAnchorId') && nativeEditor.includes('Section anchor ID') && nativeEditor.includes('Contact form anchor ID'), 'Internal anchor links must have safe editable targets in the native renderer and inspector.');
+assert.ok(nativePageRenderer.includes('gridTemplateColumns: styles.gridTemplateColumns') && nativePageRenderer.includes('flexDirection: styles.flexDirection'), 'Advanced layout styles must override Grid, Stack and Flex defaults in the renderer.');
+assert.ok(nativeEditor.includes('<span>Grid gap</span>'), 'Grid spacing must be editable from the Grid inspector.');
 assert.ok(nativeEditor.includes("['Heading', 'RichText', 'Button', 'ContactForm', 'Image'"), 'The contact form must be available as a directly insertable native content block.');
 assert.ok(nativeEditor.includes('filterAvioAssets(assetLibrary, assetSearch, assetAltFilter)'), 'Media Library must use the tested filename/alt-text search and completeness filter.');
 assert.ok(nativeEditor.includes('replace the selected image') && nativeEditor.includes('Replace selected image'), 'Media Library must make the selected-image replacement workflow explicit.');
