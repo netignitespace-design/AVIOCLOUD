@@ -129,7 +129,9 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     description: 'A flexible column that contains nested layout and content components.',
     defaultProps: {},
     slots: { content: { label: 'Column content', accepts: anyContent } },
-    validateProps: propsValidator([], {}),
+    validateProps: propsValidator([], {
+      width: (value) => isString(value) && (value.trim() === '' || isSafeCssValue(value)),
+    }),
   }),
   Stack: component({
     type: 'Stack',

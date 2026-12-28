@@ -1,0 +1,143 @@
+# AVIO CLOUD Website Studio — Visual Layout and Editing Programme
+
+**Date:** 28 December 2026  
+**Status:** Owner-approved programme; implementation in progress  
+**Workstream:** WEB-08 — Visual layout system and professional editor workflow  
+**Branch:** `feat/website-studio-visual-layout-system-2026-12-28`  
+**Production boundary:** Source and preview work only. No production deployment, database migration, production data mutation, DNS/provider operation, payment, customer email, secret or Vercel project-setting change is included.
+
+## Owner-approved product direction
+
+The owner approved the complete five-phase programme, including:
+- A clean, canvas-first editing interface.
+- Layers navigator hidden by default and opened only when requested.
+- A consistent Section → Row → Columns → Modules hierarchy.
+- Small contextual plus controls instead of bulky add-section bars.
+- Adjustable columns, nested layouts, drag-and-drop and responsive behaviour.
+- Contextual inspector, reusable components, global styles, templates and editing safeguards.
+- Accessibility assistant, design assistant and page-performance indicators.
+
+The layers navigator is an on-demand utility, not a permanent panel. The page canvas remains the dominant workspace. Existing compact toolbar, More menu, contextual inspector, save/recovery workflow and multi-site ownership boundaries must be preserved.
+
+## Existing foundation confirmed in the 28 December source audit
+
+The native AVIO engine already includes:
+- Versioned AVIO page and site documents, component registry and slot validation.
+- Deterministic page/site renderers.
+- Command-based insertion, movement, property updates, subtree restoration and history.
+- Responsive style inheritance and breakpoint-specific overrides.
+- Existing drag-and-drop with slot compatibility checks.
+- Autosave, local draft recovery and stale-write protection.
+- Global header/footer symbols and editable nested content.
+- Explicit Row and Column nodes in the registry and global-part editor.
+- A canvas-first shell with hidden-by-default tool panels and a contextual inspector.
+
+Therefore this programme extends the current engine. It is not a Puck reintroduction or a document-engine rewrite.
+
+## Delivery phases
+
+### Phase 1 — Architecture and compatibility
+- Audit page/global-part structure, registry slot rules, renderer, commands, persistence and legacy document compatibility.
+- Keep existing document schema and authenticated persistence unless evidence proves a migration is required.
+- Validate section/row/column nesting and ensure old pages continue rendering.
+- Keep site ownership and page/site boundaries unchanged.
+
+### Phase 2 — Layout builder and contextual insertion
+- Add visual row/column presets, including equal and unequal columns.
+- Support adjustable column widths and clear column drop targets.
+- Provide responsive stacking and explicit mobile overrides.
+- Replace the wide section insertion bar with a small plus affordance shown on hover or keyboard focus.
+- Add contextual row insertion at the end of a section.
+- Preserve click-to-add as an accessible alternative to drag-and-drop.
+
+### Phase 3 — Clean editing experience
+- Keep the Layers navigator hidden by default; expose it through the existing More menu.
+- Improve the layer tree with collapsible branches, selection, rename, hide, lock and reorder.
+- Add context-sensitive controls and insertion menus.
+- Keep inspector and utility panels on-demand, never permanently occupying canvas space.
+- Add keyboard and touch equivalents for mouse-only actions.
+
+### Phase 4 — Design system and reuse
+- Expand layout, spacing, typography, background, border, effect and positioning controls.
+- Add global design tokens and predictable local overrides.
+- Add saved sections, reusable/global components, copy/paste styles and page templates.
+- Bring headers and footers into the same structural and editing model as page content.
+
+### Phase 5 — Professional workflow, diagnostics and release readiness
+- Strengthen undo/redo, autosave, revision history, recovery and conflict handling.
+- Add an accessibility assistant for alt text, heading hierarchy, labels, contrast and keyboard/focus issues.
+- Add a design assistant that gives explainable, optional suggestions; it must not silently rewrite customer content.
+- Add page-performance indicators for oversized media, excessive layout complexity, heavy embeds and avoidable motion.
+- Add preview parity, visual regression, responsive and cross-site isolation tests.
+- Complete security, accessibility, performance and customer-task acceptance before a release decision.
+
+## Non-negotiable engineering rules
+
+- Preserve existing pages and the current AVIO document schema wherever possible.
+- All document changes go through the command/history system; no direct UI mutation of persisted nodes.
+- Validate node slots, component props and CSS values in the core registry/document boundary.
+- Keep renderer output deterministic and consistent between editor, preview and published rendering.
+- Mobile overrides must not change desktop or tablet output.
+- Never let one client's site selection, documents, assets or revisions leak into another site.
+- Keep the Layers navigator closed by default.
+- No silent destructive actions; preserve undo, recovery and clear confirmation for destructive workflows.
+- No production deployment or production schema/data operation without separate explicit approval.
+
+## First implementation batch — 28 December 2026
+
+Implemented in source on the programme branch:
+- Added a visual column-layout preset picker for one, two, three and four equal columns, plus common unequal ratios.
+- Added contextual row insertion at the end of each page section.
+- Added per-column width editing with safe CSS validation.
+- Added default mobile stacking for rows and full-width columns, with explicit mobile overrides respected.
+- Replaced the wide section insertion bar with a compact hover/focus plus control.
+- Added browser coverage for creating a two-column row, changing a column width and checking mobile stacking.
+
+**Validation status:** Pending exact-head CI and browser execution. Source edits are not yet treated as passing, merged, deployed or production-verified.
+
+## Acceptance gates
+
+A phase is complete only when:
+1. Existing representative legacy pages open, render, edit, save and reload without losing content.
+2. Layout presets create valid Section → Row → Column structures.
+3. Dragging content into columns, moving between columns, undo and redo work.
+4. Column widths persist and responsive settings remain isolated by breakpoint.
+5. The small plus controls work with mouse, keyboard and touch.
+6. Layers remains closed unless explicitly opened.
+7. The published renderer matches the editor preview for the same saved document.
+8. Accessibility, performance, security and multi-site isolation checks pass.
+
+## Release boundary
+
+Development branches and preview deployments may be used for verification. The owner will be asked to test the completed programme on a preview/live-approved test environment before any production release request. The approval of this programme is not blanket approval to deploy, migrate production data or change production infrastructure.
+
+
+## Follow-up implementation batch — diagnostics and editor navigation
+
+The source now includes a hidden-by-default collapsible Layers tree, searchable module list, accessibility diagnostics, optional rule-based design suggestions and page-performance risk indicators. The diagnostics deliberately avoid claiming full WCAG conformance, a live Lighthouse score or silent AI edits. Unit and browser tests have been added. Vercel preview build reached READY with TypeScript and Vite build successful; GitHub Actions failed before exposing steps or logs, so regression and browser suites remain unverified.
+
+
+## Follow-up implementation batch — reusable sections, design tokens and touch access
+
+The editor now supports a site-scoped saved-section library in the existing site manifest settings. Section subtrees are validated before saving, capped at 30 saved entries and 60 nodes per section, and cloned with fresh IDs when inserted. No database schema or migration was introduced. The design panel now exposes named content widths, radii and shadows in addition to colours, typography and spacing. Contextual insertion controls receive 44px touch targets on touch devices and remain keyboard-focusable. Unit and Playwright tests were added.
+
+**Validation:** Vercel preview for commit `3a578e98e17c05dffbe89be2673bf0dbd7c43c56` reached READY; TypeScript and Vite production build succeeded; preview HTML returned HTTP 200. GitHub Actions CI failed before exposing job steps or logs, so the unit/regression and Playwright suites remain unverified. Keep the pull request open and do not deploy to production until this blocker is resolved.
+
+
+## Follow-up implementation batch — responsive style reuse
+
+The inspector now provides separate Copy styles and Paste styles actions. They copy/paste the selected element's desktop, tablet and mobile style maps together. Pasting is a single history batch, so undo/redo treats all breakpoint changes as one operation. A Playwright test covers copying a font-size style between headings. The controls are separated from element copy/duplicate/delete actions for clarity.
+
+**Validation:** Fresh preview build pending. GitHub Actions has not exposed test steps or logs; Playwright remains unverified.
+
+
+## Follow-up implementation batch — layer reordering
+
+The Layers navigator now supports drag-and-drop: compatible container targets accept the dragged node, while top/bottom drop zones reorder siblings before/after a target. The page root and locked layers cannot be dragged. All movement still goes through the command/history system and existing slot, lock and cycle validation. Touch users can use the inspector's Move up, Move down and Move into controls. Playwright coverage has been added.
+
+**Validation:** TypeScript completed in the latest Vercel preview build; Vite bundling is in progress. GitHub Actions failed before exposing steps/logs, so browser tests remain unverified.
+
+
+## Validation checkpoint — 28 December 2026
+
+Vercel preview deployment for source commit `40c23fed3f517d12699165320ff788aac3b45012` reached READY, with TypeScript validation and the Vite production build successful. The preview route is protected by Vercel authentication and AVIO client portal sign-in, so external browser inspection did not reach the editor. GitHub Actions CI run `52297703358` failed before exposing steps; its job-log endpoint returned 404 and retry reproduced the pre-step failure. Unit/regression and Playwright suites remain unverified. PR #158 remains draft; no merge or production deployment.

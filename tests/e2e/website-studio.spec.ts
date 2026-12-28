@@ -697,6 +697,68 @@ test('canvas insertion points open a section picker and insert a blank section i
   await expect.poll(() => requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home).length).toBe(1);
 });
 
+
+
+test('keeps layers hidden by default and allows collapsing layer branches', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+  await expect(page.locator('.avio-native-left-panel')).not.toHaveClass(/is-open/);
+
+  await openStudioTool(page, 'Layers');
+  const collapse = page.locator('.avio-native-layer-collapse').first();
+  await expect(collapse).toHaveAttribute('aria-expanded', 'true');
+  await collapse.click();
+  await expect(collapse).toHaveAttribute('aria-expanded', 'false');
+  await collapse.click();
+  await expect(collapse).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('opens accessibility, design assistant and performance review panels', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+
+  await openStudioTool(page, 'Accessibility');
+  await expect(page.getByRole('heading', { name: 'Accessibility' })).toBeVisible();
+  await expect(page.getByText(/automated checks are helpful indicators/i)).toBeVisible();
+
+  await openStudioTool(page, 'Design assistant');
+  await expect(page.getByRole('heading', { name: 'Design assistant' })).toBeVisible();
+  await expect(page.getByText(/nothing changes unless you choose/i)).toBeVisible();
+
+  await openStudioTool(page, 'Performance');
+  await expect(page.getByRole('heading', { name: 'Performance' })).toBeVisible();
+  await expect(page.getByText(/not a live Lighthouse score/i)).toBeVisible();
+});
+
+test('creates responsive row and column layouts from the section insertion control', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+  const section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
+
+  await section.getByRole('button', { name: 'Add columns to section' }).click();
+  await expect(page.getByRole('dialog', { name: 'Choose a column layout' })).toBeVisible();
+  await page.getByRole('button', { name: 'Two equal columns' }).click();
+
+  const row = section.locator(':scope > .avio-native-section__inner > .avio-native-row').last();
+  await expect(row.locator(':scope > .avio-native-column')).toHaveCount(2);
+  await expect(row).toHaveCSS('flex-direction', 'row');
+
+  await row.locator('.avio-native-column').first().click();
+  const width = page.getByRole('textbox', { name: 'Column width' });
+  await expect(width).toBeVisible();
+  await width.fill('35%');
+  await expect(row.locator('.avio-native-column').first()).toHaveCSS('flex-basis', '35%');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(row).toHaveCSS('flex-direction', 'column');
+  await expect(row.locator('.avio-native-column').first()).toHaveCSS('width', '100%');
+
+  await openStudioTool(page, 'Layers');
+  await page.getByRole('button', { name: 'Select layer Two equal columns' }).click();
+  await page.getByRole('button', { name: 'Add column' }).click();
+  await expect(row.locator(':scope > .avio-native-column')).toHaveCount(3);
+});
+
 test('native inspector exposes editable properties for layout and content components', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
@@ -847,6 +909,81 @@ test('adds a content block by dragging it from Blocks onto a compatible canvas s
 
   await openStudioTool(page, 'Layers');
   await expect(page.locator('.avio-native-layer-row')).toHaveCount(initialLayerCount + 1);
+});
+
+test('reorders sections by dragging them in the collapsible Layers navigator', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Section' }).click();
+  const sections = page.locator('.avio-native-canvas-scroll .avio-native-section');
+  await expect(sections).toHaveCount(2);
+  const before = await sections.evaluateAll((elements) => elements.map((element) => element.getAttribute('data-avio-node-id')));
+
+  await openStudioTool(page, 'Layers');
+  const sourceLayer = page.getByRole('button', { name: 'Select layer Hero Section' });
+  const targetLayer = page.getByRole('button', { name: 'Select layer Section' });
+  await expect(sourceLayer).toBeVisible();
+  await expect(targetLayer).toBeVisible();
+  const targetBox = await targetLayer.boundingBox();
+  expect(targetBox).not.toBeNull();
+  await sourceLayer.dragTo(targetLayer, {
+    targetPosition: { x: Math.max(4, Math.floor((targetBox?.width ?? 20) / 2)), y: Math.max(4, Math.floor((targetBox?.height ?? 20) - 2)) },
+  });
+
+  await expect.poll(async () => sections.evaluateAll((elements) => elements.map((element) => element.getAttribute('data-avio-node-id')))).toEqual([...before].reverse());
+});
+
+test('copies and pastes responsive styles between selected elements', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
+  await expect(page.getByRole('textbox', { name: 'Font size' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Font size' }).fill('42px');
+  await page.getByRole('button', { name: 'Copy styles' }).click();
+
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
+  await page.getByRole('button', { name: 'Paste styles' }).click();
+  const headings = page.locator('.avio-native-canvas-scroll h2');
+  await expect(headings.last()).toHaveCSS('font-size', '42px');
+});
+
+test('saves and reuses sections across pages and exposes the complete global design token set', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+
+  await openStudioTool(page, 'Layers');
+  const sectionLayer = page.locator('.avio-native-layer-row').filter({ hasText: 'Section' }).first();
+  await expect(sectionLayer).toBeVisible();
+  await sectionLayer.locator('.avio-native-layer').click();
+
+  await openStudioTool(page, 'Start & templates');
+  await page.getByRole('button', { name: 'Sections' }).click();
+  await page.getByRole('textbox', { name: 'Saved section name' }).fill('Reusable hero');
+  await page.getByRole('button', { name: 'Save selected section' }).click();
+  await expect(page.locator('.avio-native-saved-section-card').filter({ hasText: 'Reusable hero' })).toBeVisible();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
+
+  await openStudioTool(page, 'Pages');
+  await page.getByRole('button', { name: 'Open page About' }).click();
+  await openStudioTool(page, 'Start & templates');
+  await page.getByRole('button', { name: 'Sections' }).click();
+  const savedCard = page.locator('.avio-native-saved-section-card').filter({ hasText: 'Reusable hero' });
+  await expect(savedCard).toBeVisible();
+  const before = await page.locator('.avio-native-canvas-scroll .avio-native-section').count();
+  await savedCard.getByRole('button', { name: 'Add section' }).click();
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-section')).toHaveCount(before + 1);
+
+  await openStudioTool(page, 'Site design');
+  await expect(page.getByRole('textbox', { name: 'Card radius' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Card shadow' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Narrow content width' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Wide content width' })).toBeVisible();
 });
 
 test('native AVIO workspace manages pages, global parts, design tokens and media library', async ({ page }) => {

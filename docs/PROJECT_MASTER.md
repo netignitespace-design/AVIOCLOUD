@@ -3511,3 +3511,71 @@ Playwright coverage now checks that all page layouts, section templates and comp
 - Pending link drafts also contribute to the editor's dirty state, allowing the parent workspace's page/site navigation guards to block switches before the Save handler is reached.
 - Helper text documents the supported destination formats: relative paths, section anchors, `mailto:`, `tel:`, and full HTTPS URLs.
 - Browser coverage checks partial text retention, incomplete-entry protection, valid commit, and rendered header/footer link destinations.
+
+
+## Website Studio visual layout and editor programme — 2026-12-28
+
+**Workstream:** WEB-08 — Visual layout system and professional editor workflow  
+**Implementation branch:** `feat/website-studio-visual-layout-system-2026-12-28`  
+**Programme specification:** [Website Studio visual layout programme](./website-studio-visual-layout-programme.md)
+
+The owner approved the complete five-phase programme, including the Section → Row → Columns → Modules model, contextual hover/focus plus controls, responsive layout editing, reusable design features, editing safeguards, accessibility assistant, design assistant and page-performance indicators. The Layers navigator must remain hidden by default and open only when explicitly requested; the canvas remains the primary workspace.
+
+The 28 December read-only source audit confirmed the native AVIO document engine, component registry, slot validation, command/history system, renderer, responsive styles, drag-and-drop, autosave/recovery, and global header/footer editing are already present. Row and Column nodes already exist in the registry and global-part editing. This programme extends the current engine rather than replacing it.
+
+**First source batch on `feat/website-studio-visual-layout-system-2026-12-28`:** added equal/unequal row-column layout presets, contextual row insertion at the end of sections, editable column widths with safe registry validation, default mobile stacking with mobile overrides, compact hover/focus section plus controls, and a Playwright acceptance test. Exact-head CI and browser validation are pending. These changes are not merged, deployed or production-verified. No database migration, production data, DNS/provider, payment, customer email, secret or Vercel setting change was made.
+
+**Release boundary:** owner approval covers the programme scope, not a production deployment or production schema/data operation. Preview validation and owner testing must precede a separate release decision.
+
+
+### Follow-up implementation batch — diagnostics and editor navigation
+
+- Added a collapsible layer tree; the Layers panel remains closed by default and opens only when requested.
+- Added searchable block discovery to reduce time spent scanning the module list.
+- Added page-level accessibility checks for missing image alternative text, unnamed buttons, heading-level skips, multiple H1 headings and explicit low-contrast colour pairs.
+- Added optional, rule-based design suggestions. They do not modify content automatically and are not presented as an AI review.
+- Added page-performance indicators based on media-library file sizes/dimensions, component count, nesting depth and embed count. These are risk indicators, not a Lighthouse score.
+- Added unit-test coverage for the diagnostics and browser coverage for the new panels and collapsible layers.
+
+**Validation:** Vercel preview build for commit `d9fe795fc27bad73bdbe9aec112b2fae2ba8ee71` reached READY; the build command `tsc --noEmit && vite build` completed successfully. GitHub Actions CI failed before the job exposed any steps or logs; a retry did the same. Therefore the Playwright and regression suites have not been confirmed as executed. Do not mark browser tests as passed. Preview only; no production deployment.
+
+
+### Follow-up implementation batch — reusable sections, design tokens and touch access
+
+- Added a site-scoped saved-section library stored inside the existing versioned site manifest settings; no database schema or migration was introduced.
+- Saved sections are limited to 30 entries and 60 nodes each, must be valid Section-rooted AVIO document subtrees, reject locked/missing/circular content, and receive fresh node IDs when inserted.
+- Added reusable section regression tests and a browser acceptance test for saving/inserting a section and viewing the expanded global design token controls.
+- Expanded site design controls to include brand colours, heading/body fonts, section spacing, default and named content widths, radii and shadows. Changes remain gated by the existing manifest-enabled flag.
+- Increased touch insertion targets to 44px on touch devices and retained keyboard focus-visible affordances. Layers remains closed by default.
+- No production schema, content, or deployment changes.
+
+**Validation:** Vercel preview deployment for `3a578e98e17c05dffbe89be2673bf0dbd7c43c56` reached READY; TypeScript compilation and Vite production build completed successfully. The preview HTML responds HTTP 200. GitHub Actions CI still fails before any job steps are exposed (empty step list and no downloadable job log), so unit/regression and Playwright tests are not confirmed as executed. Keep PR #158 open and do not merge or deploy to production until this CI execution problem is resolved and the browser acceptance suite passes.
+
+
+### Follow-up implementation batch — responsive style reuse
+
+- Added inspector actions to copy and paste all responsive styles (desktop, tablet and mobile) between elements.
+- Paste uses the existing command/history batch so the three breakpoint updates undo and redo as one operation.
+- Added Playwright coverage for applying a font-size style to one heading and reusing it on another.
+- Grouped style reuse actions separately from element copy/duplicate/delete to keep the inspector controls legible.
+
+**Validation:** The preview build for the preceding source batch reached READY. The current style-reuse changes require a fresh preview build. GitHub Actions remains unable to expose job steps/logs, so browser tests are not yet verified.
+
+
+### Follow-up implementation batch — layer reordering
+
+- Added drag handles to movable entries in the Layers navigator.
+- Dropping in a compatible container inserts the element into that container; dropping near the top or bottom of a layer reorders it before or after that layer.
+- Locked nodes and the page root are not draggable; existing command validation still enforces slot compatibility, lock rules and cycle prevention.
+- Added Playwright coverage for reordering sections from the Layers navigator.
+- Touch users retain the inspector's Move up, Move down and Move into controls.
+
+**Validation:** Vercel preview for the latest source commit is building; TypeScript completed and Vite bundling is in progress. GitHub Actions CI again failed before exposing any steps or logs, so Playwright remains unverified.
+
+
+### Validation checkpoint — 28 December 2026
+
+- Vercel preview deployment for source commit `40c23fed3f517d12699165320ff788aac3b45012` reached READY. TypeScript validation and the Vite production build completed successfully.
+- Preview route access is protected by Vercel authentication and the AVIO client portal sign-in; no browser-level editor interaction was completed in the external inspection session.
+- GitHub Actions CI run `52297703358` failed before the job exposed any steps. The job log endpoint returned 404 because no downloadable log blob exists. A retry reproduced the same pre-step failure.
+- Unit/regression and Playwright suites therefore remain unverified. Keep PR #158 in draft; do not merge or deploy to production until GitHub Actions execution is restored and browser acceptance tests pass.
