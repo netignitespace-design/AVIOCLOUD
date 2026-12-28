@@ -341,37 +341,6 @@ async function openStudioTool(page: Page, label: string) {
 }
 
 test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
-  test('moves existing blocks into nested columns and undo/redo restores their location', async ({ page }) => {
-    await installWebsiteStudioMocks(page);
-    await page.goto('/portal/website/studio/native-lab');
-    await expect(page.locator('.avio-native-editor')).toBeVisible();
-
-    const addBlock = async (name: string) => {
-      await openStudioTool(page, 'Content blocks');
-      await page.locator('.avio-native-add-groups button').filter({ hasText: name }).click();
-    };
-
-    await addBlock('Section');
-    const section = page.locator('.avio-native-canvas-scroll .avio-native-page-root > .avio-native-section').last();
-    await addBlock('Heading');
-    const heading = section.locator('.avio-native-heading').last();
-    await expect(heading).toHaveAttribute('draggable', 'true');
-
-    await addBlock('Row');
-    await addBlock('Column');
-    const column = section.locator('.avio-native-column').last();
-    await heading.dragTo(column);
-    await expect(column.locator('.avio-native-heading')).toContainText('Your heading');
-
-    await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(column.locator('.avio-native-heading')).toHaveCount(0);
-    await expect(section.locator('.avio-native-heading')).toHaveCount(1);
-
-    await page.getByRole('button', { name: 'Redo' }).click();
-    await expect(column.locator('.avio-native-heading')).toContainText('Your heading');
-  });
-
-
   test('applies section and container sizing properties to the rendered layout', async ({ page }) => {
     await installWebsiteStudioMocks(page);
     await page.goto('/portal/website/studio/native-lab');
@@ -813,6 +782,19 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Row' }).click();
   await openStudioTool(page, 'Content blocks');
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Column' }).click();
+  const footer = page.locator('.avio-native-canvas-scroll .avio-native-footer');
+  const footerHeading = footer.locator('.avio-native-heading').last();
+  const footerColumn = footer.locator('.avio-native-column').last();
+  await footerHeading.dragTo(footerColumn);
+  await expect(footerColumn.locator('.avio-native-heading')).toContainText('Your heading');
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(footerColumn.locator('.avio-native-heading')).toHaveCount(0);
+  await expect(footer.locator('.avio-native-heading')).toContainText('Your heading');
+
+  await page.getByRole('button', { name: 'Redo' }).click();
+  await expect(footerColumn.locator('.avio-native-heading')).toContainText('Your heading');
+
   await openStudioTool(page, 'Content blocks');
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Contact form' }).click();
   const footerContactForm = page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-contact-form');
