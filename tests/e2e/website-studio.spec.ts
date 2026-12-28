@@ -559,6 +559,40 @@ test('native page save keeps edits unsaved when another session wins the revisio
   await expect(page.getByText('Version 2', { exact: true })).toHaveCount(0);
 });
 
+test('homepage and page-order actions refuse unsaved changes and run after save', async ({ page }) => {
+  const { requests, getPages } = await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
+  await page.getByLabel('Heading text').fill('Unsaved page-management guard test');
+
+  await openStudioTool(page, 'Pages');
+  await expect(page.getByRole('button', { name: 'Open page About' })).toBeVisible();
+  const aboutRow = page.locator('.avio-native-page-row').nth(1);
+  await expect(aboutRow).toContainText('About');
+  const makeHomepage = aboutRow.locator('button[title="Make homepage"]');
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+  await expect(makeHomepage).toBeEnabled();
+  await makeHomepage.click();
+  await expect(page.getByText('Save your current page before changing the homepage.')).toBeVisible();
+  expect(requests.filter((request) => request.method === 'POST' && request.path.endsWith('/homepage'))).toHaveLength(0);
+
+  await aboutRow.locator('button[title="Move up"]').click();
+  await expect(page.getByText('Save your current page before reordering pages.')).toBeVisible();
+  expect(requests.filter((request) => request.method === 'POST' && request.path.endsWith('/pages/reorder'))).toHaveLength(0);
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('All changes saved')).toBeVisible();
+  await aboutRow.locator('button[title="Make homepage"]').click();
+  await expect(page.getByText('Homepage updated')).toBeVisible();
+  await aboutRow.locator('button[title="Move up"]').click();
+  await expect(page.getByText('Page order updated')).toBeVisible();
+
+  expect(getPages()[0].id).toBe(ids.about);
+  expect(getPages()[0].is_homepage).toBe(true);
+});
+
 test('native workspace keeps utility tools and contextual inspector reachable on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await installWebsiteStudioMocks(page);

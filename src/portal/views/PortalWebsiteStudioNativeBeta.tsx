@@ -642,10 +642,12 @@ export function PortalWebsiteStudioNativeBeta() {
   };
 
   const setHomepage = async (pageId: string) => {
-    if (!site || saving || hasChanges) {
-      if (hasChanges) setErrorMessage('Save your current page before changing the homepage.');
+    const dirty = dirtyRef.current || hasChanges;
+    if (!site || saving || savingRef.current || dirty) {
+      if (dirty) setErrorMessage('Save your current page before changing the homepage.');
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     setErrorMessage('');
     try {
@@ -659,13 +661,15 @@ export function PortalWebsiteStudioNativeBeta() {
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Unable to change the homepage.');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
 
   const movePage = async (pageId: string, direction: 'up' | 'down') => {
-    if (!site || saving || hasChanges) {
-      if (hasChanges) setErrorMessage('Save your current page before reordering pages.');
+    const dirty = dirtyRef.current || hasChanges;
+    if (!site || saving || savingRef.current || dirty) {
+      if (dirty) setErrorMessage('Save your current page before reordering pages.');
       return;
     }
     const currentIndex = pages.findIndex((item) => item.id === pageId);
@@ -674,6 +678,7 @@ export function PortalWebsiteStudioNativeBeta() {
     const reordered = [...pages];
     const [moved] = reordered.splice(currentIndex, 1);
     reordered.splice(targetIndex, 0, moved);
+    savingRef.current = true;
     setSaving(true);
     setErrorMessage('');
     try {
@@ -686,6 +691,7 @@ export function PortalWebsiteStudioNativeBeta() {
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Unable to reorder pages.');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
