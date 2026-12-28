@@ -1,4 +1,4 @@
-import type { AvioAsset, AvioPageDocument, AvioSiteManifest } from './types';
+import type { AvioAsset, AvioNode, AvioPageDocument, AvioSiteManifest } from './types';
 
 export const AVIO_ASSET_MAX_BYTES = 20 * 1024 * 1024;
 export const AVIO_ASSET_ALLOWED_MIME_TYPES = [

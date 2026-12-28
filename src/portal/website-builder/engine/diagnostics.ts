@@ -87,7 +87,8 @@ export function analyzeAvioAccessibility(document: AvioPageDocument): AvioStudio
 
     if (node.type === 'Gallery' && Array.isArray(node.props.images)) {
       node.props.images.forEach((item, index) => {
-        if (!item || typeof item !== 'object' || typeof (item as Record<string, unknown>).alt !== 'string' || !(item as Record<string, unknown>).alt?.toString().trim()) {
+        const alt = item && typeof item === 'object' ? (item as Record<string, unknown>).alt : '';
+        if (typeof alt !== 'string' || !alt.trim()) {
           issues.push({
             id: 'gallery-image-alt:' + node.id + ':' + index,
             category: 'accessibility',
