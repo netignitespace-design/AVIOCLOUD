@@ -698,6 +698,38 @@ test('canvas insertion points open a section picker and insert a blank section i
 });
 
 
+
+test('keeps layers hidden by default and allows collapsing layer branches', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+  await expect(page.locator('.avio-native-left-panel')).not.toHaveClass(/is-open/);
+
+  await openStudioTool(page, 'Layers');
+  const collapse = page.locator('.avio-native-layer-collapse').first();
+  await expect(collapse).toHaveAttribute('aria-expanded', 'true');
+  await collapse.click();
+  await expect(collapse).toHaveAttribute('aria-expanded', 'false');
+  await collapse.click();
+  await expect(collapse).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('opens accessibility, design assistant and performance review panels', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+
+  await openStudioTool(page, 'Accessibility');
+  await expect(page.getByRole('heading', { name: 'Accessibility' })).toBeVisible();
+  await expect(page.getByText(/automated checks are helpful indicators/i)).toBeVisible();
+
+  await openStudioTool(page, 'Design assistant');
+  await expect(page.getByRole('heading', { name: 'Design assistant' })).toBeVisible();
+  await expect(page.getByText(/nothing changes unless you choose/i)).toBeVisible();
+
+  await openStudioTool(page, 'Performance');
+  await expect(page.getByRole('heading', { name: 'Performance' })).toBeVisible();
+  await expect(page.getByText(/not a live Lighthouse score/i)).toBeVisible();
+});
+
 test('creates responsive row and column layouts from the section insertion control', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
