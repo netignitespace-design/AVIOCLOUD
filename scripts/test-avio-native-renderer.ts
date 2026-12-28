@@ -93,6 +93,23 @@ assert.ok(contentModuleMarkup.includes('Make the next move'), 'Call to action mo
 assert.ok(contentModuleMarkup.includes('href="#contact"'), 'Call to action modules must preserve safe button destinations.');
 assert.ok(contentModuleMarkup.includes('Alex Morgan'), 'Testimonials must render customer attribution.');
 assert.ok(contentModuleMarkup.includes('<blockquote>'), 'Testimonials must use semantic blockquote markup.');
+const accordionNode = node('Accordion', 'accordion', { items: [{ title: 'Can I change plans?', body: 'Yes, at any time.' }], singleOpen: true });
+const pricingNode = node('PricingTable', 'pricing', { title: 'Growth', price: 'R 1,499', billingPeriod: 'per month', features: ['More pages', 'Priority support'], buttonLabel: 'Choose Growth', buttonUrl: '#plans', featured: true, badgeText: 'Recommended' });
+const businessModulesDocument = {
+  ...document,
+  nodes: {
+    ...document.nodes,
+    [rootId]: { ...document.nodes[rootId], slots: { content: ['section', 'cta', 'testimonial', 'accordion', 'pricing'] } },
+    accordion: accordionNode,
+    pricing: pricingNode,
+  },
+};
+const businessModulesMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: businessModulesDocument }));
+assert.ok(businessModulesMarkup.includes('<details'), 'Accordion modules must use native accessible disclosure elements.');
+assert.ok(businessModulesMarkup.includes('Can I change plans?'), 'Accordion question titles must render.');
+assert.ok(businessModulesMarkup.includes('R 1,499'), 'Pricing tables must render their price.');
+assert.ok(businessModulesMarkup.includes('Priority support'), 'Pricing tables must render their feature list.');
+assert.ok(businessModulesMarkup.includes('Recommended'), 'Featured pricing tables must render their badge.');
 const hoverButtonDocument = {
   ...document,
   nodes: {

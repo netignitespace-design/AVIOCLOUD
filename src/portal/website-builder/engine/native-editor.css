@@ -2100,6 +2100,114 @@ html.light .avio-native-canvas-scroll {
   color: var(--avio-button-default-color);
 }
 
+.avio-native-accordion {
+  display: grid;
+  gap: 10px;
+}
+
+.avio-native-accordion__item {
+  overflow: hidden;
+  border: 1px solid var(--avio-color-border, #dbe3ec);
+  border-radius: 12px;
+  background: var(--avio-color-surface, #ffffff);
+}
+
+.avio-native-accordion__item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+
+.avio-native-accordion__item summary::-webkit-details-marker {
+  display: none;
+}
+
+.avio-native-accordion__item summary::after {
+  content: '+';
+  flex: 0 0 auto;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.avio-native-accordion__item[open] summary::after {
+  content: '−';
+}
+
+.avio-native-accordion__body {
+  padding: 0 18px 18px;
+  color: var(--avio-color-muted, #526174);
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.avio-native-pricing-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 420px;
+  padding: 28px;
+  border: 1px solid var(--avio-color-border, #dbe3ec);
+  border-radius: 18px;
+  background: var(--avio-color-surface, #ffffff);
+}
+
+.avio-native-pricing-card--featured {
+  border-color: var(--avio-color-primary, #172438);
+  box-shadow: 0 14px 36px rgba(23, 36, 56, 0.12);
+}
+
+.avio-native-pricing-card__badge {
+  align-self: flex-start;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--avio-color-primary, #172438);
+  color: var(--avio-color-on-primary, #ffffff);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.avio-native-pricing-card h3,
+.avio-native-pricing-card p {
+  margin: 0;
+}
+
+.avio-native-pricing-card__price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.avio-native-pricing-card__price strong {
+  font-size: 34px;
+  line-height: 1.1;
+}
+
+.avio-native-pricing-card__price span,
+.avio-native-pricing-card__description {
+  color: var(--avio-color-muted, #64748b);
+  font-size: 13px;
+}
+
+.avio-native-pricing-card ul {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.55;
+}
+
+.avio-native-pricing-card .avio-native-button {
+  align-self: flex-start;
+  margin-top: auto;
+}
+
 .avio-native-gallery {
   display: grid;
   grid-template-columns: repeat(var(--avio-gallery-columns, 3), minmax(0, 1fr));

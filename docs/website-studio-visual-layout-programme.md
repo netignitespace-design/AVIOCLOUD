@@ -212,3 +212,12 @@ The responsive Gallery module is now implemented in the registry, renderer, insp
 ## Regression and browser validation
 
 A dedicated `test:website-studio` script now runs the eight Website Studio unit/regression groups. All eight passed in a temporary Vercel build. A focused `test:e2e:website-studio` command is also available. The 21-test Playwright run was attempted, but Chromium could not start in Vercel's build image because required OS libraries are missing and that image has no `apt-get`; browser-level results remain unverified. The normal build command has been restored to `tsc --noEmit && vite build`.
+
+
+## Follow-up implementation batch — Accordion and Pricing table modules
+
+The Content blocks panel now includes:
+- **Accordion:** up to 20 editable question/answer items, with native details/summary disclosure semantics and an optional single-open mode.
+- **Pricing table:** plan title, editable price and billing period, description, feature list, button destination, and optional featured badge.
+
+Both use the existing document registry and inspector; destinations use the existing safe-URL validation. Renderer regression assertions cover native disclosure markup and pricing content.

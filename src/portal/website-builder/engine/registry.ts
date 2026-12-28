@@ -1,7 +1,7 @@
 import type { AvioComponentDefinition, AvioComponentRegistry, JsonObject } from './types';
 
 const noSlots = {} as const;
-const anyContent = ['Section', 'Container', 'Row', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'CallToAction', 'Testimonial', 'Gallery', 'ContactForm', 'Image', 'Spacer', 'Divider', 'Navigation', 'Footer', 'Progress', 'VideoEmbed', 'MapEmbed'] as const;
+const anyContent = ['Section', 'Container', 'Row', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'CallToAction', 'Testimonial', 'Gallery', 'Accordion', 'PricingTable', 'ContactForm', 'Image', 'Spacer', 'Divider', 'Navigation', 'Footer', 'Progress', 'VideoEmbed', 'MapEmbed'] as const;
 
 const isString = (value: unknown): value is string => typeof value === 'string';
 const isSafeCssValue = (value: unknown): boolean =>
@@ -274,6 +274,46 @@ export const avioComponentRegistry: AvioComponentRegistry = {
       columns: (value) => typeof value === 'number' && Number.isInteger(value) && [2, 3, 4].includes(value),
       gap: (value) => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 48,
       aspectRatio: (value) => isOneOf(value, ['auto', '1/1', '4/3', '16/9']),
+    }),
+  }),
+  Accordion: component({
+    type: 'Accordion',
+    version: 1,
+    label: 'Accordion',
+    category: 'content',
+    description: 'Accessible expandable question and answer panels.',
+    defaultProps: { items: [{ title: 'What is included?', body: 'Describe the main details here.' }, { title: 'How do I get started?', body: 'Explain the next step here.' }], singleOpen: false },
+    slots: noSlots,
+    validateProps: propsValidator([], {
+      items: (value) => Array.isArray(value) && value.length <= 20 && value.every((item) =>
+        Boolean(item && typeof item === 'object'
+          && typeof (item as Record<string, unknown>).title === 'string'
+          && String((item as Record<string, unknown>).title).trim().length > 0
+          && String((item as Record<string, unknown>).title).length <= 240
+          && typeof (item as Record<string, unknown>).body === 'string'
+          && String((item as Record<string, unknown>).body).length <= 3000),
+      ),
+      singleOpen: isBoolean,
+    }),
+  }),
+  PricingTable: component({
+    type: 'PricingTable',
+    version: 1,
+    label: 'Pricing table',
+    category: 'content',
+    description: 'A plan card with price, features and a clear action.',
+    defaultProps: { title: 'Starter plan', price: 'R 999', billingPeriod: 'per month', description: 'A good starting point for growing teams.', features: ['Core features', 'Email support', 'Easy setup'], buttonLabel: 'Choose plan', buttonUrl: '#contact', featured: false, badgeText: 'Popular' },
+    slots: noSlots,
+    validateProps: propsValidator(['title', 'price'], {
+      title: isString,
+      price: isString,
+      billingPeriod: isString,
+      description: isString,
+      features: (value) => Array.isArray(value) && value.length <= 20 && value.every((item) => typeof item === 'string' && item.length <= 240),
+      buttonLabel: isString,
+      buttonUrl: isSafeUrlOrEmpty,
+      featured: isBoolean,
+      badgeText: isString,
     }),
   }),
   ContactForm: component({

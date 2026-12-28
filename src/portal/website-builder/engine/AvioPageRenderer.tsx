@@ -301,6 +301,47 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       if (!href) return <span {...common} style={buttonStyle} className={`avio-native-button avio-native-button--${variant}`}>{label}</span>;
       return <a {...common} style={buttonStyle} className={`avio-native-button avio-native-button--${variant}`} href={href}>{label}</a>;
     }
+    case 'Accordion': {
+      const items = Array.isArray(node.props.items) ? node.props.items : [];
+      const singleOpen = node.props.singleOpen === true;
+      return (
+        <div {...common} className="avio-native-accordion">
+          {items.map((item, index) => {
+            if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+            const title = typeof item.title === 'string' ? item.title : '';
+            const body = typeof item.body === 'string' ? item.body : '';
+            if (!title.trim()) return null;
+            return (
+              <details key={node.id + '-' + index} name={singleOpen ? 'avio-accordion-' + node.id : undefined} className="avio-native-accordion__item">
+                <summary>{title}</summary>
+                <div className="avio-native-accordion__body">{body}</div>
+              </details>
+            );
+          })}
+        </div>
+      );
+    }
+    case 'PricingTable': {
+      const title = stringProp(node, 'title', 'Starter plan');
+      const price = stringProp(node, 'price', 'R 999');
+      const billingPeriod = stringProp(node, 'billingPeriod');
+      const description = stringProp(node, 'description');
+      const features = Array.isArray(node.props.features) ? node.props.features.filter((item): item is string => typeof item === 'string') : [];
+      const buttonLabel = stringProp(node, 'buttonLabel', 'Choose plan');
+      const buttonUrl = safeUrl(node.props.buttonUrl);
+      const featured = node.props.featured === true;
+      const badgeText = stringProp(node, 'badgeText', 'Popular');
+      return (
+        <article {...common} className={`avio-native-pricing-card${featured ? ' avio-native-pricing-card--featured' : ''}`} aria-labelledby={'avio-pricing-' + node.id}>
+          {featured && badgeText && <span className="avio-native-pricing-card__badge">{badgeText}</span>}
+          <h3 id={'avio-pricing-' + node.id}>{title}</h3>
+          <p className="avio-native-pricing-card__price"><strong>{price}</strong>{billingPeriod && <span>{billingPeriod}</span>}</p>
+          {description && <p className="avio-native-pricing-card__description">{description}</p>}
+          <ul>{features.map((feature, index) => <li key={node.id + '-feature-' + index}>{feature}</li>)}</ul>
+          {buttonLabel && buttonUrl && <a className="avio-native-button avio-native-button--primary" href={buttonUrl}>{buttonLabel}</a>}
+        </article>
+      );
+    }
     case 'Gallery': {
       const images = Array.isArray(node.props.images) ? node.props.images : [];
       const columns = [2, 3, 4].includes(Number(node.props.columns)) ? Number(node.props.columns) : 3;

@@ -1873,7 +1873,7 @@ export function AvioNativeEditor({
                   <h3>Structure</h3>
                   {['Section', 'Container', 'Row', 'Column', 'Stack', 'Grid', 'Flex', 'Spacer', 'Divider'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
                   <h3>Content</h3>
-                  {['Heading', 'RichText', 'Button', 'CallToAction', 'Testimonial', 'Gallery', 'ContactForm', 'Image', 'Progress', 'VideoEmbed', 'MapEmbed'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
+                  {['Heading', 'RichText', 'Button', 'CallToAction', 'Testimonial', 'Gallery', 'Accordion', 'PricingTable', 'ContactForm', 'Image', 'Progress', 'VideoEmbed', 'MapEmbed'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
                 </div>
               </>
             )}
@@ -2504,6 +2504,32 @@ export function AvioNativeEditor({
                   <label className="avio-native-field"><span>Alignment</span><select value={String(selectedNode.props.align ?? 'center')} onChange={(event) => updateProp('align', event.target.value)}><option value="left">Left</option><option value="center">Centre</option></select></label>
                   <ColorControl label="Background" value={String(selectedNode.props.background ?? '#f3f6fa')} onChange={(value) => updateProp('background', value)} />
                   <ColorControl label="Text colour" value={String(selectedNode.props.textColor ?? '#172438')} onChange={(value) => updateProp('textColor', value)} />
+                </>
+              )}
+              {selectedNode.type === 'Accordion' && (
+                <>
+                  <label className="avio-native-field"><span>Open one at a time</span><select value={String(selectedNode.props.singleOpen ?? false)} onChange={(event) => updateProp('singleOpen', event.target.value === 'true')}><option value="false">Allow multiple open</option><option value="true">Only one open</option></select></label>
+                  {Array.isArray(selectedNode.props.items) && (selectedNode.props.items as Array<{title: string; body: string}>).map((item, index, items) => (
+                    <div className="avio-native-accordion-editor-item" key={index}>
+                      <label className="avio-native-field"><span>Question {index + 1}</span><input value={item.title ?? ''} onChange={(event) => updateProp('items', items.map((entry, itemIndex) => itemIndex === index ? { ...entry, title: event.target.value } : entry))} /></label>
+                      <label className="avio-native-field"><span>Answer</span><textarea rows={3} value={item.body ?? ''} onChange={(event) => updateProp('items', items.map((entry, itemIndex) => itemIndex === index ? { ...entry, body: event.target.value } : entry))} /></label>
+                      <button type="button" className="avio-native-reset-style" onClick={() => updateProp('items', items.filter((_, itemIndex) => itemIndex !== index))}>Remove question</button>
+                    </div>
+                  ))}
+                  <button type="button" className="avio-native-site-part" onClick={() => updateProp('items', [...(Array.isArray(selectedNode.props.items) ? selectedNode.props.items as Array<{title: string; body: string}> : []), { title: 'New question', body: 'Add an answer.' }])}>＋ Add question</button>
+                </>
+              )}
+              {selectedNode.type === 'PricingTable' && (
+                <>
+                  <label className="avio-native-field"><span>Plan name</span><input value={String(selectedNode.props.title ?? '')} onChange={(event) => updateProp('title', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Price</span><input value={String(selectedNode.props.price ?? '')} onChange={(event) => updateProp('price', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Billing period</span><input value={String(selectedNode.props.billingPeriod ?? '')} onChange={(event) => updateProp('billingPeriod', event.target.value)} placeholder="per month, once-off, per year" /></label>
+                  <label className="avio-native-field"><span>Description</span><textarea rows={2} value={String(selectedNode.props.description ?? '')} onChange={(event) => updateProp('description', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Features (one per line)</span><textarea rows={5} value={Array.isArray(selectedNode.props.features) ? (selectedNode.props.features as string[]).join('\n') : ''} onChange={(event) => updateProp('features', event.target.value.split('\n').slice(0, 20))} /></label>
+                  <label className="avio-native-field"><span>Button label</span><input value={String(selectedNode.props.buttonLabel ?? '')} onChange={(event) => updateProp('buttonLabel', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Button destination</span><input value={String(selectedNode.props.buttonUrl ?? '')} onChange={(event) => updateProp('buttonUrl', event.target.value)} placeholder="/page, #section, mailto:, tel:, https://" /></label>
+                  <label className="avio-native-field"><span>Featured plan</span><select value={String(selectedNode.props.featured ?? false)} onChange={(event) => updateProp('featured', event.target.value === 'true')}><option value="false">No</option><option value="true">Yes</option></select></label>
+                  {selectedNode.props.featured === true && <label className="avio-native-field"><span>Badge text</span><input value={String(selectedNode.props.badgeText ?? 'Popular')} onChange={(event) => updateProp('badgeText', event.target.value)} /></label>}
                 </>
               )}
               {selectedNode.type === 'Gallery' && (
