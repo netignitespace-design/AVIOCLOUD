@@ -720,6 +720,11 @@ test('creates responsive row and column layouts from the section insertion contr
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(row).toHaveCSS('flex-direction', 'column');
   await expect(row.locator('.avio-native-column').first()).toHaveCSS('width', '100%');
+
+  await openStudioTool(page, 'Layers');
+  await page.getByRole('button', { name: 'Select layer Two equal columns' }).click();
+  await page.getByRole('button', { name: 'Add column' }).click();
+  await expect(row.locator(':scope > .avio-native-column')).toHaveCount(3);
 });
 
 test('native inspector exposes editable properties for layout and content components', async ({ page }) => {
