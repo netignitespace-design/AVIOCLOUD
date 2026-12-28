@@ -3560,3 +3560,14 @@ The 28 December read-only source audit confirmed the native AVIO document engine
 - Grouped style reuse actions separately from element copy/duplicate/delete to keep the inspector controls legible.
 
 **Validation:** The preview build for the preceding source batch reached READY. The current style-reuse changes require a fresh preview build. GitHub Actions remains unable to expose job steps/logs, so browser tests are not yet verified.
+
+
+### Follow-up implementation batch — layer reordering
+
+- Added drag handles to movable entries in the Layers navigator.
+- Dropping in a compatible container inserts the element into that container; dropping near the top or bottom of a layer reorders it before or after that layer.
+- Locked nodes and the page root are not draggable; existing command validation still enforces slot compatibility, lock rules and cycle prevention.
+- Added Playwright coverage for reordering sections from the Layers navigator.
+- Touch users retain the inspector's Move up, Move down and Move into controls.
+
+**Validation:** Vercel preview for the latest source commit is building; TypeScript completed and Vite bundling is in progress. GitHub Actions CI again failed before exposing any steps or logs, so Playwright remains unverified.
