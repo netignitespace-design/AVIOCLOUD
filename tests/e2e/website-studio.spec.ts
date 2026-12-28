@@ -341,6 +341,28 @@ async function openStudioTool(page: Page, label: string) {
 }
 
 test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
+  test('applies section and container sizing properties to the rendered layout', async ({ page }) => {
+    await installWebsiteStudioMocks(page);
+    await page.goto('/portal/website/studio/native-lab');
+    await expect(page.locator('.avio-native-editor')).toBeVisible();
+
+    await openStudioTool(page, 'Content blocks');
+    await page.locator('.avio-native-add-groups button').filter({ hasText: 'Section' }).click();
+    const section = page.locator('.avio-native-canvas-scroll .avio-native-section').last();
+    await expect(page.getByLabel('Section background')).toBeVisible();
+    await page.getByLabel('Section background').fill('#0f172a');
+    await page.getByLabel('Content width').fill('960px');
+    await expect(section).toHaveCSS('background-color', 'rgb(15, 23, 42)');
+    await expect(section.locator('.avio-native-section__inner')).toHaveCSS('max-width', '960px');
+
+    await openStudioTool(page, 'Content blocks');
+    await page.locator('.avio-native-add-groups button').filter({ hasText: 'Container' }).click();
+    const container = page.locator('.avio-native-canvas-scroll .avio-native-container').last();
+    await expect(page.getByLabel('Maximum content width')).toBeVisible();
+    await page.getByLabel('Maximum content width').fill('720px');
+    await expect(container).toHaveCSS('max-width', '720px');
+  });
+
   test('renders draft contact forms without a submit-capable form element', async ({ page }) => {
     const { requests } = await installWebsiteStudioMocks(page);
     await page.goto('/portal/website/studio/native-lab');

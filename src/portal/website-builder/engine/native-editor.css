@@ -2957,3 +2957,8 @@ html.light .avio-native-section-template-grid > button {
 
 .avio-native-contact-form__preview-note{margin:8px 0 0;font-size:11px;color:#64748b;}
 .avio-native-contact-form button:disabled{opacity:.55;cursor:not-allowed;}
+
+
+.avio-native-section{width:100%;min-width:0;}
+.avio-native-section__inner{width:100%;min-width:0;margin-inline:auto;}
+.avio-native-container{width:100%;min-width:0;margin-inline:auto;}
