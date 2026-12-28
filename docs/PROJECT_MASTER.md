@@ -3481,3 +3481,15 @@ Playwright coverage now checks that all page layouts, section templates and comp
 - Contact form is directly insertable from the Content blocks panel, rather than being available only through prebuilt section templates.
 - The inspector explains how to create a target and link to it. Browser coverage verifies a button anchor points to an actual section ID.
 - Anchor IDs are optional on Section and Container and do not require a document schema version or database migration.
+
+
+
+## Website Studio layout style precedence — 28 December 2026
+
+**Workstream:** WEB-09 — Make advanced layout controls effective on Grid, Stack and Flex  
+**Implementation branch:** `fix/website-studio-layout-style-overrides-2026-12-28`
+
+- Grid, Stack and Flex renderers now honor base style overrides before falling back to component defaults. Advanced grid-template columns, flex direction/wrapping, alignment, display and gap controls therefore affect the actual canvas and published renderer output.
+- Grid exposes its component-level gap setting alongside the existing column-count control.
+- Browser coverage verifies Grid gap, advanced grid columns and Flex direction by inspecting computed layout styles.
+- No schema version, database migration, production data or provider configuration change is required. This is a source-only follow-on branch stacked on PR #133 and requires its own exact-head CI before release consideration.
