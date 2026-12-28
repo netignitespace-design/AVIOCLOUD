@@ -916,6 +916,7 @@ test('reorders sections by dragging them in the collapsible Layers navigator', a
   await page.goto('/portal/website/studio/native-lab');
 
   await openStudioTool(page, 'Content blocks');
+  await expect(page.locator('.avio-native-add-groups')).toContainText('Navigation link');
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Section' }).click();
   const sections = page.locator('.avio-native-canvas-scroll .avio-native-section');
   await expect(sections).toHaveCount(2);
@@ -1026,6 +1027,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await headerSection.hover({ position: { x: 4, y: 4 } });
   await page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Delete element' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section')).toHaveCount(0);
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation__brand')).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section')).toHaveCount(1);
   await page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-layout-insert').click();
