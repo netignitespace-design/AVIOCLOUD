@@ -538,6 +538,8 @@ test('native inspector exposes editable properties for layout and content compon
   await page.getByRole('textbox', { name: 'Grid columns', exact: true }).fill('repeat(2, minmax(0, 1fr))');
   await expect.poll(() => grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(2);
 
+  await openStudioTool(page, 'Layers');
+  await page.getByRole('button', { name: 'Select layer Container' }).click();
   await addBlock('Flex');
   await expect(page.getByLabel('Direction')).toBeVisible();
   await expect(page.getByPlaceholder('row or column')).toBeVisible();
