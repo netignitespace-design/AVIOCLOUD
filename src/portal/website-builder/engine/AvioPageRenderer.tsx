@@ -590,7 +590,7 @@ type NodeViewProps = {
   onInlineEditCommit?: AvioPageRendererProps['onInlineEditCommit'];
   onInlineEditCancel?: AvioPageRendererProps['onInlineEditCancel'];
   interactive?: boolean;
-  dropTarget?: { nodeId: string; position: 'inside' | 'before' | 'after'; axis?: 'horizontal' | 'vertical' } | null;
+  dropTarget?: { nodeId: string; position: 'inside' | 'before' | 'after'; axis?: 'horizontal' | 'vertical'; allowed: boolean } | null;
   onInsertSectionAt?: (index: number) => void;
   onInsertRowAt?: (sectionId: string) => void;
   onResizeColumn?: AvioPageRendererProps['onResizeColumn'];
