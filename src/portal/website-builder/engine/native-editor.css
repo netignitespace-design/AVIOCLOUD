@@ -3008,3 +3008,25 @@ html.light .avio-native-section-template-grid > button {
 .avio-native-css-length-control .avio-native-range-inputs input[type=text]{width:100%;}
 
 @media(hover:none){.avio-native-section-insert,.avio-native-layout-insert{opacity:.8;}}
+
+
+.avio-native-layer-collapse,.avio-native-layer-collapse-placeholder{flex:0 0 22px;width:22px;height:26px;display:grid;place-items:center;border:0;border-radius:5px;background:transparent;color:var(--avio-studio-muted);font-size:14px;cursor:pointer;}
+.avio-native-layer-collapse:hover,.avio-native-layer-collapse:focus-visible{background:var(--avio-studio-hover);color:var(--avio-studio-text);outline:1px solid var(--avio-studio-accent-border);}
+.avio-native-block-search{margin:10px 0 14px;}
+.avio-native-diagnostics-panel{display:grid;gap:12px;padding-bottom:20px;}
+.avio-native-diagnostics-summary{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:4px 8px;padding:14px;border:1px solid var(--avio-studio-border);border-radius:10px;background:var(--avio-studio-panel);}
+.avio-native-diagnostics-summary strong{font-size:26px;line-height:1.1;font-weight:700;color:var(--avio-studio-text);}
+.avio-native-diagnostics-summary span{font-size:12px;color:var(--avio-studio-text);font-weight:600;}
+.avio-native-diagnostics-summary small{grid-column:1/-1;color:var(--avio-studio-muted);font-size:10px;}
+.avio-native-diagnostic-card{display:grid;gap:8px;padding:12px;border:1px solid var(--avio-studio-border);border-radius:10px;background:var(--avio-studio-panel);}
+.avio-native-diagnostic-card>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.avio-native-diagnostic-card>div>span{padding:3px 6px;border-radius:5px;background:var(--avio-studio-hover);color:var(--avio-studio-muted);font-size:9px;text-transform:uppercase;letter-spacing:.06em;}
+.avio-native-diagnostic-card strong{font-size:12px;color:var(--avio-studio-text);}
+.avio-native-diagnostic-card p{margin:0;color:var(--avio-studio-muted);font-size:11px;line-height:1.5;}
+.avio-native-diagnostic-card button{justify-self:start;padding:6px 10px;border:1px solid var(--avio-studio-border-strong);border-radius:7px;background:transparent;color:var(--avio-studio-text);font-size:10px;font-weight:600;cursor:pointer;}
+.avio-native-diagnostic-card button:hover{border-color:var(--avio-studio-accent-border);background:var(--avio-studio-hover);}
+.avio-native-diagnostic-card.is-high{border-left:3px solid #e35d5d;}
+.avio-native-diagnostic-card.is-medium{border-left:3px solid #d69a39;}
+.avio-native-diagnostic-card.is-low{border-left:3px solid #6c91cf;}
+.avio-native-diagnostic-card.is-info{border-left:3px solid var(--avio-studio-border-strong);}
+.avio-native-diagnostics-footnote{color:var(--avio-studio-muted);font-size:10px;line-height:1.5;}
