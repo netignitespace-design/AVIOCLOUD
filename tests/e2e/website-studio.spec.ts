@@ -699,11 +699,20 @@ test('native inspector exposes editable properties for layout and content compon
   await expect(page.getByLabel('Section background', { exact: true })).toHaveValue('#2563EB');
   await page.getByLabel('Section background', { exact: true }).fill('#f7f8fa');
   await expect(page.getByLabel('Section background color picker')).toHaveValue('#f7f8fa');
-  await page.getByLabel('Content width').fill('1120px');
+  const sectionWidth = page.getByRole('textbox', { name: 'Content width' });
+  const sectionWidthSlider = page.getByRole('slider', { name: 'Content width slider' });
+  await setRangeValue(sectionWidthSlider, '1120');
+  await expect(sectionWidth).toHaveValue('1120px');
+  await sectionWidth.fill('90%');
+  await expect(sectionWidthSlider).toHaveValue('0');
 
   await addBlock('Container');
   await expect(page.getByLabel('Maximum content width')).toBeVisible();
-  await page.getByLabel('Maximum content width').fill('1080px');
+  const containerWidth = page.getByRole('textbox', { name: 'Maximum content width' });
+  const containerWidthSlider = page.getByRole('slider', { name: 'Maximum content width slider' });
+  await setRangeValue(containerWidthSlider, '1080');
+  await expect(containerWidth).toHaveValue('1080px');
+  await containerWidth.fill('72rem');
 
   await addBlock('Spacer');
   const spacerSize = page.getByRole('spinbutton', { name: 'Spacer size (px)' });
@@ -715,6 +724,10 @@ test('native inspector exposes editable properties for layout and content compon
   await expect(spacerSlider).toHaveValue('64');
 
   await addBlock('Divider');
+  await expect(page.getByLabel('Divider colour')).toBeVisible();
+  await expect(page.getByLabel('Divider colour color picker')).toBeVisible();
+  await page.getByLabel('Divider colour', { exact: true }).fill('#334455');
+  await expect(page.getByLabel('Divider colour color picker')).toHaveValue('#334455');
   await expect(page.getByLabel('Divider thickness (px)')).toHaveValue('1');
   await page.getByLabel('Divider thickness (px)').fill('3');
 
@@ -722,7 +735,13 @@ test('native inspector exposes editable properties for layout and content compon
   await expect(page.getByLabel('Progress value (%)')).toHaveValue('75');
   await page.getByLabel('Progress label').fill('Project completion');
   await page.getByLabel('Progress value (%)').fill('60');
-  await page.getByLabel('Progress colour').fill('#123456');
+  await expect(page.getByLabel('Progress colour color picker')).toBeVisible();
+  await page.getByLabel('Progress colour', { exact: true }).fill('#123456');
+  await expect(page.getByLabel('Progress colour color picker')).toHaveValue('#123456');
+  const progressThickness = page.getByRole('spinbutton', { name: 'Progress thickness (px)' });
+  const progressThicknessSlider = page.getByRole('slider', { name: 'Progress thickness (px) slider' });
+  await setRangeValue(progressThicknessSlider, '12');
+  await expect(progressThickness).toHaveValue('12');
 
   await addBlock('Video');
   await expect(page.getByLabel('YouTube or Vimeo embed URL')).toHaveValue('');
