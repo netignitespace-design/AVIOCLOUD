@@ -480,6 +480,7 @@ test('homepage and page-order actions refuse unsaved changes and run after save'
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
   await page.getByLabel('Heading text').fill('Unsaved page-management guard test');
 
+  console.log('PAGE_FIXTURE_DEBUG', JSON.stringify(getPages().map((item) => ({ id: item.id, title: item.title, homepage: item.is_homepage }))));
   await openStudioTool(page, 'Pages');
   const pageRowDebug = await page.locator('.avio-native-page-row').evaluateAll((rows) => rows.map((row) => ({ text: row.textContent, buttons: Array.from(row.querySelectorAll('button')).map((button) => ({ title: button.title, ariaLabel: button.getAttribute('aria-label'), disabled: (button as HTMLButtonElement).disabled })) })));
   console.log('STUDIO_PAGE_ROW_DEBUG', JSON.stringify(pageRowDebug));
