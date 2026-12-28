@@ -10,16 +10,19 @@ const isSafeCssValue = (value: unknown): boolean =>
   !value.includes('\\') &&
   !/[;{}<>\u0000-\u001f\u007f]/.test(value) &&
   !/url\s*\(|expression\s*\(|javascript\s*:|@import|<\/style/i.test(value);
-const isSafeUrl = (value: unknown): boolean => {
+export const isSafeAvioLinkDestination = (value: unknown): value is string => {
   if (typeof value !== 'string' || value.trim() === '' || /[\u0000-\u001f\u007f]/.test(value)) return false;
   const url = value.trim();
   if (url.startsWith('//') || url.includes(String.fromCharCode(92))) return false;
   if (url.startsWith('https://') || url.startsWith('http://') || url.startsWith('mailto:') || url.startsWith('tel:') || url.startsWith('/') || url.startsWith('#')) return true;
   return !url.includes(':');
 };
+const isSafeUrl = isSafeAvioLinkDestination;
 
 const isSafeUrlOrEmpty = (value: unknown): boolean => value === '' || isSafeUrl(value);
-const isSafeAnchorId = (value: unknown): boolean => value === '' || (typeof value === 'string' && /^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(value));
+export const isSafeAvioAnchorId = (value: unknown): value is string =>
+  typeof value === 'string' && (value === '' || /^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(value));
+const isSafeAnchorId = isSafeAvioAnchorId;
 
 function isSafeVideoEmbedUrl(value: string): boolean {
   try {
@@ -225,6 +228,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
       submitLabel: 'Send enquiry',
       serviceLabel: 'Website enquiry',
       endpoint: 'https://aviocloud.space/api/website-builder/enquiries',
+      anchorId: 'contact',
       fields: [
         { name: 'fullName', label: 'Full name', type: 'text', required: true },
         { name: 'email', label: 'Email address', type: 'email', required: true },
@@ -242,6 +246,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
         submitLabel: isString,
         serviceLabel: isString,
         endpoint: (value) => value === 'https://aviocloud.space/api/website-enquiries' || value === '/api/website-enquiries' || value === 'https://aviocloud.space/api/website-builder/enquiries' || value === '/api/website-builder/enquiries',
+        anchorId: isSafeAnchorId,
       })(props);
       const allowedTypes = ['text', 'email', 'tel', 'number', 'textarea', 'select'];
       if (!Array.isArray(props.fields) || props.fields.length < 3 || props.fields.length > 16) {
