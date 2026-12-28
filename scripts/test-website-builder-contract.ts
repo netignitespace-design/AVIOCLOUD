@@ -155,6 +155,7 @@ assert.ok(nativeEditor.includes('if (latestSnapshot === savedSnapshot)') && nati
 assert.ok(nativeEditor.includes('evaluateAvioLocalDraftRecovery'));
 assert.ok(nativeEditor.includes('AvioSiteRenderer'));
 assert.ok(nativeEditor.includes('editablePartNodes'), 'Legacy global parts must be normalized with newly declared slots before entering the shared editor.');
+assert.ok(nativeEditor.includes('globalPartEditingKind && selectedId === document.rootNodeId') && nativeEditor.includes('(globalPartEditingKind && selectedNode.id === document.rootNodeId)'), 'The temporary page wrapper must never accept sibling insertions or pasted content during global-part editing.');
 assert.ok(nativeEditor.includes('onMoveNode={handleMoveNode}') && nativeEditor.includes('onInsertComponent={handleInsertComponent}'), 'Global parts must use the shared move and insert command handlers.');
 assert.ok(registry.includes("Navigation: component({") && registry.includes("Footer: component({"));
 assert.ok((registry.match(/slots: \{ content: \{ label: 'Content'/g) ?? []).length >= 2, 'Navigation and Footer must expose nested content slots.');
