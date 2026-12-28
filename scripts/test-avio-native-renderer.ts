@@ -116,6 +116,8 @@ const themeTokenMarkup = renderToStaticMarkup(React.createElement(AvioPageRender
 assert.ok(themeTokenMarkup.includes('var(--avio-color-primary)'), 'Element styles must preserve references to global site colour variables.');
 assert.ok(themeTokenMarkup.includes('var(--avio-font-heading)'), 'Element styles must preserve references to global site typography variables.');
 assert.ok(themeTokenMarkup.includes('--avio-color-primary:#172438'), 'The site renderer must define theme colour variables consumed by element styling.');
+assert.ok(themeTokenMarkup.includes('--avio-space-section:72px'), 'The site renderer must define global spacing variables used by linked padding and margin controls.');
+assert.ok(themeTokenMarkup.includes('--avio-radius-card:14px') && themeTokenMarkup.includes('--avio-shadow-card:0 8px 28px rgba(23, 36, 56, 0.08)'), 'The site renderer must define radius and shadow variables for reusable design values.');
 
 const privateAssetDocument = {
   ...document,
