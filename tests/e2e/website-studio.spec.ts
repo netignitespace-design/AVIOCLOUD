@@ -547,10 +547,13 @@ test('media library reports load failures and supports retry without blocking pa
 
   await openStudioTool(page, 'Media library');
   await expect(page.getByRole('alert')).toContainText('Media library temporarily unavailable.');
-  await expect(page.getByButton('Retry loading images')).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Retry loading images' })).toBeEnabled();
   await page.getByRole('button', { name: 'Retry loading images' }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByText('No images yet', { exact: true })).toBeVisible();
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-heading')).toBeVisible();
 });
 
 test('native page save keeps edits unsaved when another session wins the revision race', async ({ page }) => {
