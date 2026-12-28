@@ -659,6 +659,21 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(page.getByText('Northstar Demo / Editing global header')).toBeVisible();
   await expect(page.locator('.avio-native-inspector.is-open')).toBeVisible();
   await page.getByLabel('Navigation brand name').fill('AVIO Global Header');
+  await openStudioTool(page, 'Blocks');
+  await page.getByRole('button', { name: 'Section' }).click();
+  await openStudioTool(page, 'Blocks');
+  await page.getByRole('button', { name: 'Container' }).click();
+  await openStudioTool(page, 'Blocks');
+  await page.getByRole('button', { name: 'Heading' }).click();
+  await page.getByLabel('Heading text').fill('Global header nested heading');
+  await expect(page.locator('.avio-native-canvas-scroll')).toContainText('Global header nested heading');
+  await openStudioTool(page, 'Layers');
+  await expect(page.getByRole('button', { name: 'Select layer Section' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Select layer Container' })).toBeVisible();
+  await openStudioTool(page, 'Blocks');
+  const nestedContainer = page.locator('.avio-native-canvas [data-avio-node-id]').filter({ hasText: 'Global header nested heading' }).nth(1);
+  await page.locator('.avio-native-add-groups button').filter({ hasText: /^Text/ }).dragTo(nestedContainer);
+  await expect(page.locator('.avio-native-canvas-scroll')).toContainText('Write something useful here.');
   await page.getByRole('button', { name: 'Done editing header' }).click();
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Header');
   await openStudioTool(page, 'Site parts');
@@ -669,6 +684,10 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.locator('.avio-native-template-card').first().getByRole('button', { name: 'Use template' }).click();
   await page.getByRole('button', { name: 'Edit in canvas' }).click();
   await page.getByLabel('Footer brand name').fill('AVIO Global Footer');
+  await openStudioTool(page, 'Blocks');
+  await page.getByRole('button', { name: 'Section' }).click();
+  await openStudioTool(page, 'Blocks');
+  await page.getByRole('button', { name: 'Container' }).click();
   await page.getByRole('button', { name: 'Done editing footer' }).click();
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Footer');
 
