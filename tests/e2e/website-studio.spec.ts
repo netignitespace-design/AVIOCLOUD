@@ -340,6 +340,16 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, mul
   return { requests, getSite: () => clone(site), getPages: () => clone(pages), forceNextPageSaveConflict: (pageId = ids.home) => { forceConflictForPageId = pageId; }, failNextAssetList: () => { failNextAssetList = true; } };
 }
 
+async function setRangeValue(locator: import('@playwright/test').Locator, value: string) {
+  await locator.evaluate((element, nextValue) => {
+    const input = element as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    setter?.call(input, nextValue);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, value);
+}
+
 async function openStudioTool(page: Page, label: string) {
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('menuitem', { name: label, exact: true }).click();
@@ -355,8 +365,12 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.locator('.avio-native-add-groups button').filter({ hasText: 'Section' }).click();
     const section = page.locator('.avio-native-canvas-scroll .avio-native-section').last();
     await expect(page.getByLabel('Section background')).toBeVisible();
+    await expect(page.getByLabel('Section background color picker')).toBeVisible();
     await page.getByLabel('Section background').fill('#0f172a');
-    await page.getByLabel('Content width').fill('960px');
+    const sectionWidth = page.getByRole('textbox', { name: 'Content width' });
+    const sectionWidthSlider = page.getByRole('slider', { name: 'Content width slider' });
+    await setRangeValue(sectionWidthSlider, '960');
+    await expect(sectionWidth).toHaveValue('960px');
     await expect(section).toHaveCSS('background-color', 'rgb(15, 23, 42)');
     await expect(section.locator('.avio-native-section__inner')).toHaveCSS('max-width', '960px');
 
@@ -364,13 +378,17 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.locator('.avio-native-add-groups button').filter({ hasText: 'Container' }).click();
     const container = page.locator('.avio-native-canvas-scroll .avio-native-container').last();
     await expect(page.getByLabel('Maximum content width')).toBeVisible();
-    await page.getByLabel('Maximum content width').fill('720px');
+    const containerWidth = page.getByRole('textbox', { name: 'Maximum content width' });
+    await setRangeValue(page.getByRole('slider', { name: 'Maximum content width slider' }), '720');
+    await expect(containerWidth).toHaveValue('720px');
     await expect(container).toHaveCSS('max-width', '720px');
 
     await openStudioTool(page, 'Content blocks');
     await page.locator('.avio-native-add-groups button').filter({ hasText: 'Grid' }).click();
     await page.getByLabel('Grid columns').selectOption('2');
-    await page.getByLabel('Grid gap').fill('32px');
+    const gridGap = page.getByRole('textbox', { name: 'Grid gap' });
+    await setRangeValue(page.getByRole('slider', { name: 'Grid gap slider' }), '32');
+    await expect(gridGap).toHaveValue('32px');
     const grid = page.locator('.avio-native-grid').last();
     await expect(grid).toHaveCSS('gap', '32px');
     await page.locator('.avio-native-inspector-advanced summary').click();
@@ -382,6 +400,17 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.locator('.avio-native-inspector-advanced summary').click();
     await page.getByRole('textbox', { name: 'Flex direction', exact: true }).fill('column');
     await expect(page.locator('.avio-native-flex').last()).toHaveCSS('flex-direction', 'column');
+    await page.locator('.avio-native-inspector-advanced summary').click();
+
+    await openStudioTool(page, 'Content blocks');
+    await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
+    await page.locator('.avio-native-inspector-advanced summary').click();
+    const elementWidth = page.getByRole('textbox', { name: 'Width', exact: true });
+    await setRangeValue(page.getByRole('slider', { name: 'Width slider' }), '640');
+    await expect(elementWidth).toHaveValue('640px');
+    const cornerRadius = page.getByRole('textbox', { name: 'Corner radius', exact: true });
+    await setRangeValue(page.getByRole('slider', { name: 'Corner radius slider' }), '18');
+    await expect(cornerRadius).toHaveValue('18px');
   });
 
   test('renders draft contact forms without a submit-capable form element', async ({ page }) => {
@@ -511,7 +540,10 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
 
     await page.getByRole('heading', { name: 'A stronger AVIO-native headline', exact: true }).click();
     await page.getByRole('button', { name: 'tablet' }).click();
-    const fontSize = page.getByLabel('Font size');
+    const fontSize = page.getByRole('textbox', { name: 'Font size' });
+    const fontSizeSlider = page.getByRole('slider', { name: 'Font size slider' });
+    await setRangeValue(fontSizeSlider, '40');
+    await expect(fontSize).toHaveValue('40px');
     await fontSize.fill('40px');
     await page.getByRole('button', { name: 'mobile' }).click();
     await expect(fontSize).toHaveValue('40px');
@@ -680,27 +712,58 @@ test('native inspector exposes editable properties for layout and content compon
   };
 
   await addBlock('Section');
-  await expect(page.getByLabel('Section background')).toBeVisible();
-  await page.getByLabel('Section background').fill('#f7f8fa');
-  await page.getByLabel('Content width').fill('1120px');
+  await expect(page.getByLabel('Section background', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Section background color picker')).toBeVisible();
+  await page.getByRole('button', { name: 'Select Section background #2563EB' }).click();
+  await expect(page.getByLabel('Section background', { exact: true })).toHaveValue('#2563EB');
+  await page.getByLabel('Section background', { exact: true }).fill('#f7f8fa');
+  await expect(page.getByLabel('Section background color picker')).toHaveValue('#f7f8fa');
+  const sectionWidth = page.getByRole('textbox', { name: 'Content width' });
+  const sectionWidthSlider = page.getByRole('slider', { name: 'Content width slider' });
+  await setRangeValue(sectionWidthSlider, '1120');
+  await expect(sectionWidth).toHaveValue('1120px');
+  await sectionWidth.fill('90%');
+  await expect(sectionWidthSlider).toHaveValue('0');
 
   await addBlock('Container');
   await expect(page.getByLabel('Maximum content width')).toBeVisible();
-  await page.getByLabel('Maximum content width').fill('1080px');
+  const containerWidth = page.getByRole('textbox', { name: 'Maximum content width' });
+  const containerWidthSlider = page.getByRole('slider', { name: 'Maximum content width slider' });
+  await setRangeValue(containerWidthSlider, '1080');
+  await expect(containerWidth).toHaveValue('1080px');
+  await containerWidth.fill('72rem');
 
   await addBlock('Spacer');
-  await expect(page.getByLabel('Spacer size (px)')).toHaveValue('32');
-  await page.getByLabel('Spacer size (px)').fill('48');
+  const spacerSize = page.getByRole('spinbutton', { name: 'Spacer size (px)' });
+  const spacerSlider = page.getByRole('slider', { name: 'Spacer size (px) slider' });
+  await expect(spacerSize).toHaveValue('32');
+  await setRangeValue(spacerSlider, '48');
+  await expect(spacerSize).toHaveValue('48');
+  await spacerSize.fill('64');
+  await expect(spacerSlider).toHaveValue('64');
 
   await addBlock('Divider');
-  await expect(page.getByLabel('Divider thickness (px)')).toHaveValue('1');
-  await page.getByLabel('Divider thickness (px)').fill('3');
+  await expect(page.getByLabel('Divider colour')).toBeVisible();
+  await expect(page.getByLabel('Divider colour color picker')).toBeVisible();
+  await page.getByLabel('Divider colour', { exact: true }).fill('#334455');
+  await expect(page.getByLabel('Divider colour color picker')).toHaveValue('#334455');
+  const dividerThickness = page.getByRole('spinbutton', { name: 'Divider thickness (px)' });
+  const dividerThicknessSlider = page.getByRole('slider', { name: 'Divider thickness (px) slider' });
+  await expect(dividerThickness).toHaveValue('1');
+  await setRangeValue(dividerThicknessSlider, '3');
+  await expect(dividerThickness).toHaveValue('3');
 
   await addBlock('Progress bar');
   await expect(page.getByLabel('Progress value (%)')).toHaveValue('75');
   await page.getByLabel('Progress label').fill('Project completion');
   await page.getByLabel('Progress value (%)').fill('60');
-  await page.getByLabel('Progress colour').fill('#123456');
+  await expect(page.getByLabel('Progress colour color picker')).toBeVisible();
+  await page.getByLabel('Progress colour', { exact: true }).fill('#123456');
+  await expect(page.getByLabel('Progress colour color picker')).toHaveValue('#123456');
+  const progressThickness = page.getByRole('spinbutton', { name: 'Progress thickness (px)' });
+  const progressThicknessSlider = page.getByRole('slider', { name: 'Progress thickness (px) slider' });
+  await setRangeValue(progressThicknessSlider, '12');
+  await expect(progressThickness).toHaveValue('12');
 
   await addBlock('Video');
   await expect(page.getByLabel('YouTube or Vimeo embed URL')).toHaveValue('');
@@ -892,6 +955,9 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(footerContactForm.getByRole('group', { name: 'Contact form preview' })).toBeVisible();
   await page.locator('.avio-native-canvas-scroll .avio-native-footer__brand strong').click();
   await page.getByLabel('Footer brand name').fill('AVIO Global Footer');
+  await expect(page.getByLabel('Footer background color picker')).toBeVisible();
+  await page.getByLabel('Footer text colour', { exact: true }).fill('#334455');
+  await expect(page.getByLabel('Footer text colour color picker')).toHaveValue('#334455');
   await page.getByRole('button', { name: 'Done editing footer' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer a').filter({ hasText: 'Privacy' })).toHaveAttribute('href', '/privacy');
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Footer');
