@@ -71,8 +71,11 @@ function NumericRangeControl({ label, value, min, max, step = 1, onChange }: {
 }
 
 function cssLengthSliderValue(value: string) {
-  const match = value.trim().match(/^(-?(?:\\d+\\.?\\d*|\\.\\d+))px$/i);
-  return match ? Math.min(1600, Math.max(0, Number(match[1]))) : 0;
+  const match = value.trim().match(/^(-?[0-9]+(?:[.][0-9]+)?)(px|rem|em)$/i);
+  if (!match) return 0;
+  const unit = match[2].toLowerCase();
+  const pixels = Number(match[1]) * (unit === 'rem' || unit === 'em' ? 16 : 1);
+  return Math.min(1600, Math.max(0, Number.isFinite(pixels) ? pixels : 0));
 }
 
 function CssLengthControl({ label, value, placeholder, onChange, max = 1600 }: {
