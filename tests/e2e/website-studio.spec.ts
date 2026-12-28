@@ -374,6 +374,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
       { timeout: 5_000 },
     ).toBeTruthy();
     expect(deleteDialogSeen).toBeTruthy();
+    await openStudioTool(page, 'Pages');
     await expect(page.locator('.avio-native-page-list')).not.toContainText('Contact');
 
     await openStudioTool(page, 'Pages');
