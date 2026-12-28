@@ -1243,6 +1243,14 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await openStudioTool(page, 'Content blocks');
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Section' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-section')).toHaveCount(1);
+  const footerSection = page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-section').first();
+  await footerSection.hover();
+  const footerSpacingHandle = page.getByRole('button', { name: /Adjust section bottom spacing/ }).first();
+  await expect(footerSpacingHandle).toBeVisible();
+  const footerSpacingBefore = await footerSection.evaluate((element) => getComputedStyle(element).paddingBottom);
+  await footerSpacingHandle.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(() => footerSection.evaluate((element) => getComputedStyle(element).paddingBottom)).not.toBe(footerSpacingBefore);
   await openStudioTool(page, 'Content blocks');
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer')).toContainText('Your heading');
