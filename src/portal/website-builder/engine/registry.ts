@@ -293,7 +293,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
           && typeof (item as Record<string, unknown>).body === 'string'
           && String((item as Record<string, unknown>).body).length <= 3000),
       ),
-      singleOpen: isBoolean,
+      singleOpen: (value) => typeof value === 'boolean',
     }),
   }),
   PricingTable: component({
