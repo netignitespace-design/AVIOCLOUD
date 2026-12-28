@@ -1184,8 +1184,13 @@ export function AvioNativeEditor({
   };
 
   const openSectionPicker = (index: number) => {
-    if (globalPartEditingKind || saving) return;
-    setSectionInsertIndex(Math.max(0, Math.min(index, document.nodes[document.rootNodeId]?.slots.content?.length ?? 0)));
+    if (saving) return;
+    const insertionParentId = globalPartEditingKind
+      ? siteManifest.globalParts[globalPartEditingKind]?.rootId
+      : document.rootNodeId;
+    const insertionParent = insertionParentId ? document.nodes[insertionParentId] : undefined;
+    if (!insertionParent || !Object.prototype.hasOwnProperty.call(insertionParent.slots, 'content')) return;
+    setSectionInsertIndex(Math.max(0, Math.min(index, insertionParent.slots.content?.length ?? 0)));
     setSectionPickerOpen(true);
     setInspectorOpen(false);
     setPanelOpen(false);
@@ -1195,19 +1200,28 @@ export function AvioNativeEditor({
   const insertSectionTemplate = (templateId: string) => {
     try {
       const subtree = createAvioTemplateSubtree(templateId, makeId);
-      const root = document.nodes[document.rootNodeId];
-      const index = sectionInsertIndex ?? root.slots.content.length;
-      const result = commit({ type: 'restore-subtree', parentId: root.id, slot: 'content', index, nodes: subtree.nodes }, 'Add section');
+      const parentId = globalPartEditingKind
+        ? siteManifest.globalParts[globalPartEditingKind]?.rootId
+        : document.rootNodeId;
+      const parent = parentId ? document.nodes[parentId] : undefined;
+      if (!parent || !Object.prototype.hasOwnProperty.call(parent.slots, 'content')) {
+        throw new Error('The selected area cannot contain a section.');
+      }
+      const index = sectionInsertIndex ?? parent.slots.content.length;
+      const result = commit({ type: 'restore-subtree', parentId: parent.id, slot: 'content', index, nodes: subtree.nodes }, 'Add section');
       if (result) { setSelectedId(subtree.rootId); setSectionPickerOpen(false); setSectionInsertIndex(null); }
     } catch (error) { setSaveError(error instanceof Error ? error.message : 'This section could not be added.'); }
   };
 
   const insertBlankSection = () => {
     const node = defaultNode('Section');
-    const root = document.nodes[document.rootNodeId];
-    const index = sectionInsertIndex ?? root.slots.content.length;
-    if (!node) return;
-    const result = commit({ type: 'insert-node', node, parentId: root.id, slot: 'content', index }, 'Add blank section');
+    const parentId = globalPartEditingKind
+      ? siteManifest.globalParts[globalPartEditingKind]?.rootId
+      : document.rootNodeId;
+    const parent = parentId ? document.nodes[parentId] : undefined;
+    if (!node || !parent || !Object.prototype.hasOwnProperty.call(parent.slots, 'content')) return;
+    const index = sectionInsertIndex ?? parent.slots.content.length;
+    const result = commit({ type: 'insert-node', node, parentId: parent.id, slot: 'content', index }, 'Add blank section');
     if (result) { setSelectedId(node.id); setSectionPickerOpen(false); setSectionInsertIndex(null); }
   };
 
@@ -2344,6 +2358,16 @@ export function AvioNativeEditor({
               {(selectedNode.type === 'Section' || selectedNode.type === 'Container') && (
                 <label className="avio-native-field"><span>HTML anchor ID</span><input aria-label="HTML anchor ID" value={String(selectedNode.props.anchorId ?? '')} onChange={(event) => updateProp('anchorId', event.target.value)} placeholder="contact" maxLength={64} /></label>
               )}
+              {(selectedNode.type === 'Navigation' || selectedNode.type === 'Footer') && globalPartEditingKind && (
+                <button
+                  type="button"
+                  className="avio-native-add-layout-button"
+                  onClick={() => openSectionPicker(selectedNode.slots.content?.length ?? 0)}
+                  disabled={saving}
+                >
+                  ＋ Add section or layout
+                </button>
+              )}
               {selectedNode.type === 'Navigation' && (
                 <>
                   <label className="avio-native-field"><span>Brand name</span><input aria-label={selectedNode.type === 'Navigation' ? 'Navigation brand name' : 'Footer brand name'} value={String(selectedNode.props.brand ?? '')} onChange={(event) => updateProp('brand', event.target.value)} /></label>
@@ -2495,7 +2519,7 @@ export function AvioNativeEditor({
       {sectionPickerOpen && (
         <div className="avio-native-section-picker-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) { setSectionPickerOpen(false); setSectionInsertIndex(null); } }}>
           <section className="avio-native-section-picker" role="dialog" aria-modal="true" aria-labelledby="avio-section-picker-title">
-            <header><div><span>PAGE BUILDER</span><h2 id="avio-section-picker-title">Add a section</h2><p>Choose a ready-made layout or start with a blank section.</p></div><button type="button" onClick={() => { setSectionPickerOpen(false); setSectionInsertIndex(null); }} aria-label="Close section picker">×</button></header>
+            <header><div><span>{globalPartEditingKind ? 'SITE BUILDER' : 'PAGE BUILDER'}</span><h2 id="avio-section-picker-title">Add a section</h2><p>{globalPartEditingKind ? 'Add a section inside the shared ' + globalPartEditingKind + '. It will appear across this website.' : 'Choose a ready-made layout or start with a blank section.'}</p></div><button type="button" onClick={() => { setSectionPickerOpen(false); setSectionInsertIndex(null); }} aria-label="Close section picker">×</button></header>
             <button type="button" className="avio-native-section-blank" onClick={insertBlankSection}><span className="avio-native-section-blank-icon">＋</span><span><strong>Blank section</strong><small>Start simple and add your own content.</small></span></button>
             <div className="avio-native-section-template-grid">
               {getAvioTemplates('section').map((template) => <button type="button" key={template.id} onClick={() => insertSectionTemplate(template.id)}><span className="avio-native-section-template-preview" aria-hidden="true"><i/><i/><i/><b/></span><strong>{template.name}</strong><small>{template.description}</small></button>)}

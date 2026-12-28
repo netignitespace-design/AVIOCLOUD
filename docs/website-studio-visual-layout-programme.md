@@ -141,3 +141,10 @@ The Layers navigator now supports drag-and-drop: compatible container targets ac
 ## Validation checkpoint — 28 December 2026
 
 Vercel preview deployment for source commit `40c23fed3f517d12699165320ff788aac3b45012` reached READY, with TypeScript validation and the Vite production build successful. The preview route is protected by Vercel authentication and AVIO client portal sign-in, so external browser inspection did not reach the editor. GitHub Actions CI run `52297703358` failed before exposing steps; its job-log endpoint returned 404 and retry reproduced the pre-step failure. Unit/regression and Playwright suites remain unverified. PR #158 remains draft; no merge or production deployment.
+
+
+## Follow-up implementation batch — global header and footer layout insertion
+
+Global header and footer editing now has an explicit **Add section or layout** action in the inspector. It opens the same section picker used by page editing, with both blank sections and the existing section templates. The insertion target is the selected global Navigation/Footer root's content slot, not the temporary PageRoot wrapper. This preserves the global-part root contract while allowing the shared header/footer to contain nested Section → Row → Column → Module layouts. The resulting edits continue through the existing document command/history and site-manifest validation path; no database migration is required.
+
+**Validation status:** Source change committed for review. TypeScript, unit and browser tests still need to run against this exact commit before the feature is considered verified.
