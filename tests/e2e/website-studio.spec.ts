@@ -1348,3 +1348,31 @@ test('section spacing handles support direct pointer and keyboard adjustments', 
   await page.keyboard.press('ArrowDown');
   await expect.poll(() => section.evaluate((element) => getComputedStyle(element).paddingBottom)).not.toBe(beforeBottom);
 });
+
+test('section spacing saves and reloads the selected responsive breakpoint', async ({ page }) => {
+  const { requests } = await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+  let section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
+  await expect(section).toBeVisible();
+  const sectionId = await section.getAttribute('data-avio-node-id');
+  if (!sectionId) throw new Error('The section node ID is missing.');
+
+  await page.getByRole('button', { name: 'mobile' }).click();
+  const initial = Number.parseFloat(await section.evaluate((element) => getComputedStyle(element).paddingTop));
+  const topHandle = page.getByRole('button', { name: /Adjust section top spacing/ }).first();
+  await topHandle.focus();
+  await page.keyboard.press('ArrowUp');
+  const expected = initial + 4;
+  await expect.poll(() => section.evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingTop))).toBe(expected);
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
+  const saved = requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home).at(-1);
+  expect(saved?.body?.data?.nodes?.[sectionId]?.styles?.mobile?.paddingTop).toBe(expected + 'px');
+
+  await page.reload();
+  section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
+  await expect(section).toBeVisible();
+  await page.getByRole('button', { name: 'mobile' }).click();
+  await expect.poll(() => section.evaluate((element) => getComputedStyle(element).paddingTop)).toBe(expected + 'px');
+});
