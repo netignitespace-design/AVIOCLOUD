@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { isAvioAssetInUse } from '../src/portal/website-builder/engine/assets';
 import React from 'react';
-import { createEmptyAvioPageDocument } from '../src/portal/website-builder/engine/document';
+import { createEmptyAvioPageDocument, validateAvioPageDocument } from '../src/portal/website-builder/engine/document';
 import { AvioPageRenderer, renderAvioDocumentToHtml, renderAvioSiteToHtml } from '../src/portal/website-builder/engine/renderer';
 import { createEmptyAvioSiteManifest } from '../src/portal/website-builder/engine/site';
 import { getAvioComponent } from '../src/portal/website-builder/engine/registry';
@@ -65,6 +65,28 @@ const privateAssetMarkup = renderToStaticMarkup(React.createElement(AvioPageRend
 assert.ok(privateAssetMarkup.includes('src="https://fresh.example/signed-image"'), 'The editor must render the freshly signed private asset URL.');
 assert.ok(!privateAssetMarkup.includes('expired.example'), 'An expired stored preview URL must never override a fresh private asset URL.');
 assert.ok(markup.includes('data-avio-node-id="button"'));
+
+const sectionSpacingDocument = {
+  ...document,
+  nodes: {
+    ...document.nodes,
+    section: {
+      ...section,
+      styles: { base: { paddingTop: '104px', paddingBottom: '56px' }, mobile: { paddingTop: '64px' } },
+    },
+  },
+};
+assert.equal(validateAvioPageDocument(sectionSpacingDocument).valid, true, 'Independent section top/bottom spacing must be accepted by the document validator.');
+const sectionSpacingMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, {
+  document: sectionSpacingDocument,
+  interactive: true,
+  onSpacingChange: () => undefined,
+}));
+assert.ok(sectionSpacingMarkup.includes('padding-top:104px'), 'Section top spacing must render from its document style.');
+assert.ok(sectionSpacingMarkup.includes('padding-bottom:56px'), 'Section bottom spacing must render from its document style.');
+assert.ok(sectionSpacingMarkup.includes('avio-native-section-spacing-handle--top'), 'Interactive sections must expose a top spacing handle.');
+assert.ok(sectionSpacingMarkup.includes('avio-native-section-spacing-handle--bottom'), 'Interactive sections must expose a bottom spacing handle.');
+assert.ok(!markup.includes('avio-native-section-spacing-handle'), 'Published/static rendering must not expose editor spacing handles.');
 const ctaNode = node('CallToAction', 'cta', { title: 'Make the next move', description: 'A clear action helps visitors know what to do.', buttonLabel: 'Contact us', buttonUrl: '#contact' });
 const testimonialNode = node('Testimonial', 'testimonial', { quote: 'The process was clear and the result was excellent.', author: 'Alex Morgan', role: 'Founder', company: 'Example Co.' });
 const contentModuleDocument = {
