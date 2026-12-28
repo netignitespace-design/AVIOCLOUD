@@ -2819,11 +2819,17 @@ export function AvioNativeEditor({
                     </>
                   )}
                   {selectedNode.type === 'Section' && (
-                    <CssLengthControl label="Content width" value={String(selectedNode.props.contentWidth ?? '1200px')} onChange={(value) => updateProp('contentWidth', value)} />
+                    <>
+                      <CssLengthControl label="Content width" value={String(selectedNode.props.contentWidth ?? '1200px')} onChange={(value) => updateProp('contentWidth', value)} />
+                      <ThemeTokenControl label="Use site content width" value={String(selectedNode.props.contentWidth ?? '')} tokens={theme.contentWidths ?? {}} variablePrefix="--avio-width" onChange={(value) => updateProp('contentWidth', value)} />
+                    </>
                   )}
                   {selectedNode.type === 'Section' && <button type="button" className="avio-native-add-layout-button" onClick={() => openLayoutPicker(selectedNode.id)}>＋ Add row and columns</button>}
                   {selectedNode.type === 'Container' && (
-                    <CssLengthControl label="Maximum content width" value={String(selectedNode.props.maxWidth ?? '1200px')} onChange={(value) => updateProp('maxWidth', value)} />
+                    <>
+                      <CssLengthControl label="Maximum content width" value={String(selectedNode.props.maxWidth ?? '1200px')} onChange={(value) => updateProp('maxWidth', value)} />
+                      <ThemeTokenControl label="Use site content width" value={String(selectedNode.props.maxWidth ?? '')} tokens={theme.contentWidths ?? {}} variablePrefix="--avio-width" onChange={(value) => updateProp('maxWidth', value)} />
+                    </>
                   )}
                   {!['PageRoot', 'Section', 'Row', 'Stack', 'Grid', 'Flex'].includes(selectedNode.type) && (
                     <InspectorChoiceGroup
@@ -2919,6 +2925,8 @@ export function AvioNativeEditor({
                       onChange={(values) => updateStyleProperties({
                         paddingTop: values.top, paddingRight: values.right, paddingBottom: values.bottom, paddingLeft: values.left,
                       })}
+                      tokens={theme.spacing}
+                      variablePrefix="--avio-space"
                     />
                     <SpacingBoxControl
                       label="Margin"
@@ -2931,6 +2939,8 @@ export function AvioNativeEditor({
                       onChange={(values) => updateStyleProperties({
                         marginTop: values.top, marginRight: values.right, marginBottom: values.bottom, marginLeft: values.left,
                       })}
+                      tokens={theme.spacing}
+                      variablePrefix="--avio-space"
                     />
                   </div>
                   <div className="avio-native-inspector-section">
@@ -2951,7 +2961,9 @@ export function AvioNativeEditor({
                       onChange={(value) => updateStyle('borderStyle', value)}
                     />
                     {renderStyleField('Corner radius', 'borderRadius', 'e.g. 12px')}
+                    <ThemeTokenControl label="Use site corner radius" value={String(selectedStyle.borderRadius ?? '')} tokens={theme.radii ?? {}} variablePrefix="--avio-radius" onChange={(value) => updateStyle('borderRadius', value)} />
                     {renderStyleField('Shadow', 'boxShadow', 'e.g. 0 8px 24px rgba(0,0,0,.12)')}
+                    <ThemeTokenControl label="Use site shadow" value={String(selectedStyle.boxShadow ?? '')} tokens={theme.shadows ?? {}} variablePrefix="--avio-shadow" onChange={(value) => updateStyle('boxShadow', value)} />
                     <NumericRangeControl label="Opacity (%)" min={0} max={100}
                       value={Math.round(Math.max(0, Math.min(1, Number(selectedStyle.opacity ?? 1))) * 100)}
                       onChange={(value) => updateStyle('opacity', String(value / 100))}
