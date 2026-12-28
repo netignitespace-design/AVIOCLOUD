@@ -421,5 +421,10 @@ assert.deepEqual(filterAvioAssets(mediaAssets, '', 'missing').map((asset) => ass
 assert.deepEqual(filterAvioAssets(mediaAssets, 'office', 'complete'), [],
   'Search and alt-text filters must combine rather than override one another.');
 
+const homepageActionGuard = nativeStudio.slice(nativeStudio.indexOf('const setHomepage'), nativeStudio.indexOf('const movePage'));
+const pageOrderActionGuard = nativeStudio.slice(nativeStudio.indexOf('const movePage'), nativeStudio.indexOf('const applySiteStarter'));
+assert.ok(homepageActionGuard.includes('dirtyRef.current') && homepageActionGuard.includes('savingRef.current'), 'Homepage changes must synchronously guard unsaved edits and duplicate in-flight actions.');
+assert.ok(pageOrderActionGuard.includes('dirtyRef.current') && pageOrderActionGuard.includes('savingRef.current'), 'Page reordering must synchronously guard unsaved edits and duplicate in-flight actions.');
+
 console.log('AVIO Website Builder persistence, security, native-runtime and publishing-contract checks passed.');
 
