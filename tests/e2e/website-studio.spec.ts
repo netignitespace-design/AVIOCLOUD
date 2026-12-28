@@ -840,8 +840,12 @@ test('provides visual text alignment, edge spacing and reusable responsive style
   const firstHeading = page.locator('.avio-native-canvas-scroll h2').last();
   await expect(firstHeading).toHaveCSS('text-align', 'right');
 
+  await page.getByLabel('Use site colour').nth(1).selectOption('secondary');
+  await expect(firstHeading).toHaveCSS('color', 'rgb(230, 90, 37)');
   await page.getByRole('textbox', { name: 'Padding top' }).fill('24px');
   await expect(firstHeading).toHaveCSS('padding-top', '24px');
+  await page.getByLabel('Padding top site spacing token').selectOption('section');
+  await expect(firstHeading).toHaveCSS('padding-top', '72px');
   await page.getByRole('textbox', { name: 'Margin left' }).fill('auto');
   await expect.poll(() => firstHeading.evaluate((element) => (element as HTMLElement).style.marginLeft)).toBe('auto');
 
