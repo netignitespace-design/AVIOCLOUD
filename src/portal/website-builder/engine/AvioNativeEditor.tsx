@@ -1269,7 +1269,7 @@ export function AvioNativeEditor({
     return validation.issues.filter((item) => item.path.startsWith('$.settings'));
   }, [siteManifest]);
 
-  const updateThemeToken = (group: 'colors' | 'typography' | 'spacing', key: string, value: string) => {
+  const updateThemeToken = (group: 'colors' | 'typography' | 'spacing' | 'radii' | 'shadows' | 'contentWidths', key: string, value: string) => {
     setSiteManifest((currentSite) => {
       const current = currentSite.theme;
       const next = {
@@ -2026,9 +2026,18 @@ export function AvioNativeEditor({
                   <label className="avio-native-field"><span>Body font</span><input value={theme.typography.body ?? ''} onChange={(event) => updateThemeToken('typography', 'body', event.target.value)} /></label>
                 </div>
                 <div className="avio-native-design-group">
-                  <h3>Layout</h3>
-                  <label className="avio-native-field"><span>Section spacing</span><input value={String(theme.spacing.section ?? '')} onChange={(event) => updateThemeToken('spacing', 'section', event.target.value)} /></label>
-                  <CssLengthControl label="Content width" value={String(theme.spacing.container ?? '')} onChange={(value) => updateThemeToken('spacing', 'container', value)} />
+                  <h3>Layout & spacing</h3>
+                  <CssLengthControl label="Section spacing" value={String(theme.spacing.section ?? '')} onChange={(value) => updateThemeToken('spacing', 'section', value)} />
+                  <CssLengthControl label="Default content width" value={String(theme.spacing.container ?? '')} onChange={(value) => updateThemeToken('spacing', 'container', value)} />
+                  {Object.entries(theme.contentWidths ?? {}).map(([key, value]) => <CssLengthControl key={key} label={key[0].toUpperCase() + key.slice(1) + ' content width'} value={String(value)} onChange={(next) => updateThemeToken('contentWidths', key, next)} />)}
+                </div>
+                <div className="avio-native-design-group">
+                  <h3>Corner radius</h3>
+                  {Object.entries(theme.radii ?? {}).map(([key, value]) => <CssLengthControl key={key} label={key[0].toUpperCase() + key.slice(1) + ' radius'} value={String(value)} onChange={(next) => updateThemeToken('radii', key, next)} />)}
+                </div>
+                <div className="avio-native-design-group">
+                  <h3>Shadows</h3>
+                  {Object.entries(theme.shadows ?? {}).map(([key, value]) => <label className="avio-native-field" key={key}><span>{key[0].toUpperCase() + key.slice(1) + ' shadow'}</span><input value={String(value)} onChange={(event) => updateThemeToken('shadows', key, event.target.value)} spellCheck={false} /></label>)}
                 </div>
 
                 </>
