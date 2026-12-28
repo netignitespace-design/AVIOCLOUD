@@ -421,5 +421,8 @@ assert.deepEqual(filterAvioAssets(mediaAssets, '', 'missing').map((asset) => ass
 assert.deepEqual(filterAvioAssets(mediaAssets, 'office', 'complete'), [],
   'Search and alt-text filters must combine rather than override one another.');
 
+assert.ok(nativePageRenderer.includes('gridTemplateColumns: styles.gridTemplateColumns') && nativePageRenderer.includes('flexDirection: styles.flexDirection'), 'Advanced layout styles must override Grid, Stack and Flex defaults in the renderer.');
+assert.ok(nativeEditor.includes('<span>Grid gap</span>'), 'Grid spacing must be editable from the Grid inspector.');
+
 console.log('AVIO Website Builder persistence, security, native-runtime and publishing-contract checks passed.');
 
