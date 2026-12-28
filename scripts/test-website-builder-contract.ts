@@ -159,7 +159,7 @@ assert.ok(registry.includes('export const isSafeAvioAnchorId') && registry.inclu
 assert.ok(nativePageRenderer.includes('isSafeAvioAnchorId(node.props.anchorId)'), 'All rendered native nodes must apply only safe HTML anchor IDs.');
 assert.ok(registry.includes('anchorId: isSafeAnchorId'), 'Section and container anchor IDs must be validated.');
 assert.ok(documentEngine.includes('duplicate_anchor_id'), 'A page must reject duplicate fragment anchor IDs.');
-assert.ok(nativePageRenderer.includes("id={stringProp(node, 'anchorId') || undefined}"), 'Section and container anchor IDs must render as real fragment targets.');
+assert.ok(nativePageRenderer.includes('id: isSafeAvioAnchorId(node.props.anchorId)'), 'Safe anchor IDs must render as real fragment targets across supported nodes.');
 assert.ok(nativePageRenderer.includes("background: stringProp(node, 'background', 'transparent')") && nativePageRenderer.includes("maxWidth: stringProp(node, 'contentWidth', '1200px')") && nativePageRenderer.includes("maxWidth: stringProp(node, 'maxWidth', '1200px')"), 'Section background/content width and Container max width must affect rendered layout.');
 assert.ok(nativePageRenderer.includes('gridTemplateColumns: styles.gridTemplateColumns') && nativePageRenderer.includes('flexDirection: styles.flexDirection'), 'Advanced layout styles must override Grid, Stack and Flex defaults in the renderer.');
 assert.ok(nativeEditor.includes('<span>Grid gap</span>'), 'Grid spacing must be editable from the Grid inspector.');
