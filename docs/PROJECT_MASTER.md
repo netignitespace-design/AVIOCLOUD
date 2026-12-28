@@ -3526,3 +3526,15 @@ The 28 December read-only source audit confirmed the native AVIO document engine
 **First source batch on `feat/website-studio-visual-layout-system-2026-12-28`:** added equal/unequal row-column layout presets, contextual row insertion at the end of sections, editable column widths with safe registry validation, default mobile stacking with mobile overrides, compact hover/focus section plus controls, and a Playwright acceptance test. Exact-head CI and browser validation are pending. These changes are not merged, deployed or production-verified. No database migration, production data, DNS/provider, payment, customer email, secret or Vercel setting change was made.
 
 **Release boundary:** owner approval covers the programme scope, not a production deployment or production schema/data operation. Preview validation and owner testing must precede a separate release decision.
+
+
+### Follow-up implementation batch — diagnostics and editor navigation
+
+- Added a collapsible layer tree; the Layers panel remains closed by default and opens only when requested.
+- Added searchable block discovery to reduce time spent scanning the module list.
+- Added page-level accessibility checks for missing image alternative text, unnamed buttons, heading-level skips, multiple H1 headings and explicit low-contrast colour pairs.
+- Added optional, rule-based design suggestions. They do not modify content automatically and are not presented as an AI review.
+- Added page-performance indicators based on media-library file sizes/dimensions, component count, nesting depth and embed count. These are risk indicators, not a Lighthouse score.
+- Added unit-test coverage for the diagnostics and browser coverage for the new panels and collapsible layers.
+
+**Validation:** Vercel preview build for commit `d9fe795fc27bad73bdbe9aec112b2fae2ba8ee71` reached READY; the build command `tsc --noEmit && vite build` completed successfully. GitHub Actions CI failed before the job exposed any steps or logs; a retry did the same. Therefore the Playwright and regression suites have not been confirmed as executed. Do not mark browser tests as passed. Preview only; no production deployment.
