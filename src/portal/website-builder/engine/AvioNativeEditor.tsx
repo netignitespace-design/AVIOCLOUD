@@ -1419,7 +1419,7 @@ export function AvioNativeEditor({
                 <p className="avio-native-panel-copy">Drag a block onto the canvas, or select a suitable area and click + to insert it.</p>
                 <div className="avio-native-add-groups">
                   <h3>Structure</h3>
-                  {['Section', 'Container', 'Stack', 'Grid', 'Flex', 'Spacer', 'Divider'].map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
+                  {['Section', 'Container', 'Row', 'Column', 'Stack', 'Grid', 'Flex', 'Spacer', 'Divider'].map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
                   <h3>Content</h3>
                   {['Heading', 'RichText', 'Button', 'Image', 'Progress', 'VideoEmbed', 'MapEmbed'].map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
                 </div>
@@ -1954,6 +1954,13 @@ export function AvioNativeEditor({
               </div>
               {selectedNode.type === 'Grid' && (
                 <label className="avio-native-field"><span>Grid columns</span><select value={String(selectedNode.props.columns ?? 3)} onChange={(event) => updateProp('columns', Number(event.target.value))}>{[1, 2, 3, 4, 5, 6].map((value) => <option key={value} value={value}>{value} columns</option>)}</select></label>
+              )}
+              {selectedNode.type === 'Row' && (
+                <>
+                  <label className="avio-native-field"><span>Column gap</span><input value={String(selectedNode.props.gap ?? '24px')} onChange={(event) => updateProp('gap', event.target.value)} placeholder="24px" /></label>
+                  <label className="avio-native-field"><span>Vertical alignment</span><select value={String(selectedNode.props.align ?? 'stretch')} onChange={(event) => updateProp('align', event.target.value)}><option value="stretch">Stretch</option><option value="start">Top</option><option value="center">Centre</option><option value="end">Bottom</option></select></label>
+                  <label className="avio-native-lock"><input type="checkbox" checked={selectedNode.props.wrap !== false} onChange={(event) => updateProp('wrap', event.target.checked)} />Allow columns to wrap</label>
+                </>
               )}
               {(selectedNode.type === 'Stack' || selectedNode.type === 'Flex') && (
                 <>
