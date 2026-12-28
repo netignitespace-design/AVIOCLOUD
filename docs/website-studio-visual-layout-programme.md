@@ -370,3 +370,14 @@ The current iteration introduces the following workflow changes:
 7. Save, reload, undo/redo, multi-site isolation and responsive layouts remain intact.
 
 This iteration is not yet marked complete: its exact-head preview build and the amended browser regression suite must be checked before it is offered for owner review. Production remains unchanged until separately authorized.
+
+
+## Direct section spacing controls — 29 December 2026
+
+- Added canvas-native top and bottom spacing handles to editable Sections. Handles appear on hover, selection and keyboard focus, with touch-friendly hit targets and reduced-motion support.
+- Pointer dragging previews spacing locally and commits one document style command at release; keyboard arrows adjust in 4px increments.
+- Values are clamped to 0–480px and pointer movement accounts for canvas zoom. Changes target the active responsive breakpoint and use the existing undo/autosave path.
+- The controls are rendered only in interactive editor mode; published output remains free of editor-only controls.
+- Existing document schema and responsive style validation are retained; no database migration is required.
+
+**Validation status:** Source-level renderer assertions and Playwright interaction coverage added. Exact-head preview build and execution of the browser suite remain release gates. No production deployment or database mutation.
