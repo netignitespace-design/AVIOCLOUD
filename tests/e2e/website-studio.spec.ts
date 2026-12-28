@@ -1204,6 +1204,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation-link').first()).toHaveText('Start');
   await page.getByRole('button', { name: 'Done editing header' }).click();
   await expect(page.getByText('Northstar Demo / Editing global header')).toBeVisible();
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section-spacing-handle')).toHaveCount(0);
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation-link').first()).toHaveAttribute('href', '/start');
 
   // Global site parts use the same nested layout tree and insertion commands as pages.
