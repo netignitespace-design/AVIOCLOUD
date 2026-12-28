@@ -87,7 +87,7 @@ function navigationTemplate(
   sticky = false,
 ): AvioTemplateSubtree {
   const builder = createNodeBuilder(createId);
-  const rootId = builder.add('Navigation', { brand: 'YOUR BRAND', logoUrl: '', links: [
+  const rootId = builder.add('Navigation', { brand: 'YOUR BRAND', builderMode: 'modular', logoUrl: '', links: [
     { label: 'Home', url: '/' }, { label: 'Services', url: '/services' }, { label: 'About', url: '/about' }, { label: 'Contact', url: '/contact' },
   ], buttonLabel, buttonUrl: '/contact', background, textColor, sticky, layout }, {}, { content: [] }, 'Global header');
   builder.nodes[rootId].slots.content.push(buildNavigationContent(builder, builder.nodes[rootId].props));
@@ -130,7 +130,7 @@ function footerTemplate(
   description: string,
 ): AvioTemplateSubtree {
   const builder = createNodeBuilder(createId);
-  const rootId = builder.add('Footer', { brand: 'YOUR BRAND', description, links: [
+  const rootId = builder.add('Footer', { brand: 'YOUR BRAND', builderMode: 'modular', description, links: [
     { label: 'Privacy', url: '/privacy' }, { label: 'Terms', url: '/terms' }, { label: 'Contact', url: '/contact' },
   ], copyright: '© 2026 Your Company. All rights reserved.', background, textColor, layout }, {}, { content: [] }, 'Global footer');
   builder.nodes[rootId].slots.content.push(buildFooterContent(builder, builder.nodes[rootId].props));
