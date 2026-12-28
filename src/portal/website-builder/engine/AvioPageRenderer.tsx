@@ -347,6 +347,11 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
           {stringProp(node, 'buttonLabel') && safeUrl(node.props.buttonUrl) && (
             <a className="avio-native-button avio-native-button--primary" href={safeUrl(node.props.buttonUrl)}>{stringProp(node, 'buttonLabel')}</a>
           )}
+          {(node.slots.content ?? []).length > 0 && (
+            <div className="avio-native-navigation__content" style={{ width: '100%', flexBasis: '100%' }}>
+              {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}
+            </div>
+          )}
         </header>
       );
     }
@@ -367,6 +372,11 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
             })}
           </nav>
           {stringProp(node, 'copyright') && <small>{stringProp(node, 'copyright')}</small>}
+          {(node.slots.content ?? []).length > 0 && (
+            <div className="avio-native-footer__content" style={{ width: '100%', flexBasis: '100%' }}>
+              {childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}
+            </div>
+          )}
         </footer>
       );
     }
