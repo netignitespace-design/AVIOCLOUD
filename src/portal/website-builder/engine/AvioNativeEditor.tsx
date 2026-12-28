@@ -1761,8 +1761,20 @@ export function AvioNativeEditor({
       : 'Desktop';
     return (
       <div className="avio-native-style-control" key={property}>
-        {property === 'backgroundColor' || property === 'color' ? (
-          <ColorControl label={label} value={String(selectedStyle[property] ?? '')} onChange={(value) => updateStyle(property, value)} />
+        {property === 'backgroundColor' || property === 'color' || property === 'borderColor' ? (
+          <>
+            <ColorControl label={label} value={String(selectedStyle[property] ?? '')} onChange={(value) => updateStyle(property, value)} />
+            <ThemeTokenControl label="Use site colour" value={String(selectedStyle[property] ?? '')} tokens={theme.colors} variablePrefix="--avio-color" onChange={(value) => updateStyle(property, value)} />
+          </>
+        ) : property === 'fontFamily' ? (
+          <>
+            <label className="avio-native-field">
+              <span>{label}</span>
+              <input value={String(selectedStyle.fontFamily ?? '')} placeholder="Inherit or enter a font stack"
+                onChange={(event) => updateStyle('fontFamily', event.target.value)} />
+            </label>
+            <ThemeTokenControl label="Use site typography" value={String(selectedStyle.fontFamily ?? '')} tokens={theme.typography} variablePrefix="--avio-font" onChange={(value) => updateStyle('fontFamily', value)} />
+          </>
         ) : property === 'fontSize' ? (
           <FontSizeControl value={String(selectedStyle.fontSize ?? '16px')} onChange={(value) => updateStyle('fontSize', value)} />
         ) : ['width', 'minWidth', 'maxWidth', 'height', 'minHeight', 'maxHeight', 'paddingBlock', 'paddingInline', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'margin', 'marginTop', 'marginRight', 'marginBottom', 'marginLeft', 'gap', 'flexBasis', 'borderRadius'].includes(property) ? (
@@ -2910,7 +2922,7 @@ export function AvioNativeEditor({
                   </div>
                   <div className="avio-native-inspector-section">
                     <h3>Borders & effects</h3>
-                    <ColorControl label="Border colour" value={String(selectedStyle.borderColor ?? '#e2e8f0')} onChange={(value) => updateStyle('borderColor', value)} />
+                    {renderStyleField('Border colour', 'borderColor', 'Inherit')}
                     <NumericRangeControl label="Border width (px)" min={0} max={12}
                       value={Math.max(0, Math.min(12, Number.parseFloat(String(selectedStyle.borderWidth ?? '0')) || 0))}
                       onChange={(value) => updateStyle('borderWidth', value === 0 ? '' : value + 'px')}
