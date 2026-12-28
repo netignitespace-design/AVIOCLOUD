@@ -1181,6 +1181,12 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   const headerSection = page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section').first();
   await expect(headerSection).toHaveCount(1);
   await headerSection.hover({ position: { x: 4, y: 4 } });
+  const headerSpacingHandle = page.getByRole('button', { name: /Adjust section top spacing/ }).first();
+  await expect(headerSpacingHandle).toBeVisible();
+  const headerSpacingBefore = await headerSection.evaluate((element) => getComputedStyle(element).paddingTop);
+  await headerSpacingHandle.focus();
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(() => headerSection.evaluate((element) => getComputedStyle(element).paddingTop)).not.toBe(headerSpacingBefore);
   await page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Delete element' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section')).toHaveCount(0);
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation__brand')).toHaveCount(0);
