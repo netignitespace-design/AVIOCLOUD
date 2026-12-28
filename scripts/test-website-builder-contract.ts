@@ -154,9 +154,11 @@ assert.ok(nativeEditor.includes('const hasPendingLinkDrafts = Object.keys(linksD
 assert.ok(nativePageRenderer.includes("childNodes(node, document, 'columns', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode") && nativePageRenderer.includes("childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode"), 'Preview mode must propagate through nested rows, columns, sections and global-part slots.');
 assert.ok(nativePageRenderer.includes("case 'Row':") && nativePageRenderer.includes("case 'Column':"), 'The native renderer must support explicit row and column layout nodes.');
 assert.ok(registry.includes('url: isSafeUrl'), 'Button destinations must be validated against safe URL protocols.');
+assert.ok(registry.includes('export const isSafeAvioLinkDestination') && nativeEditor.includes('isSafeAvioLinkDestination'), 'Inspector URL edits must be rejected before unsafe destinations enter the document.');
+assert.ok(registry.includes('export const isSafeAvioAnchorId') && registry.includes("anchorId: ''") && registry.includes('anchorId: isSafeAnchorId'), 'Contact forms must expose a validated optional fragment anchor.');
 assert.ok(registry.includes('anchorId: isSafeAnchorId'), 'Section and container anchor IDs must be validated.');
 assert.ok(documentEngine.includes('duplicate_anchor_id'), 'A page must reject duplicate fragment anchor IDs.');
-assert.ok(nativePageRenderer.includes("id={stringProp(node, 'anchorId') || undefined}"), 'Section and container anchor IDs must render as real fragment targets.');
+assert.ok(nativePageRenderer.includes('id: isSafeAvioAnchorId(node.props.anchorId)'), 'Safe anchor IDs must render as real fragment targets across supported nodes.');
 assert.ok(nativePageRenderer.includes("background: stringProp(node, 'background', 'transparent')") && nativePageRenderer.includes("maxWidth: stringProp(node, 'contentWidth', '1200px')") && nativePageRenderer.includes("maxWidth: stringProp(node, 'maxWidth', '1200px')"), 'Section background/content width and Container max width must affect rendered layout.');
 assert.ok(nativePageRenderer.includes('gridTemplateColumns: styles.gridTemplateColumns') && nativePageRenderer.includes('flexDirection: styles.flexDirection'), 'Advanced layout styles must override Grid, Stack and Flex defaults in the renderer.');
 assert.ok(nativeEditor.includes('CssLengthControl label="Grid gap"') || nativeEditor.includes('<span>Grid gap</span>'), 'Grid spacing must be editable from the Grid inspector.');
