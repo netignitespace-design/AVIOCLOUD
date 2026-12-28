@@ -2962,3 +2962,6 @@ html.light .avio-native-section-template-grid > button {
 .avio-native-section{width:100%;min-width:0;}
 .avio-native-section__inner{width:100%;min-width:0;margin-inline:auto;}
 .avio-native-container{width:100%;min-width:0;margin-inline:auto;}
+
+
+.avio-native-field-error{display:block;margin-top:6px;color:#b91c1c;font-size:12px;line-height:1.45;}

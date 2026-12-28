@@ -3501,3 +3501,12 @@ Playwright coverage now checks that all page layouts, section templates and comp
 - Added browser coverage for moving an existing Heading in the global footer into a nested Row/Column slot by drag-and-drop.
 - The same test verifies Undo restores the original parent slot and Redo reapplies the move.
 - This validates moving existing content in an editable global part, not only dragging a new block from the palette.
+
+
+## Website Studio navigation/footer link editing — 2026-12-28
+
+- Navigation and Footer link textareas now retain partial lines as local drafts while the user types.
+- Complete entries are validated and committed on blur; incomplete or unsafe entries stay visible with an inline error instead of disappearing.
+- Saving/autosaving and exiting global-part editing are blocked while an active document contains unfinished link drafts.
+- Helper text documents the supported destination formats: relative paths, section anchors, `mailto:`, `tel:`, and full HTTPS URLs.
+- Browser coverage checks partial text retention, incomplete-entry protection, valid commit, and rendered header/footer link destinations.
