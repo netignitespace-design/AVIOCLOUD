@@ -3454,3 +3454,20 @@ Playwright coverage now checks that all page layouts, section templates and comp
 
 - The Media Library now detects when an Image component is selected and explicitly explains that choosing an asset replaces that image without changing the page layout. When no image is selected, it explains that choosing an asset inserts a new image into a compatible section.
 - Asset actions expose matching accessible labels and visible replacement/insert hints. Contract coverage protects the distinction.
+
+
+
+## Website Studio shared header/footer layout editing — 28 December 2026
+
+**Workstream:** WEB-08 — Use the native layout tree inside global site parts  
+**Implementation branch:** `feat/website-studio-global-part-layout-2026-12-28`  
+**Review:** [PR #133](https://github.com/netignitespace-design/AVIOCLOUD/pull/133)
+
+- Shared Navigation and Footer roots now expose an approved `content` slot for nested Sections, Containers, Grid, Flex, Stack and supported content components.
+- The same AVIO renderer displays this nested content in Studio and published pages; no separate header/footer canvas implementation is introduced.
+- Global-part editing reuses the native insert, move, duplicate, layer and drag/drop command paths.
+- The shared root is protected from copy, duplicate, move and delete. Insertions and moves are constrained to the selected global-part subtree so an edit cannot accidentally create a second top-level header/footer node or detach content from the shared part.
+- Existing global-part documents without the optional `content` slot remain readable. No document schema version or database migration is introduced.
+- Link inputs describe supported relative paths, anchors, HTTPS, mailto and tel destinations. The editor rejects unsafe schemes before saving new edits; renderer-side URL sanitization remains in place for previously saved content.
+- Browser coverage exercises nested header/footer content, drag/drop into a selected container, root protection and supported button destinations.
+- **Validation boundary:** exact-head TypeScript, regression, browser and production-build checks must pass before this work is considered release-ready. This PR is source-only; no merge or production deployment is authorized by this entry. No production database, Storage, payment, DNS, provider, customer email, secret or Vercel configuration was changed.
