@@ -50,15 +50,29 @@ const CSS_PROPERTY_NAMES: Record<AvioStyleProperty, string> = {
   margin: 'margin',
   marginBlock: 'margin-block',
   marginInline: 'margin-inline',
+  marginTop: 'margin-top',
+  marginRight: 'margin-right',
+  marginBottom: 'margin-bottom',
+  marginLeft: 'margin-left',
   padding: 'padding',
   paddingBlock: 'padding-block',
   paddingInline: 'padding-inline',
+  paddingTop: 'padding-top',
+  paddingRight: 'padding-right',
+  paddingBottom: 'padding-bottom',
+  paddingLeft: 'padding-left',
   gap: 'gap',
   rowGap: 'row-gap',
   columnGap: 'column-gap',
   gridTemplateColumns: 'grid-template-columns',
   flexDirection: 'flex-direction',
   flexWrap: 'flex-wrap',
+  flexGrow: 'flex-grow',
+  flexShrink: 'flex-shrink',
+  flexBasis: 'flex-basis',
+  order: 'order',
+  alignSelf: 'align-self',
+  justifySelf: 'justify-self',
   alignItems: 'align-items',
   justifyContent: 'justify-content',
   background: 'background',
@@ -270,8 +284,9 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       if (editing?.nodeId === node.id && editing.property === 'text') return <textarea {...common} autoFocus className="avio-native-inline-editor" value={editing.value} onChange={(event) => onInlineEditChange?.(event.target.value)} onBlur={() => onInlineEditCommit?.()} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); onInlineEditCancel?.(); } else if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); onInlineEditCommit?.(); } }} rows={2} />;
       const level = stringProp(node, 'level', 'h2');
       const text = stringProp(node, 'text', 'Your heading');
-      const align = stringProp(node, 'align', 'left');
-      const style = { ...baseStyle(node), textAlign: align as CSSProperties['textAlign'] };
+      const styles = baseStyle(node);
+      const align = String(styles.textAlign ?? stringProp(node, 'align', 'left'));
+      const style = { ...styles, textAlign: align as CSSProperties['textAlign'] };
       switch (level) {
         case 'h1': return <h1 {...common} style={style}>{text}</h1>;
         case 'h3': return <h3 {...common} style={style}>{text}</h3>;
