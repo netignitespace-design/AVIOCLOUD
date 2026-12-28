@@ -1381,7 +1381,8 @@ test('section spacing saves and reloads the selected responsive breakpoint', asy
 
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
-  const saved = requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home).at(-1);
+  const pageSaves = requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home);
+  const saved = pageSaves[pageSaves.length - 1];
   expect(saved?.body?.data?.nodes?.[sectionId]?.styles?.mobile?.paddingTop).toBe(expected + 'px');
 
   await page.reload();
