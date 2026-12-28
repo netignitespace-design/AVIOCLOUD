@@ -548,6 +548,9 @@ test('native inspector exposes editable properties for layout and content compon
   await addBlock('Video');
   await expect(page.getByLabel('YouTube or Vimeo embed URL')).toHaveValue('');
   await page.getByLabel('YouTube or Vimeo embed URL').fill('https://www.youtube.com/embed/dQw4w9WgXcQ');
+  await page.getByLabel('YouTube or Vimeo embed URL').fill('');
+  await expect(page.getByLabel('YouTube or Vimeo embed URL')).toHaveValue('');
+  await page.getByLabel('YouTube or Vimeo embed URL').fill('https://www.youtube.com/embed/dQw4w9WgXcQ');
 
   await addBlock('Map');
   await expect(page.getByLabel('Google Maps embed URL')).toHaveValue('');
