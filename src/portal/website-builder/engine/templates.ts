@@ -107,7 +107,8 @@ function buildFooterContent(builder: NodeBuilder, props: Record<string, unknown>
   const contactColumn = builder.add('Column', { width: '30%' }, { base: { width: '30%' } }, { content: [] }, 'Footer contact');
   builder.nodes[row].slots.columns.push(brandColumn, linksColumn, contactColumn);
   builder.nodes[brandColumn].slots.content.push(builder.add('Heading', { text: String(props.brand ?? 'YOUR BRAND'), level: 'h3', align: 'left' }, { base: { fontSize: '22px' } }, {}, 'Footer brand name'));
-  builder.nodes[brandColumn].slots.content.push(builder.add('RichText', { content: String(props.description ?? '') }, { base: { maxWidth: '420px', lineHeight: '1.7' } }, {}, 'Footer description'));
+  const footerDescription = String(props.description ?? '').trim();
+  if (footerDescription) builder.nodes[brandColumn].slots.content.push(builder.add('RichText', { content: footerDescription }, { base: { maxWidth: '420px', lineHeight: '1.7' } }, {}, 'Footer description'));
   builder.nodes[linksColumn].slots.content.push(builder.add('Heading', { text: 'Explore', level: 'h4', align: 'left' }, { base: { fontSize: '15px' } }, {}, 'Footer links heading'));
   const links = Array.isArray(props.links) ? props.links : [{ label: 'Privacy', url: '/privacy' }, { label: 'Terms', url: '/terms' }, { label: 'Contact', url: '/contact' }];
   for (const item of links) {
@@ -118,7 +119,8 @@ function buildFooterContent(builder: NodeBuilder, props: Record<string, unknown>
   builder.nodes[contactColumn].slots.content.push(builder.add('Heading', { text: 'Get in touch', level: 'h4', align: 'left' }, { base: { fontSize: '15px' } }, {}, 'Contact heading'));
   builder.nodes[contactColumn].slots.content.push(builder.add('RichText', { content: 'Tell visitors how to reach your team.' }, { base: { lineHeight: '1.7' } }, {}, 'Contact details'));
   if (typeof props.buttonLabel === 'string' && props.buttonLabel.trim()) builder.nodes[contactColumn].slots.content.push(builder.add('Button', { label: String(props.buttonLabel), url: String(props.buttonUrl ?? '/contact'), variant: 'outline' }, {}, {}, 'Footer call to action'));
-  builder.nodes[stack].slots.items.push(builder.add('RichText', { content: String(props.copyright ?? '© 2026 Your Company. All rights reserved.') }, { base: { fontSize: '12px', borderTop: '1px solid rgba(148,163,184,.28)' } }, {}, 'Copyright'));
+  const copyright = String(props.copyright ?? '').trim();
+  if (copyright) builder.nodes[stack].slots.items.push(builder.add('RichText', { content: copyright }, { base: { fontSize: '12px', borderTop: '1px solid rgba(148,163,184,.28)' } }, {}, 'Copyright'));
   return section;
 }
 
