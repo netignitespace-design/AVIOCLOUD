@@ -129,3 +129,10 @@ The editor now supports a site-scoped saved-section library in the existing site
 The inspector now provides separate Copy styles and Paste styles actions. They copy/paste the selected element's desktop, tablet and mobile style maps together. Pasting is a single history batch, so undo/redo treats all breakpoint changes as one operation. A Playwright test covers copying a font-size style between headings. The controls are separated from element copy/duplicate/delete actions for clarity.
 
 **Validation:** Fresh preview build pending. GitHub Actions has not exposed test steps or logs; Playwright remains unverified.
+
+
+## Follow-up implementation batch — layer reordering
+
+The Layers navigator now supports drag-and-drop: compatible container targets accept the dragged node, while top/bottom drop zones reorder siblings before/after a target. The page root and locked layers cannot be dragged. All movement still goes through the command/history system and existing slot, lock and cycle validation. Touch users can use the inspector's Move up, Move down and Move into controls. Playwright coverage has been added.
+
+**Validation:** TypeScript completed in the latest Vercel preview build; Vite bundling is in progress. GitHub Actions failed before exposing steps/logs, so browser tests remain unverified.
