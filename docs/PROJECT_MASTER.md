@@ -3511,3 +3511,24 @@ Playwright coverage now checks that all page layouts, section templates and comp
 - Pending link drafts also contribute to the editor's dirty state, allowing the parent workspace's page/site navigation guards to block switches before the Save handler is reached.
 - Helper text documents the supported destination formats: relative paths, section anchors, `mailto:`, `tel:`, and full HTTPS URLs.
 - Browser coverage checks partial text retention, incomplete-entry protection, valid commit, and rendered header/footer link destinations.
+
+
+---
+
+## 2026-12-28 — Affiliate EFT payout preflight hardening (rebased draft)
+
+**Status: draft PR #157; isolated validation pending; unmerged and undeployed.**
+
+The affiliate EFT runner previously warned about incomplete banking details but could still allow a payout record to be created. The server-side payout service also called the atomic payout RPC without first verifying complete, decryptable bank details. The admin UI could display gross commissions even though the atomic RPC subtracts unapplied clawback reversals.
+
+The rebased change:
+- Blocks the admin payout action unless bank name, account holder, branch code and verified masked account number are present.
+- Repeats required-field and decryptability checks server-side, failing closed before the atomic payout RPC on read errors, missing fields or malformed encrypted account values.
+- Shows gross selected commissions, pending clawback offset and net EFT amount separately.
+- Blocks zero/negative net payouts and payouts below the configured minimum.
+- Uses an integer-cents preview helper and refreshes balances before arranging an EFT.
+- Adds regression coverage for missing details, read errors, malformed encrypted values, valid details reaching the RPC and payout arithmetic.
+
+The PR is source/test/documentation only. No EFT payout, reversal, refund, bank transfer, production SQL/migration, database write, backup, restore, secret access or deployment was performed. Production Realtime publication for affiliate business tables remains a separate infrastructure item; the PR does not claim cross-session realtime refresh is active.
+
+See `docs/audits/2026-12-23-affiliate-payout-bank-details-gate.md` for the evidence record.

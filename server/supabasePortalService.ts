@@ -6296,6 +6296,39 @@ export async function processAffiliatePayoutEftInSupabase(
 
   const actorCtx = await resolveAdminActorContext(supabase, adminUser);
 
+  // A payout is a completed manual EFT record. Fail closed before the atomic
+  // settlement RPC unless the affiliate has complete, decryptable bank details.
+  const { data: payoutAffiliate, error: payoutAffiliateError } = await supabase
+    .from('affiliates')
+    .select('id, banking_details')
+    .eq('id', affiliateId)
+    .maybeSingle();
+  if (payoutAffiliateError) {
+    throw new Error('Affiliate EFT banking details could not be verified. No payout was recorded.');
+  }
+  if (!payoutAffiliate) throw new NotFoundError('Affiliate partner not found.');
+
+  const bankDetails = payoutAffiliate.banking_details && typeof payoutAffiliate.banking_details === 'object'
+    ? payoutAffiliate.banking_details : {};
+  const bankName = String(bankDetails.bankName || bankDetails.bank_name || '').trim();
+  const accountHolder = String(bankDetails.accountHolder || bankDetails.account_holder || '').trim();
+  const accountNumberStored = String(bankDetails.accountNumber || bankDetails.account_number || '').trim();
+  const branchCode = String(bankDetails.branchCode || bankDetails.branch_code || '').trim();
+  if (!bankName || !accountHolder || !accountNumberStored || !branchCode) {
+    throw new ValidationError('Complete EFT banking details must be saved before a payout can be recorded.');
+  }
+  let accountNumberPlain = accountNumberStored;
+  try {
+    if (accountNumberStored.startsWith('enc:')) {
+      accountNumberPlain = decryptSensitivePaymentCredential(accountNumberStored);
+    }
+  } catch {
+    throw new ValidationError('The saved EFT account number could not be verified. Ask the affiliate to update their banking details before recording a payout.');
+  }
+  if (!accountNumberPlain.trim()) {
+    throw new ValidationError('The saved EFT account number could not be verified. Ask the affiliate to update their banking details before recording a payout.');
+  }
+
   const idempotencyKey =
     data.idempotencyKey?.trim() ||
     `eft-payout:${affiliateId}:${[...commissionIds].sort().join(',')}:${bankReference.trim()}`;
