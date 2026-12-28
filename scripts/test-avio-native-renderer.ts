@@ -96,10 +96,10 @@ assert.ok(contentModuleMarkup.includes('<blockquote>'), 'Testimonials must use s
 const accordionNode = node('Accordion', 'accordion', { items: [{ title: 'Can I change plans?', body: 'Yes, at any time.' }], singleOpen: true });
 const pricingNode = node('PricingTable', 'pricing', { title: 'Growth', price: 'R 1,499', billingPeriod: 'per month', features: ['More pages', 'Priority support'], buttonLabel: 'Choose Growth', buttonUrl: '#plans', featured: true, badgeText: 'Recommended' });
 const businessModulesDocument = {
-  ...document,
+  ...contentModuleDocument,
   nodes: {
-    ...document.nodes,
-    [rootId]: { ...document.nodes[rootId], slots: { content: ['section', 'cta', 'testimonial', 'accordion', 'pricing'] } },
+    ...contentModuleDocument.nodes,
+    [rootId]: { ...contentModuleDocument.nodes[rootId], slots: { content: ['section', 'cta', 'testimonial', 'accordion', 'pricing'] } },
     accordion: accordionNode,
     pricing: pricingNode,
   },
