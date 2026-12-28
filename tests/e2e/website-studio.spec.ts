@@ -697,6 +697,31 @@ test('canvas insertion points open a section picker and insert a blank section i
   await expect.poll(() => requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home).length).toBe(1);
 });
 
+
+test('creates responsive row and column layouts from the section insertion control', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+  const section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
+
+  await section.getByRole('button', { name: 'Add columns to section' }).click();
+  await expect(page.getByRole('dialog', { name: 'Choose a column layout' })).toBeVisible();
+  await page.getByRole('button', { name: 'Two equal columns' }).click();
+
+  const row = section.locator(':scope > .avio-native-section__inner > .avio-native-row').last();
+  await expect(row.locator(':scope > .avio-native-column')).toHaveCount(2);
+  await expect(row).toHaveCSS('flex-direction', 'row');
+
+  await row.locator('.avio-native-column').first().click();
+  const width = page.getByRole('textbox', { name: 'Column width' });
+  await expect(width).toBeVisible();
+  await width.fill('35%');
+  await expect(row.locator('.avio-native-column').first()).toHaveCSS('flex-basis', '35%');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(row).toHaveCSS('flex-direction', 'column');
+  await expect(row.locator('.avio-native-column').first()).toHaveCSS('width', '100%');
+});
+
 test('native inspector exposes editable properties for layout and content components', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
