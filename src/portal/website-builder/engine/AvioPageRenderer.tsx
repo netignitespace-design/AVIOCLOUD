@@ -188,9 +188,9 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       );
     }
     case 'Section':
-      return <section {...common} className="avio-native-section">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</section>;
+      return <section {...common} id={stringProp(node, 'anchorId') || undefined} className="avio-native-section">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</section>;
     case 'Container':
-      return <div {...common} className="avio-native-container">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</div>;
+      return <div {...common} id={stringProp(node, 'anchorId') || undefined} className="avio-native-container">{childNodes(node, document, 'content', nodeIndexes, selectedNodeId, resolveAsset, { editing, onInlineEditChange, onInlineEditCommit, onInlineEditCancel }, interactive, dropTarget)}</div>;
     case 'Row': {
       const gap = node.props.gap ?? '24px';
       const align = stringProp(node, 'align', 'stretch');
