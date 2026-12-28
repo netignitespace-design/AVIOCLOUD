@@ -352,7 +352,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     };
 
     await addBlock('Section');
-    const section = page.locator('.avio-native-canvas-scroll .avio-native-section').last();
+    const section = page.locator('.avio-native-canvas-scroll .avio-native-page-root > .avio-native-section').last();
     await addBlock('Heading');
     const heading = section.locator('.avio-native-heading').last();
     await expect(heading).toHaveAttribute('draggable', 'true');
