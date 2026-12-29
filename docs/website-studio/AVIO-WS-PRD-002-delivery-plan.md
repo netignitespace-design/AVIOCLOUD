@@ -103,6 +103,7 @@ Status: blocked on test infrastructure. The CI workflow now covers stacked featu
 - Expand CI pull-request triggers to stacked feature branches and include the theme-token regression script in the full test command.
 - Restore GitHub Actions execution and Vercel preview deployment capacity before declaring release validation complete.
 - Verify preview login, multi-site isolation, page creation/switching, media, autosave, revision conflicts, responsive changes, templates and publish preview.
+- Use the step-by-step manual acceptance checklist in `AVIO-WS-PRD-002-manual-acceptance.md` once the latest preview is available.
 - Review console/runtime errors and deployment logs.
 - Keep production unchanged until a separate explicit release approval.
 
