@@ -350,7 +350,8 @@ function NodeTree({
           style={{ paddingLeft: 4 }}
           onClick={() => onSelect(nodeId)}
           aria-label={'Select layer ' + layerName}
-          title={node.type !== 'PageRoot' && !node.meta?.locked ? 'Drag to move this layer' : undefined}
+          aria-keyshortcuts={node.type !== 'PageRoot' && !node.meta?.locked ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
+          title={node.type !== 'PageRoot' && !node.meta?.locked ? 'Drag to move this layer · Use Alt+↑ or Alt+↓ to reorder' : undefined}
         >
           <span className="avio-native-layer-dot" />
           <span className="avio-native-layer-name">{node.meta?.label || definition?.label || node.type}</span>
