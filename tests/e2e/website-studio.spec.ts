@@ -1362,10 +1362,10 @@ test('section spacing handles support direct pointer and keyboard adjustments', 
   const bottomHandle = page.getByRole('slider', { name: 'Section bottom spacing' }).first();
   await bottomHandle.focus();
   const beforeBottom = await section.evaluate((element) => getComputedStyle(element).paddingBottom);
-  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowUp');
   await expect.poll(() => section.evaluate((element) => getComputedStyle(element).paddingBottom)).not.toBe(beforeBottom);
   const afterArrow = Number.parseFloat(await section.evaluate((element) => getComputedStyle(element).paddingBottom));
-  await page.keyboard.press('Shift+ArrowDown');
+  await page.keyboard.press('Shift+ArrowUp');
   await expect.poll(() => section.evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingBottom))).toBe(afterArrow + 16);
   await page.keyboard.press('PageUp');
   await expect.poll(() => section.evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingBottom))).toBe(afterArrow + 48);
