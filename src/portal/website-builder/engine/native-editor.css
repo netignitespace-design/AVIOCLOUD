@@ -1313,6 +1313,22 @@ html.light .avio-native-canvas-scroll {
   background: var(--avio-studio-panel);
 }
 
+.avio-native-asset-card.is-current {
+  border-color: var(--avio-studio-accent);
+  background: var(--avio-studio-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--avio-studio-accent-border);
+}
+
+.avio-native-asset-select[aria-pressed="true"] small {
+  color: var(--avio-studio-accent-text);
+}
+
+.avio-native-asset-select:focus-visible {
+  outline: 2px solid var(--avio-studio-accent);
+  outline-offset: 3px;
+  border-radius: 5px;
+}
+
 .avio-native-asset-select {
   display: flex;
   flex-direction: column;
