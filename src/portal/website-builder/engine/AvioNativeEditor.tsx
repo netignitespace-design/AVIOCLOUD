@@ -1589,8 +1589,9 @@ export function AvioNativeEditor({
   const applyBalancedSpacing = () => {
     if (!selectedNode || selectedNode.meta?.locked || !['Section', 'Container'].includes(selectedNode.type)) return;
     const current = selectedNode.styles[activeBreakpoint] ?? {};
-    const balancedValue = (value: string | undefined) => {
-      const match = value?.trim().match(/^([0-9]+(?:\.[0-9]+)?)px$/);
+    const balancedValue = (value: string | number | undefined) => {
+      const raw = typeof value === 'number' ? String(value) : value;
+      const match = raw?.trim().match(/^([0-9]+(?:\.[0-9]+)?)px$/);
       const currentPixels = match ? Number(match[1]) : 0;
       return Math.min(160, Math.max(48, currentPixels)) + 'px';
     };
