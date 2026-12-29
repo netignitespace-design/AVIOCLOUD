@@ -206,8 +206,8 @@ export function createAvioThemeCssVariables(theme?: Partial<AvioSiteTheme> | nul
   if (!validation.valid) throw new Error('Invalid AVIO site theme: ' + validation.issues.join(' '));
   const variables: Record<string, string> = {};
   for (const [key, value] of Object.entries(resolved.colors)) variables['--avio-color-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase())] = cssValue(value);
-  for (const [key, value] of Object.entries(resolved.typography)) variables['--avio-font-' + key] = cssValue(value);
-  for (const [key, value] of Object.entries(resolved.spacing)) variables['--avio-space-' + key] = cssValue(value);
+  for (const [key, value] of Object.entries(resolved.typography)) variables['--avio-font-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase())] = cssValue(value);
+  for (const [key, value] of Object.entries(resolved.spacing)) variables['--avio-space-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase())] = cssValue(value);
   for (const [key, value] of Object.entries(resolved.radii ?? {})) variables['--avio-radius-' + key] = cssValue(value);
   for (const [key, value] of Object.entries(resolved.shadows ?? {})) variables['--avio-shadow-' + key] = value;
   for (const [key, value] of Object.entries(resolved.backgrounds ?? {})) variables['--avio-background-' + key] = value;
