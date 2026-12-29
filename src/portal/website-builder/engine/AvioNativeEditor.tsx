@@ -2138,7 +2138,6 @@ export function AvioNativeEditor({
                             ))}
                         </>
                       )}
-                      <h3>Layout elements</h3>
                     </>
                   )}
                   {(blockCategory === 'all' || blockCategory === 'layout') && <>
