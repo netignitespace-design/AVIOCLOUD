@@ -40,8 +40,10 @@ type InspectorTab = 'content' | 'layout' | 'style' | 'advanced';
 type TemplatePreviewState = { kind: TemplateLivePreviewKind; templateId: string; title: string; description: string; actionLabel: string; actionType: 'page' | 'website' | 'template' };
 const EMPTY_ASSETS: AvioAsset[] = [];
 const EMPTY_PAGES: AvioNativePageOption[] = [];
+const EMPTY_SITES: AvioNativeSiteOption[] = [];
 
 export type AvioNativePageOption = { id: string; title: string; slug: string; is_homepage?: boolean };
+export type AvioNativeSiteOption = { id: string; name: string; status?: 'draft' | 'published' | 'archived' };
 export type AvioNativeRevisionOption = { id: string; revision: number; change_note?: string | null; created_at?: string; created_by?: string | null };
 
 const AVIO_COLOR_PRESETS = [
@@ -187,6 +189,9 @@ export type AvioNativeEditorProps = {
   pageTitle?: string;
   siteName?: string;
   pages?: AvioNativePageOption[];
+  sites?: AvioNativeSiteOption[];
+  currentSiteId?: string;
+  onSelectSite?: (siteId: string) => void | Promise<void>;
   currentPageId?: string;
   previewPages?: AvioPageDocument[];
   onLoadPreviewPage?: (pageId: string) => Promise<AvioPageDocument | null>;
@@ -374,6 +379,9 @@ export function AvioNativeEditor({
   pageTitle = 'Home',
   siteName = 'My website',
   pages = EMPTY_PAGES,
+  sites = EMPTY_SITES,
+  currentSiteId,
+  onSelectSite,
   currentPageId,
   previewPages,
   onLoadPreviewPage,
@@ -2143,6 +2151,19 @@ export function AvioNativeEditor({
           )}
           <span className="avio-native-mark">A</span>
           <div className="avio-native-brand-copy"><strong>AVIO Website Studio</strong><small>{siteName} / {globalPartEditingKind ? 'Editing global ' + globalPartEditingKind : pageTitle}</small></div>
+          {sites.length > 1 && currentSiteId && onSelectSite && (
+            <label className="avio-native-site-switcher">
+              <span>Website</span>
+              <select
+                aria-label="Switch website"
+                value={currentSiteId}
+                onChange={(event) => void onSelectSite(event.target.value)}
+                disabled={saving}
+              >
+                {sites.map((site) => <option key={site.id} value={site.id}>{site.name}{site.status === 'archived' ? ' · Archived' : ''}</option>)}
+              </select>
+            </label>
+          )}
         </div>
         <div className="avio-native-topbar-center">
           <div className="avio-native-viewport-switch" role="group" aria-label="Device preview">
