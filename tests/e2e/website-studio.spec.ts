@@ -1343,6 +1343,7 @@ test('section spacing handles support direct pointer and keyboard adjustments', 
   const topHandle = page.getByRole('slider', { name: 'Section top spacing' }).first();
   await expect(topHandle).toBeVisible();
   const beforeDrag = await section.evaluate((element) => getComputedStyle(element).paddingTop);
+  await expect.poll(() => topHandle.getAttribute('aria-valuenow')).toBe(String(Number.parseFloat(beforeDrag)));
   const bounds = await topHandle.boundingBox();
   if (!bounds) throw new Error('Top spacing handle is missing its canvas position.');
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
