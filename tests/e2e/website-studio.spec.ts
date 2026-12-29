@@ -179,6 +179,7 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, mul
   const requests: Array<{ method: string; path: string; body?: any }> = [];
   let forceConflictForPageId: string | null = null;
   let failNextAssetList = false;
+  let pageSaveDelayMs = 0;
 
   await page.route('**/api/portal/**', async (route) => {
     const request = route.request();
@@ -273,6 +274,7 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, mul
     }
 
     if (pageMatch && method === 'PUT') {
+      if (pageSaveDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, pageSaveDelayMs));
       const found = pages.find((item) => item.id === pageMatch[1]);
       if (!found) return jsonResponse(route, 404, { success: false, error: 'Page not found' });
       if (forceConflictForPageId === pageMatch[1]) {
@@ -337,7 +339,7 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, mul
     return route.continue();
   });
 
-  return { requests, getSite: () => clone(site), getPages: () => clone(pages), forceNextPageSaveConflict: (pageId = ids.home) => { forceConflictForPageId = pageId; }, failNextAssetList: () => { failNextAssetList = true; } };
+  return { requests, getSite: () => clone(site), getPages: () => clone(pages), forceNextPageSaveConflict: (pageId = ids.home) => { forceConflictForPageId = pageId; }, failNextAssetList: () => { failNextAssetList = true; }, setPageSaveDelay: (milliseconds: number) => { pageSaveDelayMs = Math.max(0, milliseconds); } };
 }
 
 async function setRangeValue(locator: import('@playwright/test').Locator, value: string) {
@@ -647,6 +649,48 @@ test('media library reports load failures and supports retry without blocking pa
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-heading')).toBeVisible();
 });
 
+
+test('autosave saves a single edit once and stays idle without repeating requests', async ({ page }) => {
+  const { requests } = await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+  const heading = page.getByRole('heading', { name: 'A better space for your business.', exact: true });
+  await heading.dblclick();
+  const editor = page.locator('.avio-native-inline-editor');
+  await editor.fill('One intentional edit');
+  await editor.press('Enter');
+
+  await expect.poll(() => requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home).length).toBe(1);
+  await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
+  await page.waitForTimeout(2500);
+  expect(requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home)).toHaveLength(1);
+});
+
+test('autosave queues a second save when an edit happens during an in-flight save', async ({ page }) => {
+  const { requests, getPages, setPageSaveDelay } = await installWebsiteStudioMocks(page);
+  setPageSaveDelay(1200);
+  await page.goto('/portal/website/studio');
+
+  const firstHeading = page.getByRole('heading', { name: 'A better space for your business.', exact: true });
+  await firstHeading.dblclick();
+  let editor = page.locator('.avio-native-inline-editor');
+  await editor.fill('First edit');
+  await editor.press('Enter');
+
+  const pageSaveCount = () => requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home).length;
+  await expect.poll(pageSaveCount).toBe(1);
+  await expect(page.locator('.avio-native-save-state')).toContainText('Saving');
+
+  await page.getByRole('heading', { name: 'First edit', exact: true }).dblclick();
+  editor = page.locator('.avio-native-inline-editor');
+  await editor.fill('Second edit during save');
+  await editor.press('Enter');
+
+  await expect.poll(pageSaveCount, { timeout: 10000 }).toBe(2);
+  await expect.poll(() => JSON.stringify(getPages().find((item) => item.id === ids.home)?.draft_data ?? {})).toContain('Second edit during save');
+  await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
+  expect(pageSaveCount()).toBe(2);
+});
+
 test('native page save keeps edits unsaved when another session wins the revision race', async ({ page }) => {
   const { requests, forceNextPageSaveConflict } = await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio');
@@ -906,6 +950,28 @@ test('provides visual text alignment, edge spacing and reusable responsive style
   await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
   const manifestSave = requests.find((item) => item.method === 'PUT' && item.path.includes('/website-builder/sites/'));
   expect(JSON.stringify(manifestSave?.body ?? {})).toContain('Hero heading');
+});
+
+test('positions selected elements with one-click horizontal placement controls', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).click();
+
+  const heading = page.locator('.avio-native-canvas-scroll .avio-native-heading').last();
+  await page.getByRole('tab', { name: 'Layout' }).click();
+  const placement = page.getByRole('group', { name: 'Horizontal placement' });
+  await placement.getByRole('button', { name: 'Centre' }).click();
+  await expect(heading).toHaveCSS('margin-left', 'auto');
+  await expect(heading).toHaveCSS('margin-right', 'auto');
+
+  await placement.getByRole('button', { name: 'Right' }).click();
+  await expect(heading).toHaveCSS('margin-left', 'auto');
+  await expect(heading).toHaveCSS('margin-right', '0px');
+
+  await placement.getByRole('button', { name: 'Left' }).click();
+  await expect(heading).toHaveCSS('margin-left', '0px');
+  await expect(heading).toHaveCSS('margin-right', 'auto');
 });
 
 test('native inspector exposes editable properties for layout and content components', async ({ page }) => {
@@ -1447,4 +1513,178 @@ test('design assistant applies balanced spacing as one undoable edit', async ({ 
   await expect(action).toBeVisible();
   await action.click();
   await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
+});
+
+
+test('responsive visibility and image focal-point controls save per breakpoint', async ({ page }) => {
+  const { requests } = await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  await openStudioTool(page, 'Content blocks');
+  await page.getByRole('button', { name: 'Media' }).click();
+  await page.locator('.avio-native-add-groups button').filter({ hasText: /^Image/ }).click();
+
+  await page.getByLabel('Image URL').fill('https://example.com/avio-test-image.jpg');
+  await page.getByLabel('Alternative text').fill('A modern workspace with natural light');
+  await page.getByLabel('Caption').fill('A workspace designed for focus');
+  await page.getByLabel('Image link').fill('https://example.com/workspaces');
+  await page.getByLabel('Open image link').selectOption('_blank');
+  const image = page.locator('.avio-native-canvas-scroll .avio-native-image').last();
+  await expect(image).toBeVisible();
+  await expect(image).toHaveAttribute('alt', 'A modern workspace with natural light');
+  await expect(page.locator('.avio-native-image-figure figcaption')).toHaveText('A workspace designed for focus');
+  await expect(image.locator('xpath=..')).toHaveAttribute('target', '_blank');
+  await expect(image.locator('xpath=..')).toHaveAttribute('rel', 'noopener noreferrer');
+  await page.getByRole('tab', { name: 'Style' }).click();
+  await expect(page.getByRole('group', { name: 'Image fit' })).toBeVisible();
+  await page.getByRole('group', { name: 'Focal point' }).getByRole('button', { name: 'Top right' }).click();
+  await expect(image).toHaveCSS('object-position', '100% 0%');
+
+  await page.getByRole('button', { name: 'mobile' }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('tab', { name: 'Layout' }).click();
+  await page.getByRole('group', { name: 'Visibility on this device' }).getByRole('button', { name: 'Hide' }).click();
+  await expect.poll(() => image.evaluate((element) => getComputedStyle(element).display)).toBe('none');
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
+  const saved = requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home).at(-1);
+  const nodeId = await image.getAttribute('data-avio-node-id');
+  expect(nodeId).toBeTruthy();
+  expect(saved?.body?.data?.nodes?.[nodeId!]?.styles?.mobile?.display).toBe('none');
+  expect(saved?.body?.data?.nodes?.[nodeId!]?.styles?.base?.objectPosition).toBe('right top');
+  expect(saved?.body?.data?.nodes?.[nodeId!]?.props?.alt).toBe('A modern workspace with natural light');
+  expect(saved?.body?.data?.nodes?.[nodeId!]?.props?.caption).toBe('A workspace designed for focus');
+  expect(saved?.body?.data?.nodes?.[nodeId!]?.props?.target).toBe('_blank');
+});
+
+test('sections expose flex and responsive grid layout controls', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  const section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
+  await expect(section).toBeVisible();
+  await section.click();
+  await page.getByRole('tab', { name: 'Layout' }).click();
+
+  const layoutMode = page.getByRole('group', { name: 'Layout mode' });
+  await layoutMode.getByRole('button', { name: 'Grid layout' }).click();
+  await expect(section).toHaveCSS('display', 'grid');
+  await layoutMode.getByRole('button', { name: 'Flex layout' }).click();
+  await expect(section).toHaveCSS('display', 'flex');
+  await layoutMode.getByRole('button', { name: 'Grid layout' }).click();
+
+  const gridColumns = page.getByRole('group', { name: 'Grid columns' });
+  await gridColumns.getByRole('button', { name: 'Three columns' }).click();
+  await expect.poll(() => section.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(3);
+
+  await page.getByRole('button', { name: 'mobile' }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gridColumns.getByRole('button', { name: 'One column' }).click();
+  await expect.poll(() => section.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(1);
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
+});
+
+test('row column layouts can be changed directly without losing their columns', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  const section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
+  await expect(section).toBeVisible();
+  await section.click();
+  await page.getByRole('tab', { name: 'Content' }).click();
+  await page.getByRole('button', { name: /Add row and columns/ }).click();
+  await page.getByRole('button', { name: 'Three equal columns' }).click();
+
+  const row = page.locator('.avio-native-canvas-scroll .avio-native-row').last();
+  await expect(row).toBeVisible();
+  await expect(row.locator('.avio-native-column')).toHaveCount(3);
+
+  await page.getByRole('tab', { name: 'Layout' }).click();
+  const layoutMode = page.getByRole('group', { name: 'Layout mode' });
+  await layoutMode.getByRole('button', { name: 'Grid layout' }).click();
+  await expect(row).toHaveCSS('display', 'grid');
+  const gridColumns = page.getByRole('group', { name: 'Grid columns' });
+  await gridColumns.getByRole('button', { name: 'Two columns' }).click();
+  await expect.poll(() => row.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(2);
+  await expect(row.locator('.avio-native-column')).toHaveCount(3);
+
+  await layoutMode.getByRole('button', { name: 'Flex layout' }).click();
+  await expect(row).toHaveCSS('display', 'flex');
+  await expect(row.locator('.avio-native-column')).toHaveCount(3);
+});
+
+
+test('selected empty columns offer direct content insertion and a full block browser', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  const section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
+  await expect(section).toBeVisible();
+  await section.click();
+  await page.getByRole('tab', { name: 'Content' }).click();
+  await page.getByRole('button', { name: /Add row and columns/ }).click();
+  await page.getByRole('button', { name: 'Two equal columns' }).click();
+
+  const row = page.locator('.avio-native-canvas-scroll .avio-native-row').last();
+  const column = row.locator('.avio-native-column').first();
+  await expect(column).toBeVisible();
+  await column.click();
+  await page.getByRole('tab', { name: 'Content' }).click();
+
+  const columnActions = page.getByRole('region', { name: 'Add content to this column' });
+  await expect(columnActions).toBeVisible();
+  await columnActions.getByRole('button', { name: 'Add heading to this column' }).click();
+  await expect(column.locator('[data-avio-inline-prop="text"]')).toContainText('Your heading');
+
+  await column.click();
+  await page.getByRole('tab', { name: 'Content' }).click();
+  await columnActions.getByRole('button', { name: 'Browse all content blocks' }).click();
+  await expect(page.getByRole('heading', { name: 'Add anything' })).toBeVisible();
+  await expect(page.getByLabel('Search blocks')).toBeVisible();
+});
+
+
+test('element reorder controls disable impossible moves and allow valid sibling moves', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  await page.getByRole('button', { name: 'Add section at top' }).click();
+  await page.getByRole('button', { name: 'Blank section' }).click();
+
+  const sections = page.locator('.avio-native-canvas-scroll .avio-native-section');
+  await expect(sections).toHaveCount(2);
+  const firstId = await sections.nth(0).getAttribute('data-avio-node-id');
+  const secondId = await sections.nth(1).getAttribute('data-avio-node-id');
+  await sections.nth(0).click();
+
+  const moveUp = page.getByRole('button', { name: 'Move selected element up' });
+  const moveDown = page.getByRole('button', { name: 'Move selected element down' });
+  await expect(moveUp).toBeDisabled();
+  await expect(moveDown).toBeEnabled();
+
+  await sections.nth(1).click();
+  await expect(moveUp).toBeEnabled();
+  await moveUp.click();
+  await expect.poll(() => sections.first().getAttribute('data-avio-node-id')).toBe(secondId);
+  await expect.poll(() => sections.nth(1).getAttribute('data-avio-node-id')).toBe(firstId);
+  await expect(moveDown).toBeEnabled();
+
+test('Add panel makes ready-made sections and the current insertion context easy to find', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Add anything' })).toBeVisible();
+  await expect(page.getByText('Current selection')).toBeVisible();
+  await expect(page.getByText('Page content', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ready-made sections' })).toBeVisible();
+
+  const sectionsBefore = await page.locator('.avio-native-canvas-scroll .avio-native-section').count();
+  await page.getByRole('button', { name: 'Add section', exact: true }).first().click();
+  await expect.poll(() => page.locator('.avio-native-canvas-scroll .avio-native-section').count()).toBeGreaterThan(sectionsBefore);
+});
+
 });

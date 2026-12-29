@@ -75,6 +75,7 @@ export type AvioStyleProperty =
   | 'overflow'
   | 'aspectRatio'
   | 'objectFit'
+  | 'objectPosition'
   | 'visibility';
 
 export type AvioStyleValue = string | number;
