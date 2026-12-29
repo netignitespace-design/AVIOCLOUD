@@ -1198,9 +1198,34 @@ test('saves and reuses sections across pages and exposes the complete global des
   await page.getByRole('button', { name: 'Sections' }).click();
   const savedCard = page.locator('.avio-native-saved-section-card').filter({ hasText: 'Reusable hero' });
   await expect(savedCard).toBeVisible();
+  const beforePreview = await page.locator('.avio-native-canvas-scroll .avio-native-section').count();
+  await savedCard.getByRole('button', { name: 'Preview' }).click();
+  const savedPreview = page.getByRole('dialog', { name: 'Reusable hero' });
+  await expect(savedPreview).toBeVisible();
+  const savedPreviewViewport = savedPreview.locator('.avio-native-template-live-preview__viewport');
+  await savedPreview.getByRole('button', { name: 'Mobile', exact: true }).click();
+  await expect(savedPreviewViewport).toHaveAttribute('style', /width: 390px/);
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-section')).toHaveCount(beforePreview);
+  await savedPreview.getByRole('button', { name: 'Keep browsing' }).click();
+  await expect(savedPreview).toHaveCount(0);
   const before = await page.locator('.avio-native-canvas-scroll .avio-native-section').count();
   await savedCard.getByRole('button', { name: 'Add section' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-section')).toHaveCount(before + 1);
+
+  await openStudioTool(page, 'Start & templates');
+  await page.getByRole('button', { name: 'My components', exact: true }).click();
+  await page.getByLabel('Saved component name').fill('Reusable hero component');
+  await page.getByRole('button', { name: 'Save selected element' }).click();
+  const componentCard = page.locator('.avio-native-saved-component-card').filter({ hasText: 'Reusable hero component' });
+  await expect(componentCard).toBeVisible();
+  const sectionsBeforeComponentPreview = await page.locator('.avio-native-canvas-scroll .avio-native-section').count();
+  await componentCard.getByRole('button', { name: 'Preview' }).click();
+  const componentPreview = page.getByRole('dialog', { name: 'Reusable hero component' });
+  await expect(componentPreview).toBeVisible();
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-section')).toHaveCount(sectionsBeforeComponentPreview);
+  await componentPreview.getByRole('button', { name: 'Keep browsing' }).click();
+  await componentCard.getByRole('button', { name: 'Insert' }).click();
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-section')).toHaveCount(sectionsBeforeComponentPreview + 1);
 
   await openStudioTool(page, 'Site design');
   await expect(page.getByRole('textbox', { name: 'Card radius' })).toBeVisible();
@@ -1671,6 +1696,7 @@ test('element reorder controls disable impossible moves and allow valid sibling 
   await expect.poll(() => sections.first().getAttribute('data-avio-node-id')).toBe(secondId);
   await expect.poll(() => sections.nth(1).getAttribute('data-avio-node-id')).toBe(firstId);
   await expect(moveDown).toBeEnabled();
+});
 
 test('Add panel makes ready-made sections and the current insertion context easy to find', async ({ page }) => {
   await installWebsiteStudioMocks(page);
@@ -1687,4 +1713,84 @@ test('Add panel makes ready-made sections and the current insertion context easy
   await expect.poll(() => page.locator('.avio-native-canvas-scroll .avio-native-section').count()).toBeGreaterThan(sectionsBefore);
 });
 
+test('template preview switches desktop, tablet and mobile widths without inserting content', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+  await openStudioTool(page, 'Start & templates');
+
+  await page.locator('.avio-native-start-mode-tabs').getByRole('button', { name: 'Page', exact: true }).click();
+  const pageLayout = page.locator('.avio-native-page-layout-card').first();
+  await expect(pageLayout).toBeVisible();
+  const sectionCountBefore = await page.locator('.avio-native-canvas-scroll .avio-native-section').count();
+
+  await pageLayout.getByRole('button', { name: 'Preview' }).click();
+  const dialog = page.locator('.avio-native-template-preview-dialog');
+  await expect(dialog).toBeVisible();
+  const viewport = dialog.locator('.avio-native-template-live-preview__viewport');
+  await expect(viewport).toHaveAttribute('style', /width: 100%/);
+  await expect(viewport.locator('.avio-native-renderer')).toHaveCSS('container-type', 'inline-size');
+  await expect(viewport.locator('style').first()).toContainText('@container avio-page');
+
+  await dialog.getByRole('button', { name: 'Mobile', exact: true }).click();
+  await expect(viewport).toHaveAttribute('style', /width: 390px/);
+  await dialog.getByRole('button', { name: 'Tablet', exact: true }).click();
+  await expect(viewport).toHaveAttribute('style', /width: 768px/);
+  await dialog.getByRole('button', { name: 'Desktop', exact: true }).click();
+  await expect(viewport).toHaveAttribute('style', /width: 100%/);
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-section')).toHaveCount(sectionCountBefore);
+
+  await dialog.getByRole('button', { name: 'Keep browsing' }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+});
+
+
+test('curated icon library inserts editable icons with safe style controls', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Icons', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Icon library' })).toBeVisible();
+  await page.getByRole('button', { name: 'Email', exact: true }).click();
+
+  const iconSelect = page.getByLabel('Choose icon');
+  await expect(iconSelect).toBeVisible();
+  await expect(iconSelect).toHaveValue('mail');
+  await iconSelect.selectOption('shield-check');
+  await expect(iconSelect).toHaveValue('shield-check');
+  await expect(page.getByLabel('Icon size (px)')).toBeVisible();
+  await expect(page.getByLabel('Icon colour')).toBeVisible();
+});
+
+
+test('wireframe mode exposes page structure without changing the document', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  const wireframeToggle = page.getByRole('button', { name: 'Wireframe' });
+  const canvasRenderer = page.locator('.avio-native-main [data-avio-renderer]');
+  await expect(wireframeToggle).toHaveAttribute('aria-pressed', 'false');
+  await wireframeToggle.click();
+  await expect(wireframeToggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(canvasRenderer).toHaveAttribute('data-avio-wireframe', 'true');
+  await wireframeToggle.click();
+  await expect(wireframeToggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(canvasRenderer).not.toHaveAttribute('data-avio-wireframe', 'true');
+});
+
+
+test('element hierarchy breadcrumbs navigate back to parent elements', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Heading', exact: true }).click();
+
+  const hierarchy = page.getByRole('navigation', { name: 'Element hierarchy' });
+  await expect(hierarchy).toBeVisible();
+  await expect(hierarchy.getByText('Heading', { exact: true })).toBeVisible();
+  await hierarchy.getByRole('button', { name: 'Page', exact: true }).click();
+  await expect(hierarchy.locator('[aria-current="page"]')).toHaveText('Page');
 });

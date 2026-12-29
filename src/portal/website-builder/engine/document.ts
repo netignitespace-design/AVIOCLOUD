@@ -16,7 +16,7 @@ const STYLE_PROPERTIES = new Set<AvioStyleProperty>([
   'gap', 'rowGap', 'columnGap', 'gridTemplateColumns', 'flexDirection', 'flexWrap', 'flexGrow', 'flexShrink', 'flexBasis', 'order', 'alignSelf', 'justifySelf',
   'alignItems', 'justifyContent', 'background', 'backgroundColor', 'color', 'fontFamily',
   'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'fontStyle', 'textTransform', 'textDecoration', 'textAlign', 'opacity', 'border', 'borderColor', 'borderWidth', 'borderStyle', 'borderTop', 'borderBottom', 'borderLeft', 'borderRight',
-  'borderRadius', 'boxShadow', 'overflow', 'aspectRatio', 'objectFit', 'objectPosition', 'visibility',
+  'borderRadius', 'boxShadow', 'backdropFilter', 'overflow', 'aspectRatio', 'objectFit', 'objectPosition', 'visibility',
 ]);
 
 const BREAKPOINTS = ['base', 'tablet', 'mobile'] as const;
@@ -128,6 +128,12 @@ function validateNodeShape(value: unknown, key: string, path: string, issues: Av
   }
   if (value.meta !== undefined && !isRecord(value.meta)) {
     addIssue(issues, 'invalid_node_meta', path + '.meta', 'Node metadata must be an object.');
+    structurallyValid = false;
+  } else if (isRecord(value.meta) && value.meta.motion !== undefined && !['none', 'fade-in', 'fade-up', 'slide-up', 'scale-in'].includes(String(value.meta.motion))) {
+    addIssue(issues, 'invalid_node_motion', path + '.meta.motion', 'Node entrance motion must use a supported AVIO preset.');
+    structurallyValid = false;
+  } else if (isRecord(value.meta) && value.meta.hover !== undefined && !['none', 'lift', 'glow', 'scale'].includes(String(value.meta.hover))) {
+    addIssue(issues, 'invalid_node_hover', path + '.meta.hover', 'Node hover interaction must use a supported AVIO preset.');
     structurallyValid = false;
   }
   return structurallyValid;

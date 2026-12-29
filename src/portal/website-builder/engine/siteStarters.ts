@@ -13,7 +13,7 @@ export type AvioSiteStarterPage = {
 export type AvioSiteStarter = {
   id: string;
   name: string;
-  category: 'business' | 'professional' | 'property';
+  category: 'business' | 'professional' | 'property' | 'creative' | 'retail';
   description: string;
   pages: Array<{ title: string; slug: string; sections: string[] }>;
   headerTemplateId: string;
@@ -61,6 +61,34 @@ export const AVIO_SITE_STARTERS: readonly AvioSiteStarter[] = [
       { title: 'About', slug: 'about', sections: ['section-split-content', 'section-testimonials'] },
       { title: 'Services', slug: 'services', sections: ['section-hero-centred', 'section-features-four', 'section-faq'] },
       { title: 'Contact', slug: 'contact', sections: ['section-contact-property', 'section-faq'] },
+    ],
+  },
+  {
+    id: 'starter-creative-studio',
+    name: 'Creative studio',
+    category: 'creative',
+    description: 'A visual multi-page foundation for studios, portfolios and independent creatives.',
+    headerTemplateId: 'header-editorial',
+    footerTemplateId: 'footer-editorial',
+    pages: [
+      { title: 'Home', slug: 'home', sections: ['section-hero-split', 'section-portfolio-grid', 'section-services-grid', 'section-testimonials', 'section-cta'] },
+      { title: 'Work', slug: 'work', sections: ['section-hero-centred', 'section-portfolio-grid', 'section-cta'] },
+      { title: 'About', slug: 'about', sections: ['section-split-content', 'section-stats', 'section-faq'] },
+      { title: 'Contact', slug: 'contact', sections: ['section-contact-professional', 'section-faq'] },
+    ],
+  },
+  {
+    id: 'starter-product-brand',
+    name: 'Product brand',
+    category: 'retail',
+    description: 'A product-led website structure with collection, brand story and enquiry pages.',
+    headerTemplateId: 'header-pill',
+    footerTemplateId: 'footer-dark',
+    pages: [
+      { title: 'Home', slug: 'home', sections: ['section-hero-split', 'section-products-grid', 'section-testimonials', 'section-cta'] },
+      { title: 'Products', slug: 'products', sections: ['section-hero-centred', 'section-products-grid', 'section-faq'] },
+      { title: 'Our story', slug: 'our-story', sections: ['section-split-content', 'section-stats', 'section-cta'] },
+      { title: 'Contact', slug: 'contact', sections: ['section-contact', 'section-faq'] },
     ],
   },
 ];
@@ -141,5 +169,23 @@ export const AVIO_PAGE_LAYOUTS: readonly AvioPageLayout[] = [
     name: 'Contact page',
     description: 'Give visitors a clear way to reach your business or request a quote.',
     sections: ['section-hero-centred', 'section-contact-professional', 'section-faq'],
+  },
+  {
+    id: 'page-portfolio',
+    name: 'Portfolio page',
+    description: 'Showcase selected work, explain your approach and build confidence.',
+    sections: ['section-hero-centred', 'section-portfolio-grid', 'section-testimonials', 'section-cta'],
+  },
+  {
+    id: 'page-blog',
+    name: 'Blog and journal page',
+    description: 'Introduce your ideas and give visitors a clear route into your latest articles.',
+    sections: ['section-hero-centred', 'section-blog-grid', 'section-faq'],
+  },
+  {
+    id: 'page-products',
+    name: 'Products page',
+    description: 'Present a product collection with supporting details and customer reassurance.',
+    sections: ['section-hero-split', 'section-products-grid', 'section-testimonials', 'section-faq', 'section-cta'],
   },
 ];

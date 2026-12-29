@@ -107,3 +107,29 @@ export function cloneAvioSavedSection(section: AvioSavedSection, createId: () =>
   }
   return cloned;
 }
+
+
+/** Build a non-editable preview document around a saved section without changing the saved source. */
+export function createAvioSavedSectionPreviewDocument(section: AvioSavedSection): AvioPageDocument {
+  let rootId = 'preview_saved_section_' + section.id + '_root';
+  while (Object.prototype.hasOwnProperty.call(section.nodes, rootId)) rootId += '_preview';
+  const document: AvioPageDocument = {
+    schemaVersion: 1,
+    pageId: 'preview_saved_section_' + section.id,
+    rootNodeId: rootId,
+    nodes: {
+      [rootId]: {
+        id: rootId,
+        type: 'PageRoot',
+        componentVersion: 1,
+        props: {},
+        styles: {},
+        slots: { content: [section.rootId] },
+      },
+      ...JSON.parse(JSON.stringify(section.nodes)) as Record<string, AvioNode>,
+    },
+  };
+  const validation = validateAvioPageDocument(document);
+  if (!validation.valid) throw new Error('This saved section cannot be previewed because its document is invalid.');
+  return document;
+}
