@@ -113,6 +113,8 @@ export type AvioSiteTheme = {
   spacing: Record<string, string | number>;
   radii?: Record<string, string | number>;
   shadows?: Record<string, string>;
+  backgrounds?: Record<string, string>;
+  effects?: Record<string, string>;
   contentWidths?: Record<string, string | number>;
 };
 
