@@ -1935,3 +1935,13 @@ test('keeps Website Studio open when save-before-exit fails', async ({ page }) =
   await expect(page).toHaveURL(/native-lab/);
   await expect(page.getByRole('alert')).toContainText(/simulated save failure/i);
 });
+
+
+test('labels the active website and page separately in the workspace header', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+  const context = page.getByLabel(/Website: .*; Page:/);
+  await expect(context).toBeVisible();
+  await expect(context).toContainText('SITE');
+  await expect(context).toContainText('PAGE');
+});
