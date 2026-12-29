@@ -1154,6 +1154,79 @@ html.light .avio-native-canvas-scroll {
   margin-top: 16px;
 }
 
+.avio-native-custom-token-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+  padding: 12px;
+  border: 1px solid var(--avio-studio-border);
+  border-radius: 12px;
+  background: var(--avio-studio-panel);
+}
+
+.avio-native-custom-token-form .avio-native-field:last-of-type {
+  grid-column: 1 / -1;
+}
+
+.avio-native-custom-token-add {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--avio-studio-accent);
+  border-radius: 9px;
+  background: var(--avio-studio-accent-soft);
+  color: var(--avio-studio-text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.avio-native-custom-token-add:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.avio-native-custom-token-error {
+  margin: 8px 0 0;
+  color: var(--avio-studio-danger, #f87171);
+  font-size: 11px;
+}
+
+.avio-native-custom-token-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.avio-native-custom-token-row {
+  display: grid;
+  grid-template-columns: minmax(100px, 0.8fr) minmax(0, 1.2fr);
+  gap: 10px;
+  align-items: center;
+  padding: 9px 10px;
+  border: 1px solid var(--avio-studio-border);
+  border-radius: 10px;
+  background: var(--avio-studio-panel);
+}
+
+.avio-native-custom-token-name {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.avio-native-custom-token-name strong {
+  overflow-wrap: anywhere;
+  color: var(--avio-studio-text);
+  font-size: 11px;
+}
+
+.avio-native-custom-token-name small {
+  color: var(--avio-studio-text-muted);
+  font-size: 9px;
+}
+
 .avio-native-global-part-card {
   display: flex;
   flex-direction: column;
@@ -3120,6 +3193,11 @@ html.light .avio-native-canvas-scroll {
 @media(max-width:640px){.avio-native-topbar{gap:6px;padding:0 9px;}.avio-native-brand-copy small{display:none;}.avio-native-topbar-center{gap:4px;}.avio-native-zoom{display:none;}.avio-native-top-actions{gap:4px;}.avio-native-save-state{display:none;}.avio-native-canvas-scroll{padding:12px 8px 36px;}.avio-native-section-picker-backdrop{padding:8px;}.avio-native-section-picker{padding:16px;max-height:92dvh;}.avio-native-section-template-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
 
 @media (max-width: 640px) {
+  .avio-native-custom-token-form,
+  .avio-native-custom-token-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .avio-native-topbar {
     min-height: 0;
     flex-wrap: wrap;
