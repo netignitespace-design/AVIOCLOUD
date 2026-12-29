@@ -478,12 +478,18 @@ function SectionSpacingHandle({ nodeId, edge, onCommit }: {
     originalStylePriority: string;
   } | null>(null);
   const [displayValue, setDisplayValue] = React.useState<number | null>(null);
+  const [measuredValue, setMeasuredValue] = React.useState(0);
+  const handleRef = React.useRef<HTMLButtonElement>(null);
   const property = edge === 'top' ? 'paddingTop' : 'paddingBottom';
   const cssProperty = edge === 'top' ? 'padding-top' : 'padding-bottom';
   const readValue = (section: HTMLElement) => {
     const value = Number.parseFloat(window.getComputedStyle(section)[property]);
     return Number.isFinite(value) ? value : 0;
   };
+  React.useEffect(() => {
+    const section = handleRef.current?.closest<HTMLElement>('[data-avio-node-id]');
+    if (section) setMeasuredValue(Math.round(readValue(section)));
+  }, [nodeId, property]);
   const finishDrag = (event: React.PointerEvent<HTMLButtonElement>, commit: boolean) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
@@ -494,6 +500,7 @@ function SectionSpacingHandle({ nodeId, edge, onCommit }: {
       drag.section.style.removeProperty(cssProperty);
     }
     setDisplayValue(null);
+    setMeasuredValue(Math.round(readValue(drag.section)));
     if (commit && Math.abs(drag.value - drag.startValue) >= 1) {
       onCommit(nodeId, property, Math.round(drag.value) + 'px');
     }
@@ -535,7 +542,11 @@ function SectionSpacingHandle({ nodeId, edge, onCommit }: {
   };
   const handleFocus = (event: React.FocusEvent<HTMLButtonElement>) => {
     const section = event.currentTarget.closest<HTMLElement>('[data-avio-node-id]');
-    if (section) setDisplayValue(Math.round(readValue(section)));
+    if (section) {
+      const value = Math.round(readValue(section));
+      setDisplayValue(value);
+      setMeasuredValue(value);
+    }
   };
   const handleBlur = () => setDisplayValue(null);
   const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
@@ -559,6 +570,7 @@ function SectionSpacingHandle({ nodeId, edge, onCommit }: {
     if (next === null) return;
     next = Math.min(480, Math.max(0, next));
     setDisplayValue(next);
+    setMeasuredValue(next);
     onCommit(nodeId, property, next + 'px');
     event.preventDefault();
     event.stopPropagation();
@@ -566,14 +578,15 @@ function SectionSpacingHandle({ nodeId, edge, onCommit }: {
   return (
     <button
       type="button"
+      ref={handleRef}
       className={'avio-native-section-spacing-handle avio-native-section-spacing-handle--' + edge}
       role="slider"
       aria-label={'Section ' + edge + ' spacing'}
       aria-orientation="vertical"
       aria-valuemin={0}
       aria-valuemax={480}
-      aria-valuenow={displayValue ?? 0}
-      aria-valuetext={(displayValue ?? 0) + ' pixels'}
+      aria-valuenow={displayValue ?? measuredValue}
+      aria-valuetext={(displayValue ?? measuredValue) + ' pixels'}
       title={'Drag to adjust ' + edge + ' spacing. Arrow keys change by 4px, Shift+Arrow by 16px, Page keys by 32px, Home sets 0px and End sets 480px.'}
       onFocus={handleFocus}
       onBlur={handleBlur}
