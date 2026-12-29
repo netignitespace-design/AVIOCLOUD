@@ -2482,7 +2482,7 @@ export function AvioNativeEditor({
                     <div className="avio-native-saved-component-list">
                       {savedComponents.filter((item) => !templateSearch.trim() || item.name.toLowerCase().includes(templateSearch.trim().toLowerCase())).map((item) => (
                         <article key={item.id} className="avio-native-saved-component-card">
-                          <TemplateLivePreview kind="section" templateId={'saved-component-' + item.id} label={item.name} document={createAvioSavedComponentPreviewDocument(item)} />
+                          <TemplateLivePreview kind="section" templateId={'saved-component-' + item.id} label={item.name} document={createAvioSavedComponentPreviewDocument(item)} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url} />
                           <div className="avio-native-saved-component-copy"><strong>{item.name}</strong><small>{getAvioComponent(item.rootType)?.label ?? item.rootType} · {Object.keys(item.nodes).length} elements</small></div>
                           <div className="avio-native-saved-section-actions">
                             <button type="button" className="avio-native-template-preview-action" onClick={() => { setSavedComponentPreview(item); setTemplatePreviewViewport('desktop'); }}>Preview</button>
@@ -3735,7 +3735,7 @@ export function AvioNativeEditor({
               <button type="button" className={templatePreviewViewport === 'mobile' ? 'is-active' : ''} aria-pressed={templatePreviewViewport === 'mobile'} onClick={() => setTemplatePreviewViewport('mobile')}>Mobile</button>
             </div>
             <div className="avio-native-template-preview-dialog__canvas">
-              <TemplateLivePreview kind="section" templateId={'saved-section-' + savedSectionPreview.id} label={savedSectionPreview.name} viewport={templatePreviewViewport} document={createAvioSavedSectionPreviewDocument(savedSectionPreview)} />
+              <TemplateLivePreview kind="section" templateId={'saved-section-' + savedSectionPreview.id} label={savedSectionPreview.name} viewport={templatePreviewViewport} document={createAvioSavedSectionPreviewDocument(savedSectionPreview)} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url} />
             </div>
             <footer>
               <span>Preview only · Your page has not changed.</span>
@@ -3761,7 +3761,7 @@ export function AvioNativeEditor({
               <button type="button" className={templatePreviewViewport === 'mobile' ? 'is-active' : ''} aria-pressed={templatePreviewViewport === 'mobile'} onClick={() => setTemplatePreviewViewport('mobile')}>Mobile</button>
             </div>
             <div className="avio-native-template-preview-dialog__canvas">
-              <TemplateLivePreview kind="section" templateId={'saved-component-' + savedComponentPreview.id} label={savedComponentPreview.name} viewport={templatePreviewViewport} document={createAvioSavedComponentPreviewDocument(savedComponentPreview)} />
+              <TemplateLivePreview kind="section" templateId={'saved-component-' + savedComponentPreview.id} label={savedComponentPreview.name} viewport={templatePreviewViewport} document={createAvioSavedComponentPreviewDocument(savedComponentPreview)} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url} />
             </div>
             <footer>
               <span>Preview only · Your page has not changed.</span>
