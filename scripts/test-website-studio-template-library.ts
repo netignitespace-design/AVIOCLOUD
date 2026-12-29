@@ -11,6 +11,7 @@ import { AVIO_SITE_THEME_PRESETS, applyAvioSiteThemePreset, createAvioThemeCssVa
 import { AVIO_TEMPLATE_SCHEMA_VERSION, createAvioTemplateDocument, validateAvioTemplateDocument } from '../src/portal/website-builder/engine/templates.js';
 import { createEmptyAvioPageDocument, validateAvioPageDocument } from '../src/portal/website-builder/engine/document.js';
 import { getAvioBuiltInStylePresets, validateAvioStylePreset } from '../src/portal/website-builder/engine/stylePresets.js';
+import { applyAvioCommand } from '../src/portal/website-builder/engine/commands.js';
 
 const audit = validateAvioTemplateLibrary();
 assert.equal(audit.valid, true, audit.issues.join('\n'));
@@ -58,6 +59,11 @@ assert.equal(validateAvioPageDocument(styledPage).valid, true);
 const invalidMotionPage = structuredClone(styledPage);
 invalidMotionPage.nodes[invalidMotionPage.rootNodeId].meta = { motion: 'untrusted-animation' as never };
 assert.equal(validateAvioPageDocument(invalidMotionPage).valid, false, 'Unknown motion names must be rejected.');
+const motionCommandPage = createEmptyAvioPageDocument('template_motion_command_test', () => 'template_motion_command_root');
+const motionCommand = applyAvioCommand(motionCommandPage, { type: 'set-meta', nodeId: motionCommandPage.rootNodeId, patch: { motion: 'fade-up' } });
+assert.equal(motionCommand.document.nodes[motionCommandPage.rootNodeId].meta?.motion, 'fade-up');
+const motionUndo = applyAvioCommand(motionCommand.document, motionCommand.inverse);
+assert.equal(motionUndo.document.nodes[motionCommandPage.rootNodeId].meta?.motion, undefined, 'Entrance motion must undo cleanly.');
 
 for (const preset of AVIO_SITE_THEME_PRESETS) {
   const applied = applyAvioSiteThemePreset(undefined, preset.id);
