@@ -3039,6 +3039,17 @@ export function AvioNativeEditor({
                   )}
                   {renderStyleField('Font family', 'fontFamily', 'Inherit')}
                   {renderStyleField('Font size', 'fontSize', 'e.g. 32px')}
+                  {['Heading', 'RichText', 'Button', 'CallToAction', 'Testimonial'].includes(selectedNode.type) && (
+                    <InspectorChoiceGroup label="Quick type scale" value={String(selectedStyle.fontSize ?? '')} options={[
+                      { value: '14px', label: 'Small', shortLabel: 'S' },
+                      { value: '16px', label: 'Body', shortLabel: 'M' },
+                      { value: '20px', label: 'Large', shortLabel: 'L' },
+                      { value: '24px', label: 'Title', shortLabel: 'XL' },
+                      { value: '36px', label: 'Display', shortLabel: '2XL' },
+                      { value: '48px', label: 'Hero', shortLabel: '3XL' },
+                    ]} onChange={(value) => updateStyle('fontSize', value)} columns={3} />
+                  )}
+                  <NumericRangeControl label="Opacity (%)" min={0} max={100} value={Math.round((Number.parseFloat(String(selectedStyle.opacity ?? '1')) || 0) * 100)} onChange={(value) => updateStyle('opacity', value === 100 ? '' : String(value / 100))} />
                   <label className="avio-native-field">
                     <span>Font weight</span>
                     <select value={String(selectedStyle.fontWeight ?? '400')} onChange={(event) => updateStyle('fontWeight', event.target.value)}>
