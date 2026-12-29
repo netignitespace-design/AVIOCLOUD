@@ -1183,7 +1183,7 @@ export function AvioPageRenderer({
     const ratio = axis === 'horizontal'
       ? (rect.width > 0 ? (clientX - rect.left) / rect.width : 0.5)
       : (rect.height > 0 ? (clientY - rect.top) / rect.height : 0.5);
-    const position = acceptsInside && ratio > 0.2 && ratio < 0.8 ? 'inside' : ratio < 0.5 ? 'before' : 'after';
+    const position: 'inside' | 'before' | 'after' = acceptsInside && ratio > 0.2 && ratio < 0.8 ? 'inside' : ratio < 0.5 ? 'before' : 'after';
     return { nodeId: targetId, position, axis };
   };
 
