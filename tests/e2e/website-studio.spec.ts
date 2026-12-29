@@ -1903,6 +1903,11 @@ test('quick start guides new users to the Layers workspace without requiring dra
   await expect(quickStart).toContainText('Use Layers to move blocks without dragging.');
   await quickStart.getByRole('button', { name: '3. Arrange layers' }).click();
   await expect(page.getByRole('heading', { name: 'Layers', exact: true })).toBeVisible();
+  await quickStart.getByRole('button', { name: 'Dismiss quick start' }).click();
+  await expect(quickStart).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Website Studio quick start' })).toHaveCount(0);
 });
 
 
