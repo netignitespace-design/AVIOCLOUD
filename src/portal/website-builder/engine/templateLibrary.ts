@@ -2,9 +2,66 @@ import { createEmptyAvioPageDocument, validateAvioPageDocument } from './documen
 import { avioTemplateLibrary, createAvioTemplateSubtree, type AvioTemplateCategory, type AvioTemplateDefinition } from './templates.js';
 import { AVIO_PAGE_LAYOUTS, AVIO_SITE_STARTERS, createAvioSiteStarter } from './siteStarters.js';
 import { createAvioGlobalPartFromTemplate, createEmptyAvioSiteManifest, validateAvioSiteManifest } from './site.js';
+import type { JsonObject } from './types.js';
 
 export type AvioTemplateLibraryMode = 'page' | 'website' | 'sections' | 'siteParts';
 export type AvioTemplateLibraryStyle = 'balanced' | 'minimal' | 'bold' | 'dark' | 'warm';
+
+export type AvioTemplateLibraryPreferences = {
+  favoriteIds: string[];
+  recentIds: string[];
+};
+
+export const AVIO_TEMPLATE_COLLECTION_OPTIONS = [
+  { value: 'all', label: 'All templates' },
+  { value: 'favorites', label: 'Favourites' },
+  { value: 'recent', label: 'Recently used' },
+] as const;
+
+const KNOWN_TEMPLATE_IDS = new Set([
+  ...avioTemplateLibrary.map((template) => template.id),
+  ...AVIO_PAGE_LAYOUTS.map((layout) => layout.id),
+  ...AVIO_SITE_STARTERS.map((starter) => starter.id),
+]);
+
+function readKnownTemplateIds(value: unknown, maxItems: number): string[] {
+  if (!Array.isArray(value)) return [];
+  const result: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string' || !KNOWN_TEMPLATE_IDS.has(item) || result.includes(item)) continue;
+    result.push(item);
+    if (result.length >= maxItems) break;
+  }
+  return result;
+}
+
+export function readAvioTemplateLibraryPreferences(settings: JsonObject): AvioTemplateLibraryPreferences {
+  const value = settings.templateLibraryPreferences;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { favoriteIds: [], recentIds: [] };
+  const preferences = value as Record<string, unknown>;
+  return {
+    favoriteIds: readKnownTemplateIds(preferences.favoriteIds, 100),
+    recentIds: readKnownTemplateIds(preferences.recentIds, 12),
+  };
+}
+
+export function updateAvioTemplateLibraryPreferences(
+  settings: JsonObject,
+  update: { favoriteId?: string; recentId?: string },
+): JsonObject {
+  const current = readAvioTemplateLibraryPreferences(settings);
+  let favoriteIds = current.favoriteIds;
+  let recentIds = current.recentIds;
+  if (update.favoriteId && KNOWN_TEMPLATE_IDS.has(update.favoriteId)) {
+    favoriteIds = favoriteIds.includes(update.favoriteId)
+      ? favoriteIds.filter((id) => id !== update.favoriteId)
+      : [...favoriteIds, update.favoriteId].slice(-100);
+  }
+  if (update.recentId && KNOWN_TEMPLATE_IDS.has(update.recentId)) {
+    recentIds = [update.recentId, ...recentIds.filter((id) => id !== update.recentId)].slice(0, 12);
+  }
+  return { ...settings, templateLibraryPreferences: { favoriteIds, recentIds } };
+}
 
 export const AVIO_TEMPLATE_CATEGORY_OPTIONS: Record<AvioTemplateLibraryMode, readonly { value: string; label: string }[]> = {
   page: [
@@ -144,10 +201,15 @@ export function matchesAvioTemplateLibraryFilters(
   mode: AvioTemplateLibraryMode,
   categoryFilter: string,
   styleFilter: string,
+  collectionFilter: string = 'all',
+  preferences: AvioTemplateLibraryPreferences = { favoriteIds: [], recentIds: [] },
 ): boolean {
   const metadata = getAvioTemplateLibraryMetadata(templateId, mode);
   return (categoryFilter === 'all' || metadata.category === categoryFilter)
-    && (styleFilter === 'all' || metadata.style === styleFilter);
+    && (styleFilter === 'all' || metadata.style === styleFilter)
+    && (collectionFilter === 'all'
+      || collectionFilter === 'favorites' && preferences.favoriteIds.includes(templateId)
+      || collectionFilter === 'recent' && preferences.recentIds.includes(templateId));
 }
 
 export type AvioTemplateLibraryAudit = {
