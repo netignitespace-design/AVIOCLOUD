@@ -42,7 +42,7 @@ assert.equal(validateAvioPageDocument(styledPage).valid, true);
 
 const theme = createAvioThemeCssVariables();
 assert.equal(validateAvioSiteTheme({ backgrounds: { hero: 'linear-gradient(135deg, #172438, #2563eb)' }, effects: { blur: 'blur(18px)' } }).valid, true);
-assert.match(theme['--avio-background-brandGradient'], /^linear-gradient\\(/);
+assert.match(theme['--avio-background-brandGradient'], /^linear-gradient\(/);
 assert.equal(theme['--avio-effect-glassBlur'], 'blur(18px)');
 
 console.log('Website Studio template library and global theme validation passed:', counts);
