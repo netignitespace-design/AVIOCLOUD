@@ -3855,3 +3855,12 @@ Source implementation and preview only. PR #173 remains draft and unmerged. No p
 - Added a Playwright regression case for enabling/disabling wireframe mode and asserting the renderer state. This test is committed but not yet executed.
 - Preview deployment dpl_DLYKBvFww1P12GVh7x5rJdea1bhE for source head 5616b416f5933e6a14a014d06418afdef862f274 reached READY; standard tsc --noEmit && vite build passed. Preview URL: https://aviocloud-q13wnrppq-netignitespace-designs-projects.vercel.app/portal/website/studio.
 - No production deployment or data/schema changes.
+
+
+### WEB-09 hierarchy navigation follow-up — 29 December 2026
+
+- Added a breadcrumb path above the canvas showing the selected node's ancestry from PageRoot to the current element.
+- Parent crumbs are clickable and select that ancestor in the editor, opening the inspector and closing the Add panel. This reduces dependence on manually expanding Layers for nested layouts.
+- Added Playwright coverage for adding a heading, navigating from the heading to its Page ancestor and verifying the current selection crumb.
+- Preview deployment dpl_7jhbu24CjCNC9pKRpARAqSBUdiwy reached READY for code head 0dfe31292a01c38bd1e1e39eac5e5face96ed1ab; standard tsc --noEmit && vite build passed. Preview: https://aviocloud-p7dseb6xs-netignitespace-designs-projects.vercel.app/portal/website/studio.
+- The new browser test is committed but not run; authenticated browser acceptance and the full regression suite remain outstanding.
