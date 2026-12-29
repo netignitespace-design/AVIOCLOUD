@@ -4003,3 +4003,27 @@ html.light .avio-native-section-template-grid > button {
   cursor: pointer;
 }
 .avio-native-assistant-action button:hover { background: rgba(59,130,246,.24); }
+
+
+.avio-native-column-content-actions{
+  display:grid;
+  gap:8px;
+  margin:0 0 16px;
+  padding:12px;
+  border:1px solid var(--avio-studio-border);
+  border-radius:10px;
+  background:var(--avio-studio-panel);
+}
+.avio-native-column-content-actions>strong{
+  color:var(--avio-studio-text);
+  font-size:12px;
+  font-weight:700;
+}
+.avio-native-column-content-actions>p{margin:0;}
+.avio-native-column-content-actions .avio-native-inspector-actions{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:7px;
+  margin:0;
+}
+.avio-native-column-content-actions .avio-native-add-layout-button{margin-top:0;}
