@@ -227,6 +227,47 @@ html.light .avio-native-canvas-scroll {
   text-overflow: ellipsis;
 }
 
+.avio-native-site-switcher {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding-left: 10px;
+  border-left: 1px solid var(--avio-studio-border);
+}
+
+.avio-native-site-switcher span {
+  color: var(--avio-studio-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.avio-native-site-switcher select {
+  width: min(190px, 18vw);
+  min-width: 112px;
+  height: 32px;
+  padding: 0 26px 0 9px;
+  border: 1px solid var(--avio-studio-border);
+  border-radius: 8px;
+  background: var(--avio-studio-input);
+  color: var(--avio-studio-text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.avio-native-site-switcher select:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.avio-native-page-switcher select {
+  width: min(150px, 14vw);
+  min-width: 100px;
+}
+
 .avio-native-topbar-center {
   display: flex;
   align-items: center;
@@ -1111,6 +1152,79 @@ html.light .avio-native-canvas-scroll {
   border-top: 1px solid var(--avio-studio-border);
   padding-top: 4px;
   margin-top: 16px;
+}
+
+.avio-native-custom-token-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+  padding: 12px;
+  border: 1px solid var(--avio-studio-border);
+  border-radius: 12px;
+  background: var(--avio-studio-panel);
+}
+
+.avio-native-custom-token-form .avio-native-field:last-of-type {
+  grid-column: 1 / -1;
+}
+
+.avio-native-custom-token-add {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--avio-studio-accent);
+  border-radius: 9px;
+  background: var(--avio-studio-accent-soft);
+  color: var(--avio-studio-text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.avio-native-custom-token-add:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.avio-native-custom-token-error {
+  margin: 8px 0 0;
+  color: var(--avio-studio-danger, #f87171);
+  font-size: 11px;
+}
+
+.avio-native-custom-token-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.avio-native-custom-token-row {
+  display: grid;
+  grid-template-columns: minmax(100px, 0.8fr) minmax(0, 1.2fr);
+  gap: 10px;
+  align-items: center;
+  padding: 9px 10px;
+  border: 1px solid var(--avio-studio-border);
+  border-radius: 10px;
+  background: var(--avio-studio-panel);
+}
+
+.avio-native-custom-token-name {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.avio-native-custom-token-name strong {
+  overflow-wrap: anywhere;
+  color: var(--avio-studio-text);
+  font-size: 11px;
+}
+
+.avio-native-custom-token-name small {
+  color: var(--avio-studio-text-muted);
+  font-size: 9px;
 }
 
 .avio-native-global-part-card {
@@ -2024,6 +2138,8 @@ html.light .avio-native-canvas-scroll {
    Rendered Website Canvas Primitives (Client Theme Isolated)
    ========================================================================= */
 .avio-native-canvas--interactive .avio-native-node-drag-handle[draggable="true"] { cursor: grab; touch-action: none; user-select: none; }
+.avio-native-canvas--interactive.is-pointer-dragging { cursor: grabbing; }
+.avio-native-canvas--interactive.is-pointer-dragging .avio-native-node-drag-handle { cursor: grabbing; }
 .avio-native-canvas--interactive .avio-native-node-drag-handle[draggable="true"]:active { cursor: grabbing; }
 
 .avio-native-page-root {
@@ -2510,6 +2626,27 @@ html.light .avio-native-canvas-scroll {
 
   .avio-native-brand-copy small {
     max-width: 140px;
+  }
+
+  .avio-native-site-switcher {
+    padding-left: 6px;
+  }
+
+  .avio-native-site-switcher span {
+    display: none;
+  }
+
+  .avio-native-site-switcher select {
+    width: 118px;
+    min-width: 96px;
+    max-width: 118px;
+    padding-left: 6px;
+  }
+
+  .avio-native-page-switcher select {
+    width: 98px;
+    min-width: 88px;
+    max-width: 98px;
   }
 
   .avio-native-save-state {
@@ -3055,12 +3192,55 @@ html.light .avio-native-canvas-scroll {
 .avio-native-section-template-preview b{display:block;width:28%;height:9px;margin-top:2px;border-radius:3px;background:#3984ff;}
 @media(max-width:640px){.avio-native-topbar{gap:6px;padding:0 9px;}.avio-native-brand-copy small{display:none;}.avio-native-topbar-center{gap:4px;}.avio-native-zoom{display:none;}.avio-native-top-actions{gap:4px;}.avio-native-save-state{display:none;}.avio-native-canvas-scroll{padding:12px 8px 36px;}.avio-native-section-picker-backdrop{padding:8px;}.avio-native-section-picker{padding:16px;max-height:92dvh;}.avio-native-section-template-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
 
+@media (max-width: 640px) {
+  .avio-native-custom-token-form,
+  .avio-native-custom-token-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .avio-native-topbar {
+    min-height: 0;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .avio-native-brand {
+    flex: 1 1 100%;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .avio-native-topbar-center {
+    flex: 1 1 100%;
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .avio-native-breadcrumb,
+  .avio-native-page-switcher {
+    display: none;
+  }
+
+  .avio-native-top-actions {
+    flex: 1 1 100%;
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+
+  .avio-native-more-menu {
+    top: 130px;
+  }
+}
+
 /* Mobile overrides for the new floating tool popovers. */
 .avio-native-inspector-toggle{display:none!important;}
 .avio-native-left-panel.is-open{transform:none!important;pointer-events:auto!important;}
 .avio-native-left-panel.is-open .avio-native-panel-content{transform:none!important;pointer-events:auto!important;}
 
-@media(max-width:640px){.avio-native-more-menu{top:98px;right:8px;}.avio-native-left-panel.is-open{width:min(360px,calc(100vw - 16px));left:8px;right:8px;}}
+@media(max-width:640px){.avio-native-more-menu{top:130px;right:8px;}.avio-native-left-panel.is-open{width:min(360px,calc(100vw - 16px));left:8px;right:8px;}}
 
 html.light .avio-immersive-portal {
   background-color: #f4f6fa;

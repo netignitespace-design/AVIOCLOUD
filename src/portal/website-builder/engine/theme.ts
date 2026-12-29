@@ -146,6 +146,10 @@ export function applyAvioSiteThemePreset(
 
 const DANGEROUS_CSS = /[;{}<>\u0000-\u001f\u007f]|url\s*\(|expression\s*\(|javascript\s*:|@import|<\/style/i;
 
+export function isSafeAvioThemeTokenKey(key: string): boolean {
+  return /^[A-Za-z][A-Za-z0-9_-]{0,47}$/.test(key);
+}
+
 function safeToken(value: string | number): boolean {
   if (typeof value === 'number') return Number.isFinite(value) && value >= 0 && value <= 100000;
   return value.length <= 256 && !value.includes('\\') && !DANGEROUS_CSS.test(value);
@@ -178,7 +182,12 @@ export function validateAvioSiteTheme(value: unknown): { valid: boolean; issues:
       issues.push(groupName + ' must be an object.');
       continue;
     }
-    for (const [key, token] of Object.entries(group as Record<string, unknown>)) {
+    const entries = Object.entries(group as Record<string, unknown>);
+    if (entries.length > 64) issues.push(groupName + ' may contain at most 64 design tokens.');
+    for (const [key, token] of entries) {
+      if (!isSafeAvioThemeTokenKey(key)) {
+        issues.push(groupName + '.' + key + ' has an invalid token name.');
+      }
       if (!(typeof token === 'string' || typeof token === 'number') || !safeToken(token)) {
         issues.push(groupName + '.' + key + ' contains an invalid design token.');
       }

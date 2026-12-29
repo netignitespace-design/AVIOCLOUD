@@ -1,7 +1,7 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 3.22 — Website Studio template library and global design-system implementation  
+**Version:** 3.24 — Website Studio 2.0 navigation, page context and touch interaction refinements  
 **Audit snapshot:** 29 December 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
@@ -3864,3 +3864,38 @@ Source implementation and preview only. PR #173 remains draft and unmerged. No p
 - Added Playwright coverage for adding a heading, navigating from the heading to its Page ancestor and verifying the current selection crumb.
 - Preview deployment dpl_7jhbu24CjCNC9pKRpARAqSBUdiwy reached READY for code head 0dfe31292a01c38bd1e1e39eac5e5face96ed1ab; standard tsc --noEmit && vite build passed. Preview: https://aviocloud-p7dseb6xs-netignitespace-designs-projects.vercel.app/portal/website/studio.
 - The new browser test is committed but not run; authenticated browser acceptance and the full regression suite remain outstanding.
+
+## 38. Website Studio 2.0 — approved PRD and Phase 0 / Phase 1 initial implementation (29–30 December 2026)
+
+**Workstream:** WEB-10 — AVIO Website Studio 2.0, Divi-informed redesign  
+**Specification:** [AVIO Website Studio 2.0 PRD](./AVIO_WEBSITE_STUDIO_2_PRD.md)  
+**Owner decision:** Full PRD approved on 29 December 2026.  
+**Implementation PR:** [#174](https://github.com/netignitespace-design/AVIOCLOUD/pull/174) — open, draft, stacked on PR #173.  
+**Branch:** `feat/website-studio-2-phase0-2026-12-30`  
+**Current source head:** `a9c1eda1a190e4fc2fb80f3af0f8687c07b93ba5` (PRD and project-documentation updates follow as separate commits).
+
+### Product direction
+
+The objective is a canvas-first, beginner-friendly native website builder with advanced layout and design control. The approved programme preserves the AVIO-owned document engine, renderer, command/history system and persistence APIs. It does not attempt to clone every Divi feature or replace the builder runtime.
+
+### Initial implementation in PR #174
+
+- Adds first-class website and page selectors in the editor toolbar. Website choices are scoped to the active client; both selectors are guarded against unsaved changes and in-progress saves.
+- Simplifies the workspace rail to Library, Pages, Add, Layers (Advanced), Media and Design; secondary tools are grouped under Tools. The mobile toolbar wraps into compact rows and hides the page selector to avoid horizontal overflow.
+- Separates Add (individual layout/content elements) from Library (sections, saved sections, page layouts, website starters, site parts and saved blocks).
+- Renames copy-based reusable components to **Saved Blocks**, explicitly stating that each insertion is an independent copy. Linked components/slots remain a separate planned system.
+- Adds pointer-captured touch/pen drag support for canvas nodes while retaining mouse HTML drag-and-drop.
+- Stabilises the portal workspace save callback and prevents the editor's initial hydration effect from treating every server page-revision increment as a fresh document load.
+- Fixes a pre-existing duplicate suite terminator in the Website Studio Playwright spec; aligns navigation helpers and adds multi-site and touch-drag scenarios.
+
+### Validation
+
+- Exact PR source head `4e194c51a5b60f282cd654a63991a0dbe6ca568f`: the full `test:website-studio` unit/contract suite passed in an isolated Vercel validation build; TypeScript and Vite production build passed.
+- Playwright test discovery parses the spec and lists 47 scenarios, including website/page switching, mobile toolbar and touch reordering.
+- Browser execution was attempted in the Vercel build environment. Chromium could not launch because required OS libraries are absent and `apt-get` is unavailable. The browser suite is not marked as passed.
+- Exact PR preview deployment for the source/documentation checkpoint is READY. Preview-only; no production deployment or production schema/data changes.
+- GitHub Actions runner capacity is exhausted until 1 January 2027. Full browser acceptance remains a release gate.
+
+### Merge and release boundary
+
+PR #174 depends on PR #173; preserve stack order #169 → #172 → #173 → #174. All are still drafts/unmerged at this checkpoint. No production deployment, production database migration, customer-data mutation, DNS/provider change, payment action, customer email, secret or Vercel project-setting change is authorised by this PRD approval. Production release requires separate explicit approval.

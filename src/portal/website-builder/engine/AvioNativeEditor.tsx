@@ -15,7 +15,7 @@ import { createAvioGlobalPartFromTemplate, createEmptyAvioSiteManifest, validate
 import { createEmptyAvioPageDocument, validateAvioPageDocument } from './document';
 import type { AvioAsset, AvioNode, AvioPageDocument, AvioResponsiveStyles, AvioSiteManifest, AvioSiteTheme, AvioStyleProperty, JsonValue } from './types';
 import { filterAvioAssets, isAvioAssetInUse, validateAvioAsset, validateAvioAssetFile } from './assets';
-import { AVIO_SITE_THEME_PRESETS, applyAvioSiteThemePreset, mergeAvioSiteTheme, validateAvioSiteTheme } from './theme';
+import { AVIO_SITE_THEME_PRESETS, DEFAULT_AVIO_SITE_THEME, applyAvioSiteThemePreset, isSafeAvioThemeTokenKey, mergeAvioSiteTheme, validateAvioSiteTheme } from './theme';
 import { applyAvioStylePreset, createAvioStylePreset, getAvioBuiltInStylePresets, readAvioStylePresets } from './stylePresets';
 import { analyzeAvioAccessibility, analyzeAvioDesign, analyzeAvioPerformance } from './diagnostics';
 import { cloneAvioSavedSection, createAvioSavedSection, createAvioSavedSectionPreviewDocument, readAvioSavedSections, type AvioSavedSection } from './reusableSections';
@@ -37,11 +37,29 @@ import './native-editor.css';
 type NativePanel = 'add' | 'layers' | 'pages' | 'history' | 'site' | 'templates' | 'assets' | 'design' | 'settings' | 'accessibility' | 'assistant' | 'performance';
 type NativeViewport = 'desktop' | 'tablet' | 'mobile';
 type InspectorTab = 'content' | 'layout' | 'style' | 'advanced';
+type ThemeTokenGroup = 'colors' | 'typography' | 'spacing' | 'radii' | 'shadows' | 'backgrounds' | 'effects' | 'contentWidths';
+const THEME_TOKEN_GROUPS: Array<{ id: ThemeTokenGroup; label: string }> = [
+  { id: 'colors', label: 'Brand colours' },
+  { id: 'typography', label: 'Typography' },
+  { id: 'spacing', label: 'Spacing' },
+  { id: 'radii', label: 'Corner radius' },
+  { id: 'shadows', label: 'Shadows' },
+  { id: 'backgrounds', label: 'Backgrounds' },
+  { id: 'effects', label: 'Visual effects' },
+  { id: 'contentWidths', label: 'Content widths' },
+];
+const normalizeThemeTokenKey = (label: string) => {
+  const words = label.trim().split(/[^A-Za-z0-9]+/).filter(Boolean);
+  if (!words.length) return '';
+  return words[0].toLowerCase() + words.slice(1).map((word) => word[0].toUpperCase() + word.slice(1)).join('');
+};
 type TemplatePreviewState = { kind: TemplateLivePreviewKind; templateId: string; title: string; description: string; actionLabel: string; actionType: 'page' | 'website' | 'template' };
 const EMPTY_ASSETS: AvioAsset[] = [];
 const EMPTY_PAGES: AvioNativePageOption[] = [];
+const EMPTY_SITES: AvioNativeSiteOption[] = [];
 
 export type AvioNativePageOption = { id: string; title: string; slug: string; is_homepage?: boolean };
+export type AvioNativeSiteOption = { id: string; name: string; status?: 'draft' | 'published' | 'archived' };
 export type AvioNativeRevisionOption = { id: string; revision: number; change_note?: string | null; created_at?: string; created_by?: string | null };
 
 const AVIO_COLOR_PRESETS = [
@@ -187,6 +205,9 @@ export type AvioNativeEditorProps = {
   pageTitle?: string;
   siteName?: string;
   pages?: AvioNativePageOption[];
+  sites?: AvioNativeSiteOption[];
+  currentSiteId?: string;
+  onSelectSite?: (siteId: string) => void | Promise<void>;
   currentPageId?: string;
   previewPages?: AvioPageDocument[];
   onLoadPreviewPage?: (pageId: string) => Promise<AvioPageDocument | null>;
@@ -374,6 +395,9 @@ export function AvioNativeEditor({
   pageTitle = 'Home',
   siteName = 'My website',
   pages = EMPTY_PAGES,
+  sites = EMPTY_SITES,
+  currentSiteId,
+  onSelectSite,
   currentPageId,
   previewPages,
   onLoadPreviewPage,
@@ -415,6 +439,13 @@ export function AvioNativeEditor({
   const latestSiteManifestRef = React.useRef(siteManifest);
   latestSiteManifestRef.current = siteManifest;
   const theme = mergeAvioSiteTheme(siteManifest.theme);
+  const customThemeTokens = THEME_TOKEN_GROUPS.flatMap((group) => {
+    const values = theme[group.id] as Record<string, string | number>;
+    const defaults = DEFAULT_AVIO_SITE_THEME[group.id] as Record<string, string | number>;
+    return Object.entries(values)
+      .filter(([key]) => !Object.prototype.hasOwnProperty.call(defaults, key))
+      .map(([key, value]) => ({ group: group.id, groupLabel: group.label, key, value }));
+  });
   const savedSections = React.useMemo(() => readAvioSavedSections(siteManifest.settings), [siteManifest.settings]);
   const savedComponents = React.useMemo(() => readAvioSavedComponents(siteManifest.settings), [siteManifest.settings]);
   const stylePresets = React.useMemo(() => readAvioStylePresets(siteManifest.settings), [siteManifest.settings]);
@@ -466,6 +497,10 @@ export function AvioNativeEditor({
   const [savedComponentPreview, setSavedComponentPreview] = React.useState<AvioSavedComponent | null>(null);
   const [templatePreviewViewport, setTemplatePreviewViewport] = React.useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [activeThemePreset, setActiveThemePreset] = React.useState<'custom' | 'balanced' | 'minimal' | 'bold' | 'dark' | 'warm'>('custom');
+  const [newThemeTokenGroup, setNewThemeTokenGroup] = React.useState<ThemeTokenGroup>('colors');
+  const [newThemeTokenName, setNewThemeTokenName] = React.useState('');
+  const [newThemeTokenValue, setNewThemeTokenValue] = React.useState('');
+  const [newThemeTokenError, setNewThemeTokenError] = React.useState('');
   const [inlineEdit, setInlineEdit] = React.useState<{ nodeId: string; property: string; value: string } | null>(null);
   const [draggingComponentType, setDraggingComponentType] = React.useState<string | null>(null);
   const [assetLibrary, setAssetLibrary] = React.useState<AvioAsset[]>(assets);
@@ -546,7 +581,10 @@ export function AvioNativeEditor({
         setRecoveryCandidate(null);
       }
     }
-  }, [initialDocument?.pageId, initialSiteManifest?.siteId, siteName, pageRevision]);
+  // Hydrate only when the active page/site identity changes. A successful save
+  // advances pageRevision while the editor may already contain newer local edits;
+  // treating that revision bump as a fresh load can incorrectly mark those edits saved.
+  }, [initialDocument?.pageId, initialSiteManifest?.siteId, siteName]);
 
   React.useEffect(() => {
     if (!globalPartEditingKind) onDocumentChange?.(document, siteManifest);
@@ -1555,7 +1593,7 @@ export function AvioNativeEditor({
     });
   };
 
-  const updateThemeToken = (group: 'colors' | 'typography' | 'spacing' | 'radii' | 'shadows' | 'backgrounds' | 'effects' | 'contentWidths', key: string, value: string) => {
+  const updateThemeToken = (group: ThemeTokenGroup, key: string, value: string) => {
     setActiveThemePreset('custom');
     setSiteManifest((currentSite) => {
       const current = currentSite.theme;
@@ -1573,6 +1611,38 @@ export function AvioNativeEditor({
       setStatus('Unsaved changes');
       return { ...currentSite, theme: next };
     });
+  };
+
+  const addCustomThemeToken = () => {
+    const key = normalizeThemeTokenKey(newThemeTokenName);
+    const value = newThemeTokenValue.trim();
+    if (!key || !isSafeAvioThemeTokenKey(key)) {
+      setNewThemeTokenError('Enter a variable name using letters and numbers.');
+      return;
+    }
+    if (!value) {
+      setNewThemeTokenError('Enter a value for this variable.');
+      return;
+    }
+    if (newThemeTokenGroup === 'colors' && !/^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value)) {
+      setNewThemeTokenError('Use a hex colour such as #e65a25.');
+      return;
+    }
+    const tokens = theme[newThemeTokenGroup] as Record<string, string | number>;
+    if (Object.prototype.hasOwnProperty.call(tokens, key)) {
+      setNewThemeTokenError('A variable with this name already exists in that group.');
+      return;
+    }
+    const defaults = DEFAULT_AVIO_SITE_THEME[newThemeTokenGroup] as Record<string, string | number>;
+    const customCount = Object.keys(tokens).filter((tokenKey) => !Object.prototype.hasOwnProperty.call(defaults, tokenKey)).length;
+    if (customCount >= 24) {
+      setNewThemeTokenError('This variable group has reached its 24 custom-token limit.');
+      return;
+    }
+    setNewThemeTokenError('');
+    updateThemeToken(newThemeTokenGroup, key, value);
+    setNewThemeTokenName('');
+    setNewThemeTokenValue('');
   };
 
   const applyThemePreset = (presetId: 'balanced' | 'minimal' | 'bold' | 'dark' | 'warm') => {
@@ -2140,6 +2210,32 @@ export function AvioNativeEditor({
           )}
           <span className="avio-native-mark">A</span>
           <div className="avio-native-brand-copy"><strong>AVIO Website Studio</strong><small>{siteName} / {globalPartEditingKind ? 'Editing global ' + globalPartEditingKind : pageTitle}</small></div>
+          {sites.length > 1 && currentSiteId && onSelectSite && (
+            <label className="avio-native-site-switcher">
+              <span>Website</span>
+              <select
+                aria-label="Switch website"
+                value={currentSiteId}
+                onChange={(event) => void onSelectSite(event.target.value)}
+                disabled={saving}
+              >
+                {sites.map((site) => <option key={site.id} value={site.id}>{site.name}{site.status === 'archived' ? ' · Archived' : ''}</option>)}
+              </select>
+            </label>
+          )}
+          {pages.length > 1 && currentPageId && onSelectPage && (
+            <label className="avio-native-site-switcher avio-native-page-switcher">
+              <span>Page</span>
+              <select
+                aria-label="Switch page"
+                value={currentPageId}
+                onChange={(event) => void onSelectPage(event.target.value)}
+                disabled={saving || Boolean(globalPartEditingKind)}
+              >
+                {pages.map((page) => <option key={page.id} value={page.id}>{page.title}{page.is_homepage ? ' · Home' : ''}</option>)}
+              </select>
+            </label>
+          )}
         </div>
         <div className="avio-native-topbar-center">
           <div className="avio-native-viewport-switch" role="group" aria-label="Device preview">
@@ -2182,7 +2278,7 @@ export function AvioNativeEditor({
           </div>
           <ThemeToggle variant="portal" className="avio-native-theme-toggle" />
           <button type="button" className={'avio-native-wireframe-toggle ' + (wireframeMode ? 'is-active' : '')} onClick={() => setWireframeMode((value) => !value)} aria-pressed={wireframeMode} title="Show page structure without visual styling"><Layers3 size={14} /><span>Wireframe</span></button>
-          <button type="button" className="avio-native-more-trigger" onClick={() => { setMoreMenuOpen((open) => !open); setPanelOpen(false); setInspectorOpen(false); }} aria-expanded={moreMenuOpen}>More</button>
+          <button type="button" className="avio-native-more-trigger" onClick={() => { setMoreMenuOpen((open) => !open); setPanelOpen(false); setInspectorOpen(false); }} aria-expanded={moreMenuOpen}>Tools</button>
           <button type="button" onClick={undo} disabled={!currentHistory.undoStack.length} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
           <button type="button" onClick={redo} disabled={!currentHistory.redoStack.length} aria-label="Redo" title="Redo (Ctrl+Y)">↷</button>
           <button type="button" className="avio-native-inspector-toggle" onClick={() => { setInspectorOpen((open) => !open); setPanelOpen(false); }} aria-expanded={inspectorOpen} aria-label="Inspector">Inspector</button>
@@ -2194,10 +2290,15 @@ export function AvioNativeEditor({
         </div>
       </header>
       {moreMenuOpen && (
-        <div className="avio-native-more-menu" role="menu" aria-label="Website tools">
+        <div className="avio-native-more-menu" role="menu" aria-label="Additional website tools">
           {([
-            ['pages', 'Pages'], ['templates', 'Start & templates'], ['add', 'Add anything'], ['layers', 'Layers'], ['site', 'Site parts'], ['assets', 'Media library'], ['design', 'Site design'], ['accessibility', 'Accessibility'], ['assistant', 'Design assistant'], ['performance', 'Performance'], ['history', 'Version history'], ['settings', 'Website settings'],
-          ] as const).filter(([panel]) => editingMode === 'advanced' || !['layers', 'site', 'accessibility', 'performance', 'history', 'settings'].includes(panel)).map(([panel, label]) => <button key={panel} type="button" role="menuitem" onClick={() => { setActivePanel(panel); setPanelOpen(true); setDesktopPanelCollapsed(false); setMoreMenuOpen(false); }}>{label}</button>)}
+            ['assistant', 'Design assistant'],
+            ['site', 'Site parts'],
+            ['accessibility', 'Accessibility'],
+            ['performance', 'Performance'],
+            ['history', 'Version history'],
+            ['settings', 'Website settings'],
+          ] as const).filter(([panel]) => editingMode === 'advanced' || panel === 'assistant').map(([panel, label]) => <button key={panel} type="button" role="menuitem" onClick={() => { setActivePanel(panel); setPanelOpen(true); setDesktopPanelCollapsed(false); setMoreMenuOpen(false); }}>{label}</button>)}
         </div>
       )}
       {recoveryCandidate && (
@@ -2236,77 +2337,36 @@ export function AvioNativeEditor({
         <aside className={`avio-native-left-panel ${panelOpen ? "is-open" : ""}`}>
           <nav className="avio-native-rail" aria-label="Builder tools">
             {([
-              ['templates', <Sparkles size={17} strokeWidth={1.8} />, 'Start'],
+              ['templates', <Sparkles size={17} strokeWidth={1.8} />, 'Library'],
               ['pages', <FileText size={17} strokeWidth={1.8} />, 'Pages'],
               ['add', <Blocks size={17} strokeWidth={1.8} />, 'Add'],
               ['layers', <Layers3 size={17} strokeWidth={1.8} />, 'Layers'],
-              ['site', <PanelsTopLeft size={17} strokeWidth={1.8} />, 'Site parts'],
               ['assets', <Images size={17} strokeWidth={1.8} />, 'Media'],
               ['design', <Palette size={17} strokeWidth={1.8} />, 'Design'],
-              ['accessibility', <Accessibility size={17} strokeWidth={1.8} />, 'Accessibility'],
-              ['assistant', <WandSparkles size={17} strokeWidth={1.8} />, 'Design assistant'],
-              ['performance', <Gauge size={17} strokeWidth={1.8} />, 'Performance'],
-              ['history', <History size={17} strokeWidth={1.8} />, 'History'],
-              ['settings', <Settings2 size={17} strokeWidth={1.8} />, 'Settings'],
-            ] as const).filter(([id]) => editingMode === 'advanced' || !['layers', 'site', 'accessibility', 'performance', 'history', 'settings'].includes(id)).map(([id, icon, label]) => (
+            ] as const).filter(([id]) => editingMode === 'advanced' || id !== 'layers').map(([id, icon, label]) => (
               <button key={id} type="button" className={activePanel === id && !desktopPanelCollapsed ? 'is-active' : ''} onClick={() => { setActivePanel(id); setPanelOpen(true); setDesktopPanelCollapsed(false); setInspectorOpen(false); }} aria-label={label} title={label} aria-current={activePanel === id ? 'page' : undefined} disabled={Boolean(globalPartEditingKind) && ['pages', 'history', 'site', 'templates', 'settings'].includes(id)}>
                 <span className="avio-native-rail-icon">{icon}</span><span className="avio-native-rail-label">{label}</span>
               </button>
             ))}
           </nav>
           <div className="avio-native-panel-content">
-            <div className="avio-native-panel-heading"><span>WORKSPACE</span><h2>{activePanel === 'site' ? 'Site parts' : activePanel === 'settings' ? 'Site settings' : activePanel === 'templates' ? 'Start here' : activePanel === 'add' ? 'Add anything' : activePanel === 'assets' ? 'Media' : activePanel === 'assistant' ? 'Design assistant' : activePanel[0].toUpperCase() + activePanel.slice(1)}</h2><button type="button" className="avio-native-panel-close" onClick={() => { setPanelOpen(false); setDesktopPanelCollapsed(true); }} aria-label="Close builder panel">×</button></div>
+            <div className="avio-native-panel-heading"><span>WORKSPACE</span><h2>{activePanel === 'site' ? 'Site parts' : activePanel === 'settings' ? 'Site settings' : activePanel === 'templates' ? 'Library' : activePanel === 'add' ? 'Add anything' : activePanel === 'assets' ? 'Media' : activePanel === 'assistant' ? 'Design assistant' : activePanel[0].toUpperCase() + activePanel.slice(1)}</h2><button type="button" className="avio-native-panel-close" onClick={() => { setPanelOpen(false); setDesktopPanelCollapsed(true); }} aria-label="Close builder panel">×</button></div>
             {activePanel === 'add' && (
               <>
-                <p className="avio-native-panel-copy">Choose a ready-made section or add individual elements. New content is placed inside the selected area when supported.</p>
+                <p className="avio-native-panel-copy">Add individual layout and content elements to the selected area. Browse the Library for complete sections, page layouts and website starters.</p>
                 <div className="avio-native-add-context">
                   <span>Current selection</span>
                   <strong>{selectedNode?.type === 'PageRoot' ? 'Page content' : selectedNode?.meta?.label || (selectedNode ? getAvioComponent(selectedNode.type)?.label : '') || 'No element selected'}</strong>
                   <small>{selectedNode?.type === 'PageRoot' ? 'Sections and page content will be added to this page.' : 'Elements are inserted into this selection when possible, or alongside it.'}</small>
                   <button type="button" onClick={() => { setPanelOpen(false); setInspectorOpen(false); }}>Choose another area on the page</button>
                 </div>
-                <label className="avio-native-field avio-native-block-search"><span>Find anything</span><input value={blockSearch} onChange={(event) => setBlockSearch(event.target.value)} placeholder="Search sections, text, images, forms…" aria-label="Search blocks" /></label>
+                <label className="avio-native-field avio-native-block-search"><span>Find anything</span><input value={blockSearch} onChange={(event) => setBlockSearch(event.target.value)} placeholder="Search layout, text, images, forms…" aria-label="Search blocks" /></label>
                 <div className="avio-native-block-categories" role="group" aria-label="Block categories">
                   {([['all', 'All'], ['layout', 'Layout'], ['text', 'Text'], ['media', 'Media'], ['business', 'Business'], ['icons', 'Icons']] as const).map(([id, label]) => (
                     <button key={id} type="button" className={blockCategory === id ? 'is-active' : ''} aria-pressed={blockCategory === id} onClick={() => setBlockCategory(id)}>{label}</button>
                   ))}
                 </div>
                 <div className="avio-native-add-groups">
-                  {(blockCategory === 'all' || blockCategory === 'layout') && (
-                    <>
-                      <h3>Ready-made sections</h3>
-                      {getAvioTemplates('section')
-                        .filter((template) => (template.name + ' ' + template.description).toLowerCase().includes(blockSearch.trim().toLowerCase()))
-                        .map((template) => (
-                          <article key={template.id} className="avio-native-template-card avio-native-add-section-card">
-                            <TemplateLivePreview kind="section" templateId={template.id} label={template.name} />
-                            <div className="avio-native-template-card__copy">
-                              <strong>{template.name}</strong>
-                              <p>{template.description}</p>
-                              <small>Ready-made section · fully editable</small>
-                            </div>
-                            <button type="button" onClick={() => insertSectionTemplate(template.id)}>Add section</button>
-                          </article>
-                        ))}
-                      {savedSections.length > 0 && (
-                        <>
-                          <h3>My saved sections</h3>
-                          {savedSections
-                            .filter((section) => section.name.toLowerCase().includes(blockSearch.trim().toLowerCase()))
-                            .map((section) => (
-                              <div className="avio-native-saved-section-row" key={section.id}>
-                                <div><strong>{section.name}</strong><small>{Object.keys(section.nodes).length} elements · reusable on this website</small></div>
-                                <div className="avio-native-saved-section-actions">
-                                  <button type="button" className="avio-native-template-preview-action" onClick={() => { setSavedSectionPreview(section); setTemplatePreviewViewport('desktop'); }}>Preview</button>
-                                  <button type="button" onClick={() => insertSavedSection(section.id)}>Insert</button>
-                                  <button type="button" className="avio-native-saved-section-remove" onClick={() => removeSavedSection(section.id)} aria-label={'Remove saved section ' + section.name} title="Remove from library">×</button>
-                                </div>
-                              </div>
-                            ))}
-                        </>
-                      )}
-                    </>
-                  )}
                   {(blockCategory === 'all' || blockCategory === 'layout') && <>
                     <h3>Layout</h3>
                     {['Section', 'Container', 'Row', 'Column', 'Stack', 'Grid', 'Flex', 'Spacer', 'Divider'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
@@ -2477,11 +2537,11 @@ export function AvioNativeEditor({
                   <button type="button" className={startMode === 'website' ? 'is-active' : ''} aria-pressed={startMode === 'website'} disabled={!siteManifestEnabled || !onApplySiteStarter} onClick={() => { setStartMode('website'); setTemplateSearch(''); setTemplateCategoryFilter('all'); setTemplateStyleFilter('all'); }}><Globe2 size={15} /><span>Full website</span></button>
                   <button type="button" className={startMode === 'sections' ? 'is-active' : ''} aria-pressed={startMode === 'sections'} onClick={() => { setStartMode('sections'); setTemplateCategory('section'); setTemplateSearch(''); setTemplateCategoryFilter('all'); setTemplateStyleFilter('all'); }}><Blocks size={15} /><span>Sections</span></button>
                   <button type="button" className={startMode === 'siteParts' ? 'is-active' : ''} aria-pressed={startMode === 'siteParts'} disabled={!siteManifestEnabled} onClick={() => { setStartMode('siteParts'); setTemplateCategory(sitePartKind); setTemplateSearch(''); setTemplateCategoryFilter('all'); setTemplateStyleFilter('all'); }}><PanelsTopLeft size={15} /><span>Header & footer</span></button>
-                  <button type="button" className={startMode === 'components' ? 'is-active' : ''} aria-pressed={startMode === 'components'} disabled={!siteManifestEnabled} onClick={() => { setStartMode('components'); setTemplateSearch(''); setTemplateCategoryFilter('all'); setTemplateStyleFilter('all'); }}><Layers3 size={15} /><span>My components</span></button>
+                  <button type="button" className={startMode === 'components' ? 'is-active' : ''} aria-pressed={startMode === 'components'} disabled={!siteManifestEnabled} onClick={() => { setStartMode('components'); setTemplateSearch(''); setTemplateCategoryFilter('all'); setTemplateStyleFilter('all'); }}><Layers3 size={15} /><span>Saved blocks</span></button>
                 </div>
                 <label className="avio-native-template-search">
-                  <span>{startMode === 'page' ? 'Find a page layout' : startMode === 'website' ? 'Find a website starter' : startMode === 'sections' ? 'Find a section' : startMode === 'components' ? 'Find a saved component' : 'Find a header or footer'}</span>
-                  <input value={templateSearch} onChange={(event) => setTemplateSearch(event.target.value)} placeholder={startMode === 'page' ? 'Search page layouts…' : startMode === 'website' ? 'Search complete websites…' : startMode === 'sections' ? 'Search sections…' : startMode === 'components' ? 'Search your saved components…' : 'Search headers and footers…'} aria-label="Search templates" />
+                  <span>{startMode === 'page' ? 'Find a page layout' : startMode === 'website' ? 'Find a website starter' : startMode === 'sections' ? 'Find a section' : startMode === 'components' ? 'Find a saved block' : 'Find a header or footer'}</span>
+                  <input value={templateSearch} onChange={(event) => setTemplateSearch(event.target.value)} placeholder={startMode === 'page' ? 'Search page layouts…' : startMode === 'website' ? 'Search complete websites…' : startMode === 'sections' ? 'Search sections…' : startMode === 'components' ? 'Search saved blocks…' : 'Search headers and footers…'} aria-label="Search templates" />
                 </label>
                 {startMode !== 'components' && (
                   <div className="avio-native-template-filters" aria-label="Filter template library">
@@ -2499,17 +2559,17 @@ export function AvioNativeEditor({
                 )}
 
                 {startMode === 'components' && (
-                  <section className="avio-native-reusable-components" aria-label="My reusable components">
+                  <section className="avio-native-reusable-components" aria-label="Saved blocks">
                     <div className="avio-native-site-starters__heading">
-                      <strong>Reusable components</strong>
-                      <span>Save any editable element or layout and reuse it on other pages in this website.</span>
+                      <strong>Saved blocks</strong>
+                      <span>Save an editable element or layout. Each insertion is an independent copy; edits do not sync between copies.</span>
                     </div>
                     <div className="avio-native-saved-component-create">
-                      <label className="avio-native-field"><span>Component name</span><input value={savedComponentName} onChange={(event) => setSavedComponentName(event.target.value)} placeholder="e.g. Primary feature card" aria-label="Saved component name" maxLength={80} /></label>
-                      <button type="button" onClick={saveSelectedComponent} disabled={saving || globalPartEditingKind !== null || !selectedNode || selectedNode.type === 'PageRoot' || Boolean(selectedNode.meta?.locked) || !savedComponentName.trim()}>Save selected element</button>
+                      <label className="avio-native-field"><span>Block name</span><input value={savedComponentName} onChange={(event) => setSavedComponentName(event.target.value)} placeholder="e.g. Primary feature block" aria-label="Saved block name" maxLength={80} /></label>
+                      <button type="button" onClick={saveSelectedComponent} disabled={saving || globalPartEditingKind !== null || !selectedNode || selectedNode.type === 'PageRoot' || Boolean(selectedNode.meta?.locked) || !savedComponentName.trim()}>Save as block</button>
                     </div>
                     {(!selectedNode || selectedNode.type === 'PageRoot') && <small className="avio-native-field-help">Select an element on the canvas or in Layers before saving it.</small>}
-                    {globalPartEditingKind && <small className="avio-native-field-help">Finish editing the global header or footer before saving a reusable component.</small>}
+                    {globalPartEditingKind && <small className="avio-native-field-help">Finish editing the global header or footer before saving a block.</small>}
                     <div className="avio-native-saved-component-list">
                       {savedComponents.filter((item) => !templateSearch.trim() || item.name.toLowerCase().includes(templateSearch.trim().toLowerCase())).map((item) => (
                         <article key={item.id} className="avio-native-saved-component-card">
@@ -2517,13 +2577,13 @@ export function AvioNativeEditor({
                           <div className="avio-native-saved-component-copy"><strong>{item.name}</strong><small>{getAvioComponent(item.rootType)?.label ?? item.rootType} · {Object.keys(item.nodes).length} elements</small></div>
                           <div className="avio-native-saved-section-actions">
                             <button type="button" className="avio-native-template-preview-action" onClick={() => { setSavedComponentPreview(item); setTemplatePreviewViewport('desktop'); }}>Preview</button>
-                            <button type="button" onClick={() => insertSavedComponent(item.id)} disabled={saving || globalPartEditingKind !== null}>Insert</button>
-                            <button type="button" className="avio-native-saved-section-remove" onClick={() => removeSavedComponent(item.id)} disabled={saving} aria-label={'Remove saved component ' + item.name} title="Remove from library">×</button>
+                            <button type="button" onClick={() => insertSavedComponent(item.id)} disabled={saving || globalPartEditingKind !== null}>Insert copy</button>
+                            <button type="button" className="avio-native-saved-section-remove" onClick={() => removeSavedComponent(item.id)} disabled={saving} aria-label={'Remove saved block ' + item.name} title="Remove from library">×</button>
                           </div>
                         </article>
                       ))}
-                      {savedComponents.length === 0 && <div className="avio-native-coming-soon">No reusable components yet. Select an element, give it a name and save it here.</div>}
-                      {savedComponents.length > 0 && savedComponents.filter((item) => !templateSearch.trim() || item.name.toLowerCase().includes(templateSearch.trim().toLowerCase())).length === 0 && <div className="avio-native-coming-soon">No saved components match this search.</div>}
+                      {savedComponents.length === 0 && <div className="avio-native-coming-soon">No saved blocks yet. Select an element, give it a name and save it here.</div>}
+                      {savedComponents.length > 0 && savedComponents.filter((item) => !templateSearch.trim() || item.name.toLowerCase().includes(templateSearch.trim().toLowerCase())).length === 0 && <div className="avio-native-coming-soon">No saved blocks match this search.</div>}
                     </div>
                   </section>
                 )}
@@ -2827,6 +2887,42 @@ export function AvioNativeEditor({
                 <div className="avio-native-design-group">
                   <h3>Shadows</h3>
                   {Object.entries(theme.shadows ?? {}).map(([key, value]) => <label className="avio-native-field" key={key}><span>{key[0].toUpperCase() + key.slice(1) + ' shadow'}</span><input value={String(value)} onChange={(event) => updateThemeToken('shadows', key, event.target.value)} spellCheck={false} /></label>)}
+                </div>
+                <div className="avio-native-design-group">
+                  <h3>Custom design variables</h3>
+                  <p className="avio-native-field-help">Create reusable tokens for this website. They appear in matching Inspector token pickers.</p>
+                  <div className="avio-native-custom-token-form">
+                    <label className="avio-native-field">
+                      <span>Variable type</span>
+                      <select aria-label="New variable type" value={newThemeTokenGroup} onChange={(event) => { setNewThemeTokenGroup(event.target.value as ThemeTokenGroup); setNewThemeTokenError(''); }}>
+                        {THEME_TOKEN_GROUPS.map((group) => <option key={group.id} value={group.id}>{group.label}</option>)}
+                      </select>
+                    </label>
+                    <label className="avio-native-field">
+                      <span>Variable name</span>
+                      <input aria-label="New variable name" value={newThemeTokenName} onChange={(event) => { setNewThemeTokenName(event.target.value); setNewThemeTokenError(''); }} maxLength={48} placeholder="Brand highlight" />
+                    </label>
+                    <label className="avio-native-field">
+                      <span>Variable value</span>
+                      <input aria-label="New variable value" value={newThemeTokenValue} onChange={(event) => { setNewThemeTokenValue(event.target.value); setNewThemeTokenError(''); }} maxLength={256} placeholder={newThemeTokenGroup === 'colors' ? '#e65a25' : newThemeTokenGroup === 'typography' ? 'Inter, sans-serif' : newThemeTokenGroup === 'shadows' ? '0 8px 24px rgba(0,0,0,.12)' : '24px'} spellCheck={false} />
+                    </label>
+                    <button type="button" className="avio-native-custom-token-add" onClick={addCustomThemeToken} disabled={!newThemeTokenName.trim() || !newThemeTokenValue.trim()}>Add variable</button>
+                  </div>
+                  {newThemeTokenError && <p className="avio-native-custom-token-error" role="alert">{newThemeTokenError}</p>}
+                  <div className="avio-native-custom-token-list">
+                    {customThemeTokens.length > 0 ? customThemeTokens.map((token) => (
+                      <div className="avio-native-custom-token-row" key={token.group + ':' + token.key}>
+                        <div className="avio-native-custom-token-name">
+                          <strong>{token.key.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase())}</strong>
+                          <small>{token.groupLabel}</small>
+                        </div>
+                        {token.group === 'colors'
+                          ? <ColorControl label={'Value for ' + token.key} value={String(token.value)} onChange={(value) => updateThemeToken(token.group, token.key, value)} />
+                          : <label className="avio-native-field"><span>Value</span><input aria-label={'Value for ' + token.key} value={String(token.value)} onChange={(event) => updateThemeToken(token.group, token.key, event.target.value)} spellCheck={false} /></label>}
+                      </div>
+                    )) : <p className="avio-native-field-help">No custom variables yet. Add one above to make it available across the site.</p>}
+                  </div>
+                  <small className="avio-native-field-help">Variables can be edited, but removal is withheld until site-wide usage tracking can protect references on every page.</small>
                 </div>
 
                 </>
