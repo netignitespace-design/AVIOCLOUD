@@ -653,6 +653,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
   const common = {
     'data-avio-node-id': node.id,
     'data-avio-node-index': nodeIndexes.get(node.id),
+    'data-avio-motion': node.meta?.motion && node.meta.motion !== 'none' ? node.meta.motion : undefined,
     'data-avio-selected': selectedNodeId === node.id ? 'true' : undefined,
     'data-avio-inline-prop': node.type === 'Heading' ? 'text' : node.type === 'RichText' ? 'content' : node.type === 'Button' ? 'label' : undefined,
     'data-avio-drop-position': dropTarget?.nodeId === node.id ? dropTarget.position : undefined,
