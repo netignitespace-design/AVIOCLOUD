@@ -178,10 +178,16 @@ export function validateAvioSiteTheme(value: unknown): { valid: boolean; issues:
       issues.push(groupName + ' must be an object.');
       continue;
     }
+    const normalizedNames = new Set<string>();
     for (const [key, token] of Object.entries(group as Record<string, unknown>)) {
       if (!/^[a-z][A-Za-z0-9-]{0,39}$/.test(key)) {
         issues.push(groupName + ' contains an invalid design token name: ' + key + '.');
       }
+      const normalizedName = key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase()).toLowerCase();
+      if (normalizedNames.has(normalizedName)) {
+        issues.push(groupName + ' contains duplicate CSS design token names: ' + normalizedName + '.');
+      }
+      normalizedNames.add(normalizedName);
       if (!(typeof token === 'string' || typeof token === 'number') || !safeToken(token)) {
         issues.push(groupName + '.' + key + ' contains an invalid design token.');
       }
