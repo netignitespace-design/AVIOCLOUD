@@ -3800,3 +3800,37 @@ No production database, customer data, Vercel project setting, DNS/provider conf
 ### Release boundary
 
 Source implementation and preview only. PR #173 remains draft and unmerged. No production database/schema/data, customer content, payment, email, DNS, provider setting, secret, Vercel project setting or production deployment was changed. Production release requires a separate explicit owner approval after preview review.
+
+
+## WEB-09 follow-up implementation checkpoint — 29 December 2026
+
+**Current branch:** feat/website-studio-redesign-library-system-2026-12-29  
+**Draft PR:** #173 — https://github.com/netignitespace-design/AVIOCLOUD/pull/173  
+**Current source head at checkpoint:** 855ec414b3285a42d9418aaa4159cd45c8e0a9c9
+
+### Implemented in source after the initial WEB-09 batch
+
+- Added a curated 46-icon library as framework-neutral metadata plus an isolated Lucide renderer. The new native Icon component is registered in the document contract, renders through the AVIO renderer, and exposes accessible label, icon name, size, stroke width and colour controls in the inspector.
+- Added icon-library browsing in Add anything, including categories, search and click-to-insert behaviour.
+- Added saved-section live previews using the actual native page renderer, including desktop/tablet/mobile width controls. Preview is separate from insertion and does not mutate the page.
+- Added saved-section Preview, Insert and Remove actions in both the Add panel and Start/Templates library.
+- Added a per-website reusable component library in the existing site-manifest settings JSON. Any unlocked non-root native element/layout (excluding PageRoot, Navigation and Footer) can be saved, previewed, inserted as a fresh independent copy into a compatible slot, and removed from the library. Existing page instances remain unchanged when a library entry is removed.
+- Added native preview document wrappers for reusable components, including a synthetic Row wrapper when the saved root is a Column.
+- Saved section/component previews resolve media references through the existing per-site asset list.
+- Added regression assertions for icon validation, saved-section preview validity, reusable-component cloning and Column preview wrapping; added Playwright cases for icon insertion, saved-section preview without mutation and reusable-component preview/insertion.
+
+### Validation and evidence state
+
+- The exact source head is 855ec414b3285a42d9418aaa4159cd45c8e0a9c9. New regression and Playwright tests are committed but have not been executed on this exact head.
+- Earlier evidence remains historical only: Website Studio regression suite passed on 43b843e47ae7b5bd1fcad392394f68b2677f118c; standard TypeScript/build passed on 696f0b596237716ae534769076aa6a33ee883f69. Neither validates the new icon/component code.
+- GitHub Actions minutes remain exhausted until 1 January 2027. Existing Vercel READY previews target earlier commits. No current-head preview build or authenticated browser acceptance is confirmed at this checkpoint.
+- PR #173 remains open, draft and stacked on PR #172. Merge order remains #169 → #172 → #173.
+- No production database/schema/data/RLS/grants/Auth/Storage, payment, DNS, customer email, secrets, Vercel project settings or production deployment were changed.
+
+### Remaining WEB-09 work
+
+- Complete deeper workspace and layout manipulation refinements, including clearer hierarchy/layers workflows and stronger contextual controls.
+- Decide whether reusable components should support linked/synchronised instances. Current My components are copy-on-insert reusable library entries; they are not linked instances. Existing shared global header/footer parts remain the site's synchronised global parts.
+- Complete full accessibility, keyboard, responsive, performance and large-document review.
+- Execute the Website Studio regression suite, production build and Playwright browser tests on the exact PR head when CI capacity is available; obtain authenticated owner preview acceptance.
+- Preserve the release boundary: preview-only until exact-head validation and separate owner production approval.
