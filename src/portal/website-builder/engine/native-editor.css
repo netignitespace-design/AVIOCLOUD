@@ -4589,3 +4589,94 @@ html.light .avio-native-section-template-grid > button {
     padding: 9px 13px;
   }
 }
+
+
+/* Curated icon library and saved-section preview management. */
+.avio-native-icon-library {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+}
+.avio-native-icon-library > h3 {
+  margin: 0;
+}
+.avio-native-icon-library-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.avio-native-icon-library-grid > button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 68px;
+  padding: 9px 5px;
+  border: 1px solid var(--avio-studio-border, rgba(148, 163, 184, .24));
+  border-radius: 9px;
+  background: var(--avio-studio-panel, rgba(15, 23, 42, .42));
+  color: var(--avio-studio-text, #eaf2ff);
+  font: inherit;
+  font-size: 9px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.avio-native-icon-library-grid > button:hover {
+  border-color: var(--avio-studio-accent, #3984ff);
+  background: var(--avio-studio-accent-soft, rgba(59, 130, 246, .12));
+}
+.avio-native-icon-library-grid > button:focus-visible {
+  outline: 2px solid var(--avio-studio-accent, #3984ff);
+  outline-offset: 2px;
+}
+.avio-native-icon-library-grid > button span {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.avio-native-icon {
+  vertical-align: middle;
+}
+.avio-native-saved-section-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.avio-native-saved-section-actions > button {
+  min-height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--avio-studio-accent-border, rgba(59, 130, 246, .4));
+  border-radius: 7px;
+  background: var(--avio-studio-accent-soft, rgba(59, 130, 246, .12));
+  color: var(--avio-studio-accent-text, #60a5fa);
+  font: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.avio-native-saved-section-actions > button:hover {
+  border-color: var(--avio-studio-accent, #3984ff);
+}
+.avio-native-saved-section-actions > .avio-native-saved-section-remove {
+  width: 30px;
+  min-width: 30px;
+  padding: 0;
+  border-color: rgba(239, 68, 68, .28);
+  background: rgba(239, 68, 68, .08);
+  color: #f87171;
+  font-size: 16px;
+}
+@media (max-width: 640px) {
+  .avio-native-icon-library-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .avio-native-saved-section-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
