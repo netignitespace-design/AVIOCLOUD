@@ -1042,7 +1042,9 @@ export function AvioNativeEditor({
       if (!assetValidation.valid) throw new Error(assetValidation.issues.join(' '));
       setAssetLibrary((current) => [asset, ...current.filter((item) => item.id !== asset.id)]);
       setUploadAltText('');
-      setStatus('Unsaved changes');
+      setStatus('Image uploaded to your media library');
+      // If the user was replacing an image, finish that action with the new upload.
+      if (selectedNode?.type === 'Image') selectAsset(asset);
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'The image could not be uploaded.');
     } finally {
@@ -2413,19 +2415,34 @@ export function AvioNativeEditor({
                 <p className="avio-native-asset-summary" aria-live="polite">
                   {assetLibrary.length} {assetLibrary.length === 1 ? 'image' : 'images'} · {assetLibrary.filter((asset) => !asset.altText?.trim()).length} missing alternative text
                 </p>
-                <div className="avio-native-asset-grid">
-                  {filterAvioAssets(assetLibrary, assetSearch, assetAltFilter).slice().sort((left, right) => assetSort === 'largest' ? right.sizeBytes - left.sizeBytes : assetSort === 'smallest' ? left.sizeBytes - right.sizeBytes : left.fileName.localeCompare(right.fileName)).map((asset) => (
-                    <article key={asset.id} className="avio-native-asset-card">
+                {(() => {
+                  const visibleAssets = filterAvioAssets(assetLibrary, assetSearch, assetAltFilter).slice().sort((left, right) => {
+                    if (assetSort === 'largest' && right.sizeBytes !== left.sizeBytes) return right.sizeBytes - left.sizeBytes;
+                    if (assetSort === 'smallest' && left.sizeBytes !== right.sizeBytes) return left.sizeBytes - right.sizeBytes;
+                    return left.fileName.localeCompare(right.fileName, undefined, { numeric: true, sensitivity: 'base' });
+                  });
+                  const selectedAssetId = selectedNode?.type === 'Image'
+                    ? String(selectedNode.props.assetId ?? '')
+                    : selectedNode?.type === 'Section' ? String(selectedNode.props.backgroundAssetId ?? '') : '';
+                  return (
+                    <>
+                      <p className="avio-native-asset-summary" aria-live="polite">Showing {visibleAssets.length} of {assetLibrary.length} images</p>
+                      <div className="avio-native-asset-grid">
+                        {visibleAssets.map((asset) => {
+                          const isCurrent = selectedAssetId === asset.id;
+                          return (
+                    <article key={asset.id} className={`avio-native-asset-card ${isCurrent ? 'is-current' : ''}`}>
                       <button
                         type="button"
                         className="avio-native-asset-select"
                         onClick={() => selectAsset(asset)}
                         title={(selectedNode?.type === 'Image' ? 'Replace selected image with ' : 'Insert ') + asset.fileName}
                         aria-label={(selectedNode?.type === 'Image' ? 'Replace selected image with ' : 'Insert image ') + asset.fileName}
+                        aria-pressed={isCurrent}
                       >
                         <img src={asset.url} alt={asset.altText} loading="lazy" />
                         <span>{asset.fileName}</span>
-                        <small>{selectedNode?.type === 'Image' ? 'Replace selected image' : 'Insert image'}</small>
+                        <small>{isCurrent ? 'Currently selected' : selectedNode?.type === 'Image' ? 'Replace selected image' : 'Use this image'}</small>
                       </button>
                       <p className="avio-native-asset-details">
                         {asset.width && asset.height ? asset.width + ' × ' + asset.height + ' px' : 'Dimensions unavailable'}
@@ -2463,10 +2480,14 @@ export function AvioNativeEditor({
                       )}
                       {onDeleteAsset && <button type="button" className="avio-native-asset-delete" onClick={() => void deleteAsset(asset.id)} aria-label={'Delete ' + asset.fileName}>×</button>}
                     </article>
-                  ))}
-                </div>
+                          );
+                        })}
+                      </div>
+                      {assetLibrary.length > 0 && visibleAssets.length === 0 && <div className="avio-native-coming-soon"><strong>No matching images</strong><p>Try a different search or alternative-text filter.</p></div>}
+                    </>
+                  );
+                })()}
                 {assetLibrary.length === 0 && !assetLoadError && !assetLoading && <div className="avio-native-coming-soon"><strong>No images yet</strong><p>Upload your first image to build this website's media library.</p></div>}
-                {assetLibrary.length > 0 && filterAvioAssets(assetLibrary, assetSearch, assetAltFilter).length === 0 && <div className="avio-native-coming-soon">No images match these filters.</div>}
               </>
             )}
             {activePanel === 'design' && (
