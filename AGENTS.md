@@ -381,3 +381,18 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - Preserve slot compatibility checks and the existing command/history path for all drops. Invalid targets must not mutate the document.
 - Keep click-to-add and section insertion controls as accessible alternatives to drag-and-drop.
 - Cover content-block drag insertion in Playwright; do not merge or deploy without scoped release approval.
+
+
+## Website Studio redesign implementation — 29 December 2026
+
+- Owner-approved scope: both full-page and section template libraries, balanced design direction with optional expressive styles, and the full Website Studio experience redesign.
+- Current work is isolated in draft PR #173: https://github.com/netignitespace-design/AVIOCLOUD/pull/173. Dependency chain: PR #169 → PR #172 → PR #173. Preserve this merge order; do not merge or deploy without separate approval.
+- PR #173 introduces a versioned native template envelope (schema version 1), validation across all built-in template/page/site-starter compositions, category/style filters, explicit live-preview-before-insert workflow, and renderer-backed previews in the section picker.
+- The library now includes 18 section templates, 10 headers, 10 footers, 7 page layouts and 5 complete four-page website starters. New section categories include Services, Products, Portfolio and Blog; new complete starters include Creative Studio and Product Brand.
+- The global design system now supports validated gradient/background tokens, frosted-glass surfaces, backdrop blur, additional shadows/glow and curated heading/body font pairings. The native document style allowlist and renderer both support `backdropFilter`; no document schema version or database migration was changed.
+- Exact-head source test run: `test:website-studio` passed in a Vercel preview build on `7e0a1e7204a50c49e7daaa736f241514a3eaac91`, including the new template-library/theme validation script. The standard `tsc --noEmit && vite build` passed on final source head `3aa8425146fc86e1664c9c7306710e8ac64c8d36`; preview deployment `dpl_3VpHHQQ5SFwuJ1pHfcW9VZfSbMsD` is READY.
+- The temporary preview-only build-script change used to execute tests was reverted. The standard package build command remains `tsc --noEmit && vite build`.
+- GitHub Actions minutes are exhausted until 1 January 2027. Playwright browser tests are not confirmed as executed; the Vercel preview is SSO-protected and requires authenticated manual acceptance.
+- Production Vercel deployment rechecked as READY on main commit `5199dc712b5a347705ef4f0f7dbe2730ab495e79`. Supabase migration ledger was rechecked read-only; latest version is `20261223074641`. No production database, customer data, DNS/provider setting, secret, payment, customer email, Vercel project setting or production deployment was changed.
+- Remaining WEB-09 scope: complete the redesigned editor workspace and responsive layout manipulation; expand reusable/global components, visual effects, animations, icon/button libraries and component collections; improve saved/favourite/recent template workflows and responsive preview switching; complete authenticated browser acceptance, accessibility/performance review and exact-head Playwright validation.
+- Keep all changes preview-only until the full programme is verified and the owner separately approves release.
