@@ -16,17 +16,21 @@ const customTheme = {
   typography: {
     ...DEFAULT_AVIO_SITE_THEME.typography,
     display: 'Manrope, sans-serif',
+    displayFont: 'Space Grotesk, sans-serif',
   },
   spacing: {
     ...DEFAULT_AVIO_SITE_THEME.spacing,
     compact: '12px',
+    sectionTight: '20px',
   },
 };
 assert.equal(validateAvioSiteTheme(customTheme).valid, true);
 const customVariables = createAvioThemeCssVariables(customTheme);
 assert.equal(customVariables['--avio-color-accent-hover'], '#123456');
 assert.equal(customVariables['--avio-font-display'], 'Manrope, sans-serif');
+assert.equal(customVariables['--avio-font-display-font'], 'Space Grotesk, sans-serif');
 assert.equal(customVariables['--avio-space-compact'], '12px');
+assert.equal(customVariables['--avio-space-section-tight'], '20px');
 
 const unsafeNameTheme = {
   ...DEFAULT_AVIO_SITE_THEME,
