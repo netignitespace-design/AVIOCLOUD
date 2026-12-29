@@ -474,6 +474,8 @@ function SectionSpacingHandle({ nodeId, edge, onCommit }: {
     value: number;
     scaleY: number;
     section: HTMLElement;
+    originalStyleValue: string;
+    originalStylePriority: string;
   } | null>(null);
   const [displayValue, setDisplayValue] = React.useState<number | null>(null);
   const property = edge === 'top' ? 'paddingTop' : 'paddingBottom';
@@ -486,7 +488,11 @@ function SectionSpacingHandle({ nodeId, edge, onCommit }: {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
-    drag.section.style.removeProperty(cssProperty);
+    if (drag.originalStyleValue) {
+      drag.section.style.setProperty(cssProperty, drag.originalStyleValue, drag.originalStylePriority);
+    } else {
+      drag.section.style.removeProperty(cssProperty);
+    }
     setDisplayValue(null);
     if (commit && Math.abs(drag.value - drag.startValue) >= 1) {
       onCommit(nodeId, property, Math.round(drag.value) + 'px');
@@ -507,6 +513,8 @@ function SectionSpacingHandle({ nodeId, edge, onCommit }: {
       value: startValue,
       scaleY: scaleY || 1,
       section,
+      originalStyleValue: section.style.getPropertyValue(cssProperty),
+      originalStylePriority: section.style.getPropertyPriority(cssProperty),
     };
     event.currentTarget.setPointerCapture(event.pointerId);
     setDisplayValue(Math.round(startValue));
