@@ -1857,6 +1857,20 @@ test('adds a validated custom brand colour token for use in the Inspector', asyn
   await page.getByRole('tab', { name: 'Style' }).click();
   const tokenSelect = page.locator('.avio-native-theme-token-control select').first();
   await expect(tokenSelect.locator('option[value="highlight-alt"]')).toHaveText(/Highlight alt/);
+
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await page.getByRole('textbox', { name: 'New typography token name' }).fill('display');
+  await page.getByRole('button', { name: 'Add typography token' }).click();
+  await page.getByRole('textbox', { name: 'New spacing token name' }).fill('compact');
+  await page.getByRole('button', { name: 'Add spacing token' }).click();
+
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('tab', { name: 'Style' }).click();
+  const typographySelect = page.getByLabel('Use site typography');
+  await expect(typographySelect.locator('option[value="display"]')).toHaveText(/Display/);
+  await page.getByRole('tab', { name: 'Layout' }).click();
+  const spacingSelect = page.getByLabel('Padding top site spacing token');
+  await expect(spacingSelect.locator('option[value="compact"]')).toHaveText(/compact/);
 });
 
 
