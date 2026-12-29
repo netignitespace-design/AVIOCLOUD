@@ -7,6 +7,7 @@ import {
 } from '../src/portal/website-builder/engine/templateLibrary.js';
 import { createAvioThemeCssVariables, validateAvioSiteTheme } from '../src/portal/website-builder/engine/theme.js';
 import { AVIO_TEMPLATE_SCHEMA_VERSION, createAvioTemplateDocument, validateAvioTemplateDocument } from '../src/portal/website-builder/engine/templates.js';
+import { createEmptyAvioPageDocument, validateAvioPageDocument } from '../src/portal/website-builder/engine/document.js';
 
 const audit = validateAvioTemplateLibrary();
 assert.equal(audit.valid, true, audit.issues.join('\n'));
@@ -30,6 +31,10 @@ assert.equal(getAvioTemplateLibraryMetadata('page-contact', 'page').category, 'c
 assert.equal(getAvioTemplateLibraryMetadata('starter-property', 'website').category, 'property');
 assert.equal(matchesAvioTemplateLibraryFilters('section-hero-dark', 'sections', 'hero', 'dark'), true);
 assert.equal(matchesAvioTemplateLibraryFilters('section-hero-dark', 'sections', 'pricing', 'dark'), false);
+
+const styledPage = createEmptyAvioPageDocument('template_glass_style_test', () => 'template_glass_node');
+styledPage.nodes[styledPage.rootNodeId].styles.base = { background: 'var(--avio-background-brandGradient)', backdropFilter: 'blur(18px)' };
+assert.equal(validateAvioPageDocument(styledPage).valid, true);
 
 const theme = createAvioThemeCssVariables();
 assert.equal(validateAvioSiteTheme({ backgrounds: { hero: 'linear-gradient(135deg, #172438, #2563eb)' }, effects: { blur: 'blur(18px)' } }).valid, true);
