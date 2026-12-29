@@ -1996,6 +1996,9 @@ export function AvioNativeEditor({
     ...(activeBreakpoint === 'mobile' ? (selectedNode.styles.tablet ?? {}) : {}),
     ...(activeBreakpoint !== 'base' ? (selectedNode.styles[activeBreakpoint] ?? {}) : {}),
   } : {};
+  const activeBreakpointOverrides = activeBreakpoint === 'base' || !selectedNode
+    ? []
+    : Object.keys(selectedNode.styles[activeBreakpoint] ?? {});
 
   const resetStyle = (property: AvioStyleProperty) => {
     if (!selectedNode || activeBreakpoint === 'base') return;
@@ -3391,6 +3394,16 @@ export function AvioNativeEditor({
                 <div className="avio-native-inspector-tab-content">
                   <p className="avio-native-panel-copy">Style the selected element. Unset values inherit from the website design and parent layout.</p>
                   {activeBreakpoint !== 'base' && <p className="avio-native-inherited-help">Editing {activeBreakpoint}. Unset values inherit from {activeBreakpoint === 'mobile' ? 'tablet, then desktop' : 'desktop'}.</p>}
+                  {activeBreakpoint !== 'base' && (
+                    <div className="avio-native-breakpoint-summary">
+                      <span>{activeBreakpointOverrides.length} custom {activeBreakpointOverrides.length === 1 ? 'override' : 'overrides'} on {activeBreakpoint}.</span>
+                      <button
+                        type="button"
+                        onClick={() => commit({ type: 'set-styles', nodeId: selectedNode.id, breakpoint: activeBreakpoint, styles: null }, 'Reset all ' + activeBreakpoint + ' overrides')}
+                        disabled={!activeBreakpointOverrides.length || Boolean(selectedNode.meta?.locked)}
+                      >Reset device overrides</button>
+                    </div>
+                  )}
                   {renderStyleField('Background colour', 'backgroundColor', 'Transparent')}
                   {renderStyleField('Background or gradient', 'background', 'colour or linear-gradient(...)')}
                   {selectedNode.type === 'Image' && (
