@@ -2465,10 +2465,10 @@ export function AvioNativeEditor({
                   <button type="button" className={startMode === 'website' ? 'is-active' : ''} aria-pressed={startMode === 'website'} disabled={!siteManifestEnabled || !onApplySiteStarter} onClick={() => { setStartMode('website'); setTemplateSearch(''); setTemplateCategoryFilter('all'); setTemplateStyleFilter('all'); }}><Globe2 size={15} /><span>Full website</span></button>
                   <button type="button" className={startMode === 'sections' ? 'is-active' : ''} aria-pressed={startMode === 'sections'} onClick={() => { setStartMode('sections'); setTemplateCategory('section'); setTemplateSearch(''); setTemplateCategoryFilter('all'); setTemplateStyleFilter('all'); }}><Blocks size={15} /><span>Sections</span></button>
                   <button type="button" className={startMode === 'siteParts' ? 'is-active' : ''} aria-pressed={startMode === 'siteParts'} disabled={!siteManifestEnabled} onClick={() => { setStartMode('siteParts'); setTemplateCategory(sitePartKind); setTemplateSearch(''); setTemplateCategoryFilter('all'); setTemplateStyleFilter('all'); }}><PanelsTopLeft size={15} /><span>Header & footer</span></button>
-                  <button type="button" className={startMode === 'components' ? 'is-active' : ''} aria-pressed={startMode === 'components'} disabled={!siteManifestEnabled} onClick={() => { setStartMode('components'); setTemplateSearch(''); setTemplateCategoryFilter('all'); setTemplateStyleFilter('all'); }}><Layers3 size={15} /><span>My components</span></button>
+                  <button type="button" className={startMode === 'components' ? 'is-active' : ''} aria-pressed={startMode === 'components'} disabled={!siteManifestEnabled} onClick={() => { setStartMode('components'); setTemplateSearch(''); setTemplateCategoryFilter('all'); setTemplateStyleFilter('all'); }}><Layers3 size={15} /><span>Saved blocks</span></button>
                 </div>
                 <label className="avio-native-template-search">
-                  <span>{startMode === 'page' ? 'Find a page layout' : startMode === 'website' ? 'Find a website starter' : startMode === 'sections' ? 'Find a section' : startMode === 'components' ? 'Find a saved component' : 'Find a header or footer'}</span>
+                  <span>{startMode === 'page' ? 'Find a page layout' : startMode === 'website' ? 'Find a website starter' : startMode === 'sections' ? 'Find a section' : startMode === 'components' ? 'Find a saved block' : 'Find a header or footer'}</span>
                   <input value={templateSearch} onChange={(event) => setTemplateSearch(event.target.value)} placeholder={startMode === 'page' ? 'Search page layouts…' : startMode === 'website' ? 'Search complete websites…' : startMode === 'sections' ? 'Search sections…' : startMode === 'components' ? 'Search your saved components…' : 'Search headers and footers…'} aria-label="Search templates" />
                 </label>
                 {startMode !== 'components' && (
@@ -2487,14 +2487,14 @@ export function AvioNativeEditor({
                 )}
 
                 {startMode === 'components' && (
-                  <section className="avio-native-reusable-components" aria-label="My reusable components">
+                  <section className="avio-native-reusable-components" aria-label="Saved blocks">
                     <div className="avio-native-site-starters__heading">
-                      <strong>Reusable components</strong>
-                      <span>Save any editable element or layout and reuse it on other pages in this website.</span>
+                      <strong>Saved blocks</strong>
+                      <span>Save an editable element or layout. Each insertion is an independent copy; edits do not sync between copies.</span>
                     </div>
                     <div className="avio-native-saved-component-create">
                       <label className="avio-native-field"><span>Component name</span><input value={savedComponentName} onChange={(event) => setSavedComponentName(event.target.value)} placeholder="e.g. Primary feature card" aria-label="Saved component name" maxLength={80} /></label>
-                      <button type="button" onClick={saveSelectedComponent} disabled={saving || globalPartEditingKind !== null || !selectedNode || selectedNode.type === 'PageRoot' || Boolean(selectedNode.meta?.locked) || !savedComponentName.trim()}>Save selected element</button>
+                      <button type="button" onClick={saveSelectedComponent} disabled={saving || globalPartEditingKind !== null || !selectedNode || selectedNode.type === 'PageRoot' || Boolean(selectedNode.meta?.locked) || !savedComponentName.trim()}>Save as block</button>
                     </div>
                     {(!selectedNode || selectedNode.type === 'PageRoot') && <small className="avio-native-field-help">Select an element on the canvas or in Layers before saving it.</small>}
                     {globalPartEditingKind && <small className="avio-native-field-help">Finish editing the global header or footer before saving a reusable component.</small>}
@@ -2505,8 +2505,8 @@ export function AvioNativeEditor({
                           <div className="avio-native-saved-component-copy"><strong>{item.name}</strong><small>{getAvioComponent(item.rootType)?.label ?? item.rootType} · {Object.keys(item.nodes).length} elements</small></div>
                           <div className="avio-native-saved-section-actions">
                             <button type="button" className="avio-native-template-preview-action" onClick={() => { setSavedComponentPreview(item); setTemplatePreviewViewport('desktop'); }}>Preview</button>
-                            <button type="button" onClick={() => insertSavedComponent(item.id)} disabled={saving || globalPartEditingKind !== null}>Insert</button>
-                            <button type="button" className="avio-native-saved-section-remove" onClick={() => removeSavedComponent(item.id)} disabled={saving} aria-label={'Remove saved component ' + item.name} title="Remove from library">×</button>
+                            <button type="button" onClick={() => insertSavedComponent(item.id)} disabled={saving || globalPartEditingKind !== null}>Insert copy</button>
+                            <button type="button" className="avio-native-saved-section-remove" onClick={() => removeSavedComponent(item.id)} disabled={saving} aria-label={'Remove saved block ' + item.name} title="Remove from library">×</button>
                           </div>
                         </article>
                       ))}
