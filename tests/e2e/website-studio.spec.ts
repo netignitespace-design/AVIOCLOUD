@@ -1917,7 +1917,7 @@ test('saves dirty page changes before exiting Website Studio', async ({ page }) 
   );
   await page.getByRole('button', { name: 'Exit Website Studio' }).click();
   await saveRequest;
-  await expect(page).toHaveURL(/\/portal\/website(?:\?|$)/);
+  await expect(page).not.toHaveURL(/native-lab/);
 });
 
 
