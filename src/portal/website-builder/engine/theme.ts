@@ -28,6 +28,7 @@ export const DEFAULT_AVIO_SITE_THEME: AvioSiteTheme = {
   shadows: {
     card: '0 8px 28px rgba(23, 36, 56, 0.08)',
     elevated: '0 18px 48px rgba(15, 23, 42, 0.16)',
+    glow: '0 0 36px rgba(59, 130, 246, 0.18)',
   },
   backgrounds: {
     brandGradient: 'linear-gradient(135deg, #172438 0%, #2563eb 58%, #60a5fa 100%)',
@@ -38,7 +39,6 @@ export const DEFAULT_AVIO_SITE_THEME: AvioSiteTheme = {
   },
   effects: {
     glassBlur: 'blur(18px)',
-    softGlow: '0 0 36px rgba(59, 130, 246, 0.18)',
   },
   contentWidths: {
     narrow: '720px',
