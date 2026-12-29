@@ -35,7 +35,7 @@ Status: implemented in PR #175; Vercel preview build passed. Playwright executio
 - Verify one edit produces one write and then stays idle.
 - Verify edits during a save queue exactly one follow-up write.
 - Preserve revision-conflict handling, local recovery and explicit save failure states.
-Acceptance: typecheck/build passes; autosave and conflict Playwright scenarios pass; no repeated writes after idle.
+Acceptance: typecheck/build passes; autosave and conflict Playwright scenarios pass; no repeated writes after idle. The latest successful build predates the newest custom typography/spacing and onboarding refinements.
 
 ### Phase 2 — Workspace information architecture
 Status: audited; implementation in progress.
@@ -68,7 +68,7 @@ Status: partially implemented; responsive override reset and visibility controls
 Acceptance: breakpoint-specific changes persist, do not leak into other breakpoints and render consistently in preview and published HTML.
 
 ### Phase 5 — Design system
-Status: partially implemented; custom brand colour tokens and token-name validation added on top of the existing theme/CSS-variable system.
+Status: partially implemented; custom colour, typography and spacing tokens are available, with CSS token-name collision and unsafe-value validation.
 - Improve named colour, typography, spacing, radius, shadow, background and content-width token management.
 - Add safe token selection to relevant Inspector fields.
 - Allow clients to add named custom brand colour, typography and spacing tokens and use them from Inspector controls.
@@ -97,9 +97,11 @@ Status: partially implemented; quick-start now teaches direct editing and non-dr
 Acceptance: a first-time user can build and preview a multi-section page without needing technical support.
 
 ### Phase 8 — Release validation
-Status: in progress; targeted regression cases have been added, but the Playwright and full Website Studio suites still need execution.
+Status: blocked on test infrastructure. The CI workflow now covers stacked feature PRs, but GitHub Actions runs are failing before any job steps are recorded. Vercel's 100-deployments-per-day API limit also blocks a fresh preview deployment; the last successful build predates the latest UI refinements.
 - Run unit, contract, renderer, export, website-builder and Playwright suites.
-- Add targeted theme-token tests for valid custom tokens, unsafe token names and unsafe token values.
+- Add targeted theme-token tests for valid custom colour/typography/spacing tokens, unsafe token names, normalized-name collisions and unsafe token values.
+- Expand CI pull-request triggers to stacked feature branches and include the theme-token regression script in the full test command.
+- Restore GitHub Actions execution and Vercel preview deployment capacity before declaring release validation complete.
 - Verify preview login, multi-site isolation, page creation/switching, media, autosave, revision conflicts, responsive changes, templates and publish preview.
 - Review console/runtime errors and deployment logs.
 - Keep production unchanged until a separate explicit release approval.
