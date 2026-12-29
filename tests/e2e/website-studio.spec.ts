@@ -1340,7 +1340,7 @@ test('section spacing handles support direct pointer and keyboard adjustments', 
   const section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
   await expect(section).toBeVisible();
   await section.hover();
-  const topHandle = page.getByRole('button', { name: /Adjust section top spacing/ }).first();
+  const topHandle = page.getByRole('slider', { name: 'Section top spacing' }).first();
   await expect(topHandle).toBeVisible();
   const beforeDrag = await section.evaluate((element) => getComputedStyle(element).paddingTop);
   const bounds = await topHandle.boundingBox();
@@ -1358,7 +1358,8 @@ test('section spacing handles support direct pointer and keyboard adjustments', 
   await topHandle.focus();
   await page.keyboard.press('ArrowDown');
   await expect.poll(() => section.evaluate((element) => getComputedStyle(element).paddingTop)).not.toBe(afterDrag);
-  await page.getByRole('button', { name: /Adjust section bottom spacing/ }).first().focus();
+  const bottomHandle = page.getByRole('slider', { name: 'Section bottom spacing' }).first();
+  await bottomHandle.focus();
   const beforeBottom = await section.evaluate((element) => getComputedStyle(element).paddingBottom);
   await page.keyboard.press('ArrowDown');
   await expect.poll(() => section.evaluate((element) => getComputedStyle(element).paddingBottom)).not.toBe(beforeBottom);
@@ -1386,7 +1387,7 @@ test('section spacing saves and reloads the selected responsive breakpoint', asy
   await page.getByRole('button', { name: 'mobile' }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   const initial = Number.parseFloat(await section.evaluate((element) => getComputedStyle(element).paddingTop));
-  const topHandle = page.getByRole('button', { name: /Adjust section top spacing/ }).first();
+  const topHandle = page.getByRole('slider', { name: 'Section top spacing' }).first();
   await topHandle.focus();
   await page.keyboard.press('ArrowUp');
   const expected = initial + 4;
