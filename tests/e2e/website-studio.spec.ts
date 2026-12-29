@@ -1905,3 +1905,14 @@ test('page switcher changes the active page without leaving the editor', async (
   await expect(page.getByText('A better space for your business.', { exact: true })).toBeVisible();
 });
 
+test('mobile toolbar keeps website context visible without horizontal overflow', async ({ page }) => {
+  await installWebsiteStudioMocks(page, true, true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/portal/website/studio');
+
+  await expect(page.getByLabel('Switch website')).toBeVisible();
+  await expect(page.getByLabel('Switch page')).toBeHidden();
+  const topbarOverflows = await page.locator('.avio-native-topbar').evaluate((element) => element.scrollWidth > element.clientWidth);
+  expect(topbarOverflows).toBe(false);
+});
+
