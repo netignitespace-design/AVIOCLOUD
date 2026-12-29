@@ -370,7 +370,7 @@ assert.ok(nativeEditor.includes("type: 'batch', commands"), 'Applying a page lay
 assert.ok(nativeEditor.includes('Replace the current page content with the '), 'Replacing an existing page with a layout must require confirmation.');
 assert.ok(nativeEditor.includes("useState<NativePanel>(initialCanvasIsEmpty ? 'templates' : 'add')"),
   'An empty page must open the starting choices instead of an empty component list.');
-assert.ok(nativeEditor.includes("activePanel === 'templates' ? 'Start here'"),
+assert.ok(nativeEditor.includes("activePanel === 'templates' ? 'Library'"),
   'The template library must be presented as a guided starting point.');
 assert.ok(nativeEditor.includes('Page name') && nativeEditor.includes('Create page'),
   'New pages must have an explicit name field and create action.');
