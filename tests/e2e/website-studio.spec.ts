@@ -1198,7 +1198,7 @@ test('copies and pastes responsive styles between selected elements', async ({ p
   await expect(headings.last()).toHaveCSS('font-size', '42px');
 });
 
-test('saves and reuses sections across pages and exposes the complete global design token set', async ({ page }) => {
+test('saves reusable sections and independent blocks across pages and exposes the complete global design token set', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
 
@@ -1236,9 +1236,9 @@ test('saves and reuses sections across pages and exposes the complete global des
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-section')).toHaveCount(before + 1);
 
   await openStudioTool(page, 'Start & templates');
-  await page.getByRole('button', { name: 'My components', exact: true }).click();
-  await page.getByLabel('Saved component name').fill('Reusable hero component');
-  await page.getByRole('button', { name: 'Save selected element' }).click();
+  await page.getByRole('button', { name: 'Saved blocks', exact: true }).click();
+  await page.getByLabel('Block name').fill('Reusable hero component');
+  await page.getByRole('button', { name: 'Save as block' }).click();
   const componentCard = page.locator('.avio-native-saved-component-card').filter({ hasText: 'Reusable hero component' });
   await expect(componentCard).toBeVisible();
   const sectionsBeforeComponentPreview = await page.locator('.avio-native-canvas-scroll .avio-native-section').count();
@@ -1247,7 +1247,7 @@ test('saves and reuses sections across pages and exposes the complete global des
   await expect(componentPreview).toBeVisible();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-section')).toHaveCount(sectionsBeforeComponentPreview);
   await componentPreview.getByRole('button', { name: 'Keep browsing' }).click();
-  await componentCard.getByRole('button', { name: 'Insert' }).click();
+  await componentCard.getByRole('button', { name: 'Insert copy' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-section')).toHaveCount(sectionsBeforeComponentPreview + 1);
 
   await openStudioTool(page, 'Site design');
