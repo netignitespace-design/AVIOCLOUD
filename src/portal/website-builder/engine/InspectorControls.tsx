@@ -36,6 +36,7 @@ export function InspectorChoiceGroup({
             type="button"
             className={value === option.value ? 'is-selected' : ''}
             aria-pressed={value === option.value}
+            aria-label={option.label}
             title={option.label}
             onClick={() => onChange(option.value)}
           >
