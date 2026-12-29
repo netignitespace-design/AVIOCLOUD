@@ -92,6 +92,7 @@ Acceptance: insertions are independent unless explicitly linked; previews do not
 Status: partially implemented; quick-start now teaches direct editing and non-drag layer arrangement.
 - Improve first-run guidance and contextual explanations.
 - Include a clear Arrange layers step and explain that blocks can be reordered without drag gestures.
+- Remember when a user dismisses the quick-start guide so it does not reappear on every editor reload; if browser storage is unavailable, dismissal still works for the current session.
 - Use plain-language labels and hide advanced controls until requested.
 - Improve empty states, loading/error states, save status, accessibility and mobile panel behaviour.
 - Add practical guardrails before destructive actions.
