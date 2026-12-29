@@ -3845,3 +3845,13 @@ Source implementation and preview only. PR #173 remains draft and unmerged. No p
 - This is a preview build only. The URL is subject to Vercel SSO. No authenticated browser acceptance or Playwright run is confirmed. GitHub Actions minutes remain exhausted until 1 January 2027.
 - Latest PR #173 head is 4b1dbe84789bb214652e2fef5618b3c325add0fc; PR remains open/draft and stacked on #172. No merge or production deployment occurred.
 - No database/schema/data/RLS/grants/Auth/Storage, DNS, provider settings, payments, customer emails, secrets or Vercel project settings were changed.
+
+
+### WEB-09 workspace structure mode — 29 December 2026
+
+- Added an editor-only Wireframe toggle in the top toolbar.
+- The renderer now exposes node-type metadata and a wireframe class that outlines native page nodes, reduces image/video emphasis and removes visual background treatments for structure-focused editing.
+- Wireframe mode is passed through both page and site renderers; it does not alter the saved document, site theme or published output.
+- Added a Playwright regression case for enabling/disabling wireframe mode and asserting the renderer state. This test is committed but not yet executed.
+- Preview deployment dpl_DLYKBvFww1P12GVh7x5rJdea1bhE for source head 5616b416f5933e6a14a014d06418afdef862f274 reached READY; standard tsc --noEmit && vite build passed. Preview URL: https://aviocloud-q13wnrppq-netignitespace-designs-projects.vercel.app/portal/website/studio.
+- No production deployment or data/schema changes.
