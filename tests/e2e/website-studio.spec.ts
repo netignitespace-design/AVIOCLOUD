@@ -1820,3 +1820,18 @@ test('resets all responsive overrides for the active device without changing inh
   await expect(fontSize).toHaveValue('40px');
   await expect(page.getByText('0 custom overrides on mobile.')).toBeVisible();
 });
+
+
+test('provides touch-friendly layer reorder controls that participate in undo history', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+  await openStudioTool(page, 'Layers');
+
+  const moveUp = page.locator('.avio-native-layer-move[aria-label$=" up"]:not(:disabled)').first();
+  await expect(moveUp).toBeVisible();
+  await moveUp.click();
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('button', { name: 'Redo' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Redo' }).click();
+});
