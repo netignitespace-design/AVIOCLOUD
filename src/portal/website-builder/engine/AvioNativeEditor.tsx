@@ -15,7 +15,7 @@ import { createAvioGlobalPartFromTemplate, createEmptyAvioSiteManifest, validate
 import { createEmptyAvioPageDocument, validateAvioPageDocument } from './document';
 import type { AvioAsset, AvioNode, AvioPageDocument, AvioResponsiveStyles, AvioSiteManifest, AvioSiteTheme, AvioStyleProperty, JsonValue } from './types';
 import { filterAvioAssets, isAvioAssetInUse, validateAvioAsset, validateAvioAssetFile } from './assets';
-import { AVIO_SITE_THEME_PRESETS, applyAvioSiteThemePreset, mergeAvioSiteTheme, validateAvioSiteTheme } from './theme';
+import { AVIO_SITE_THEME_PRESETS, DEFAULT_AVIO_SITE_THEME, applyAvioSiteThemePreset, isSafeAvioThemeTokenKey, mergeAvioSiteTheme, validateAvioSiteTheme } from './theme';
 import { applyAvioStylePreset, createAvioStylePreset, getAvioBuiltInStylePresets, readAvioStylePresets } from './stylePresets';
 import { analyzeAvioAccessibility, analyzeAvioDesign, analyzeAvioPerformance } from './diagnostics';
 import { cloneAvioSavedSection, createAvioSavedSection, createAvioSavedSectionPreviewDocument, readAvioSavedSections, type AvioSavedSection } from './reusableSections';
@@ -37,6 +37,22 @@ import './native-editor.css';
 type NativePanel = 'add' | 'layers' | 'pages' | 'history' | 'site' | 'templates' | 'assets' | 'design' | 'settings' | 'accessibility' | 'assistant' | 'performance';
 type NativeViewport = 'desktop' | 'tablet' | 'mobile';
 type InspectorTab = 'content' | 'layout' | 'style' | 'advanced';
+type ThemeTokenGroup = 'colors' | 'typography' | 'spacing' | 'radii' | 'shadows' | 'backgrounds' | 'effects' | 'contentWidths';
+const THEME_TOKEN_GROUPS: Array<{ id: ThemeTokenGroup; label: string }> = [
+  { id: 'colors', label: 'Brand colours' },
+  { id: 'typography', label: 'Typography' },
+  { id: 'spacing', label: 'Spacing' },
+  { id: 'radii', label: 'Corner radius' },
+  { id: 'shadows', label: 'Shadows' },
+  { id: 'backgrounds', label: 'Backgrounds' },
+  { id: 'effects', label: 'Visual effects' },
+  { id: 'contentWidths', label: 'Content widths' },
+];
+const normalizeThemeTokenKey = (label: string) => {
+  const words = label.trim().split(/[^A-Za-z0-9]+/).filter(Boolean);
+  if (!words.length) return '';
+  return words[0].toLowerCase() + words.slice(1).map((word) => word[0].toUpperCase() + word.slice(1)).join('');
+};
 type TemplatePreviewState = { kind: TemplateLivePreviewKind; templateId: string; title: string; description: string; actionLabel: string; actionType: 'page' | 'website' | 'template' };
 const EMPTY_ASSETS: AvioAsset[] = [];
 const EMPTY_PAGES: AvioNativePageOption[] = [];
@@ -474,6 +490,10 @@ export function AvioNativeEditor({
   const [savedComponentPreview, setSavedComponentPreview] = React.useState<AvioSavedComponent | null>(null);
   const [templatePreviewViewport, setTemplatePreviewViewport] = React.useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [activeThemePreset, setActiveThemePreset] = React.useState<'custom' | 'balanced' | 'minimal' | 'bold' | 'dark' | 'warm'>('custom');
+  const [newThemeTokenGroup, setNewThemeTokenGroup] = React.useState<ThemeTokenGroup>('colors');
+  const [newThemeTokenName, setNewThemeTokenName] = React.useState('');
+  const [newThemeTokenValue, setNewThemeTokenValue] = React.useState('');
+  const [newThemeTokenError, setNewThemeTokenError] = React.useState('');
   const [inlineEdit, setInlineEdit] = React.useState<{ nodeId: string; property: string; value: string } | null>(null);
   const [draggingComponentType, setDraggingComponentType] = React.useState<string | null>(null);
   const [assetLibrary, setAssetLibrary] = React.useState<AvioAsset[]>(assets);
