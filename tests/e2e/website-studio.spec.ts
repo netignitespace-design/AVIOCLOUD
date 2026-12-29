@@ -1904,3 +1904,18 @@ test('quick start guides new users to the Layers workspace without requiring dra
   await quickStart.getByRole('button', { name: '3. Arrange layers' }).click();
   await expect(page.getByRole('heading', { name: 'Layers', exact: true })).toBeVisible();
 });
+
+
+test('saves dirty page changes before exiting Website Studio', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
+
+  const saveRequest = page.waitForRequest((request) =>
+    request.url().includes('/website-builder/pages/') && request.method() === 'PUT'
+  );
+  await page.getByRole('button', { name: 'Exit Website Studio' }).click();
+  await saveRequest;
+  await expect(page).toHaveURL(/\/portal\/website(?:\?|$)/);
+});
