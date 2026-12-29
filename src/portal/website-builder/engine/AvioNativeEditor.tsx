@@ -2888,6 +2888,42 @@ export function AvioNativeEditor({
                   <h3>Shadows</h3>
                   {Object.entries(theme.shadows ?? {}).map(([key, value]) => <label className="avio-native-field" key={key}><span>{key[0].toUpperCase() + key.slice(1) + ' shadow'}</span><input value={String(value)} onChange={(event) => updateThemeToken('shadows', key, event.target.value)} spellCheck={false} /></label>)}
                 </div>
+                <div className="avio-native-design-group">
+                  <h3>Custom design variables</h3>
+                  <p className="avio-native-field-help">Create reusable tokens for this website. They appear in matching Inspector token pickers.</p>
+                  <div className="avio-native-custom-token-form">
+                    <label className="avio-native-field">
+                      <span>Variable type</span>
+                      <select aria-label="New variable type" value={newThemeTokenGroup} onChange={(event) => { setNewThemeTokenGroup(event.target.value as ThemeTokenGroup); setNewThemeTokenError(''); }}>
+                        {THEME_TOKEN_GROUPS.map((group) => <option key={group.id} value={group.id}>{group.label}</option>)}
+                      </select>
+                    </label>
+                    <label className="avio-native-field">
+                      <span>Variable name</span>
+                      <input aria-label="New variable name" value={newThemeTokenName} onChange={(event) => { setNewThemeTokenName(event.target.value); setNewThemeTokenError(''); }} maxLength={48} placeholder="Brand highlight" />
+                    </label>
+                    <label className="avio-native-field">
+                      <span>Variable value</span>
+                      <input aria-label="New variable value" value={newThemeTokenValue} onChange={(event) => { setNewThemeTokenValue(event.target.value); setNewThemeTokenError(''); }} maxLength={256} placeholder={newThemeTokenGroup === 'colors' ? '#e65a25' : newThemeTokenGroup === 'typography' ? 'Inter, sans-serif' : newThemeTokenGroup === 'shadows' ? '0 8px 24px rgba(0,0,0,.12)' : '24px'} spellCheck={false} />
+                    </label>
+                    <button type="button" className="avio-native-custom-token-add" onClick={addCustomThemeToken} disabled={!newThemeTokenName.trim() || !newThemeTokenValue.trim()}>Add variable</button>
+                  </div>
+                  {newThemeTokenError && <p className="avio-native-custom-token-error" role="alert">{newThemeTokenError}</p>}
+                  <div className="avio-native-custom-token-list">
+                    {customThemeTokens.length > 0 ? customThemeTokens.map((token) => (
+                      <div className="avio-native-custom-token-row" key={token.group + ':' + token.key}>
+                        <div className="avio-native-custom-token-name">
+                          <strong>{token.key.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase())}</strong>
+                          <small>{token.groupLabel}</small>
+                        </div>
+                        {token.group === 'colors'
+                          ? <ColorControl label={'Value for ' + token.key} value={String(token.value)} onChange={(value) => updateThemeToken(token.group, token.key, value)} />
+                          : <label className="avio-native-field"><span>Value</span><input aria-label={'Value for ' + token.key} value={String(token.value)} onChange={(event) => updateThemeToken(token.group, token.key, event.target.value)} spellCheck={false} /></label>}
+                      </div>
+                    )) : <p className="avio-native-field-help">No custom variables yet. Add one above to make it available across the site.</p>}
+                  </div>
+                  <small className="avio-native-field-help">Variables can be edited, but removal is withheld until site-wide usage tracking can protect references on every page.</small>
+                </div>
 
                 </>
               ) : (
