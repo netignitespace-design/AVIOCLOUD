@@ -2661,6 +2661,29 @@ export function AvioNativeEditor({
               <label className="avio-native-field"><span>Layer name</span><input value={selectedNode.meta?.label ?? ''} onChange={(event) => commit({ type: 'set-meta', nodeId: selectedNode.id, patch: { label: event.target.value } }, 'Rename layer', selectedNode.id + ':meta:label')} /></label>
               {inspectorTab === 'content' && (
               <>
+{selectedNode.type === 'Column' && (
+                <section className="avio-native-column-content-actions" aria-label="Add content to this column">
+                  <strong>Add content to this column</strong>
+                  <p className="avio-native-field-help">Start with a block. It will be placed inside this column.</p>
+                  <div className="avio-native-inspector-actions">
+                    {[
+                      ['Heading', 'Add heading to this column'],
+                      ['RichText', 'Add text to this column'],
+                      ['Button', 'Add button to this column'],
+                      ['Image', 'Add image to this column'],
+                    ].map(([type, label]) => (
+                      <button key={type} type="button" aria-label={label} disabled={saving || Boolean(selectedNode.meta?.locked)}
+                        onClick={() => handleInsertComponent(type, selectedNode.id, 'inside')}>
+                        ＋ {type === 'RichText' ? 'Text' : type}
+                      </button>
+                    ))}
+                  </div>
+                  <button type="button" className="avio-native-add-layout-button" disabled={saving || Boolean(selectedNode.meta?.locked)}
+                    onClick={() => openAddPanelForNode(selectedNode.id)}>
+                    Browse all content blocks
+                  </button>
+                </section>
+              )}
 {(selectedNode.type === 'Section' || selectedNode.type === 'Container') && (
                 <label className="avio-native-field"><span>HTML anchor ID</span><input aria-label="HTML anchor ID" value={String(selectedNode.props.anchorId ?? '')} onChange={(event) => updateProp('anchorId', event.target.value)} placeholder="contact" maxLength={64} /></label>
               )}
