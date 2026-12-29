@@ -1212,6 +1212,21 @@ test('saves and reuses sections across pages and exposes the complete global des
   await savedCard.getByRole('button', { name: 'Add section' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-section')).toHaveCount(before + 1);
 
+  await openStudioTool(page, 'Start & templates');
+  await page.getByRole('button', { name: 'My components', exact: true }).click();
+  await page.getByLabel('Saved component name').fill('Reusable hero component');
+  await page.getByRole('button', { name: 'Save selected element' }).click();
+  const componentCard = page.locator('.avio-native-saved-component-card').filter({ hasText: 'Reusable hero component' });
+  await expect(componentCard).toBeVisible();
+  const sectionsBeforeComponentPreview = await page.locator('.avio-native-canvas-scroll .avio-native-section').count();
+  await componentCard.getByRole('button', { name: 'Preview' }).click();
+  const componentPreview = page.getByRole('dialog', { name: 'Reusable hero component' });
+  await expect(componentPreview).toBeVisible();
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-section')).toHaveCount(sectionsBeforeComponentPreview);
+  await componentPreview.getByRole('button', { name: 'Keep browsing' }).click();
+  await componentCard.getByRole('button', { name: 'Insert' }).click();
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-section')).toHaveCount(sectionsBeforeComponentPreview + 1);
+
   await openStudioTool(page, 'Site design');
   await expect(page.getByRole('textbox', { name: 'Card radius' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Card shadow' })).toBeVisible();
