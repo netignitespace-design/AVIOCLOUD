@@ -1615,3 +1615,33 @@ test('row column layouts can be changed directly without losing their columns', 
   await expect(row).toHaveCSS('display', 'flex');
   await expect(row.locator('.avio-native-column')).toHaveCount(3);
 });
+
+
+test('selected empty columns offer direct content insertion and a full block browser', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  const section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
+  await expect(section).toBeVisible();
+  await section.click();
+  await page.getByRole('tab', { name: 'Content' }).click();
+  await page.getByRole('button', { name: /Add row and columns/ }).click();
+  await page.getByRole('button', { name: 'Two equal columns' }).click();
+
+  const row = page.locator('.avio-native-canvas-scroll .avio-native-row').last();
+  const column = row.locator('.avio-native-column').first();
+  await expect(column).toBeVisible();
+  await column.click();
+  await page.getByRole('tab', { name: 'Content' }).click();
+
+  const columnActions = page.getByRole('region', { name: 'Add content to this column' });
+  await expect(columnActions).toBeVisible();
+  await columnActions.getByRole('button', { name: 'Add heading to this column' }).click();
+  await expect(column.locator('[data-avio-inline-prop="text"]')).toContainText('Your heading');
+
+  await column.click();
+  await page.getByRole('tab', { name: 'Content' }).click();
+  await columnActions.getByRole('button', { name: 'Browse all content blocks' }).click();
+  await expect(page.getByRole('heading', { name: 'Add anything' })).toBeVisible();
+  await expect(page.getByLabel('Search blocks')).toBeVisible();
+});
