@@ -291,6 +291,8 @@ function NodeTree({
   onMoveNode,
   onMoveNodeBy,
   protectedNodeId,
+  siblingIndex = -1,
+  siblingCount = 0,
   depth = 0,
 }: {
   nodeId: string;
@@ -304,19 +306,19 @@ function NodeTree({
   onMoveNode: (sourceId: string, targetId: string, position: 'inside' | 'before' | 'after') => void;
   onMoveNodeBy: (nodeId: string, direction: -1 | 1) => void;
   protectedNodeId?: string;
+  siblingIndex?: number;
+  siblingCount?: number;
   depth?: number;
 }) {
   const node = document.nodes[nodeId];
   if (!node) return null;
   const definition = getAvioComponent(node.type);
-  const childIds = Object.values(node.slots).flat();
+  const childEntries = Object.values(node.slots).flatMap((ids) => ids.map((childId, index) => ({ childId, index, count: ids.length })));
+  const childIds = childEntries.map((entry) => entry.childId);
   const hasChildren = childIds.length > 0;
   const collapsed = collapsedIds.has(nodeId);
   const layerName = node.meta?.label || definition?.label || node.type;
-  const parentNode = Object.values(document.nodes).find((candidate) => Object.values(candidate.slots).some((ids) => ids.includes(nodeId)));
-  const siblingIds = parentNode ? Object.values(parentNode.slots).find((ids) => ids.includes(nodeId)) ?? [] : [];
-  const siblingIndex = siblingIds.indexOf(nodeId);
-  const canMoveLayer = node.type !== 'PageRoot' && nodeId !== protectedNodeId && !node.meta?.locked && siblingIds.length > 1 && siblingIndex >= 0;
+  const canMoveLayer = node.type !== 'PageRoot' && nodeId !== protectedNodeId && !node.meta?.locked && siblingCount > 1 && siblingIndex >= 0;
   const [dragOver, setDragOver] = React.useState(false);
   const handleLayerDrop = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -380,7 +382,7 @@ function NodeTree({
           </span>
         )}
       </div>
-      {!collapsed && childIds.map((childId) => <NodeTree key={childId} nodeId={childId} document={document} selectedId={selectedId} onSelect={onSelect} onToggleHidden={onToggleHidden} onToggleLocked={onToggleLocked} collapsedIds={collapsedIds} onToggleCollapsed={onToggleCollapsed} onMoveNode={onMoveNode} onMoveNodeBy={onMoveNodeBy} protectedNodeId={protectedNodeId} depth={depth + 1} />)}
+      {!collapsed && childEntries.map(({ childId, index, count }) => <NodeTree key={childId} nodeId={childId} document={document} selectedId={selectedId} onSelect={onSelect} onToggleHidden={onToggleHidden} onToggleLocked={onToggleLocked} collapsedIds={collapsedIds} onToggleCollapsed={onToggleCollapsed} onMoveNode={onMoveNode} onMoveNodeBy={onMoveNodeBy} protectedNodeId={protectedNodeId} siblingIndex={index} siblingCount={count} depth={depth + 1} />)}
     </div>
   );
 }
