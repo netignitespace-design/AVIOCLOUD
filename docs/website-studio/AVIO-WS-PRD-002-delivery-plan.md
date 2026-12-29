@@ -38,7 +38,7 @@ Status: implemented in PR #175; Vercel preview build passed. Playwright executio
 Acceptance: typecheck/build passes; autosave and conflict Playwright scenarios pass; no repeated writes after idle.
 
 ### Phase 2 — Workspace information architecture
-Status: next.
+Status: audited; implementation in progress.
 - Keep the canvas central and make the active website/page context unambiguous.
 - Consolidate Add, Layers, Pages and Library into predictable, collapsible navigation.
 - Keep the Inspector contextual to the selected node, with Content, Design/Layout and Advanced progressively disclosed.
@@ -57,10 +57,11 @@ Status: partially started in PR #175 (keyboard reorder discoverability and regre
 Acceptance: canvas and Layers operations produce the same document result; keyboard/touch alternatives work; undo/redo restores exact structure.
 
 ### Phase 4 — Responsive editing
-Status: planned.
+Status: partially implemented; responsive override reset and visibility controls in progress.
 - Treat desktop, tablet and mobile as explicit editing contexts.
 - Show which values are inherited and which are overridden at each breakpoint.
 - Make visibility, order, spacing, typography, grid/flex and image focal point controls consistent.
+- Show the number of explicit overrides at the active breakpoint and allow all overrides for that device to be reset in one undoable command.
 - Provide accurate viewport previews without mutating saved content.
 Acceptance: breakpoint-specific changes persist, do not leak into other breakpoints and render consistently in preview and published HTML.
 
