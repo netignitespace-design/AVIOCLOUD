@@ -454,6 +454,7 @@ export function AvioNativeEditor({
   const [assetLibrary, setAssetLibrary] = React.useState<AvioAsset[]>(assets);
   const [assetSearch, setAssetSearch] = React.useState('');
   const [assetAltFilter, setAssetAltFilter] = React.useState<'all' | 'missing' | 'complete'>('all');
+  const [assetSort, setAssetSort] = React.useState<'name' | 'largest' | 'smallest'>('name');
   const [uploadAltText, setUploadAltText] = React.useState('');
   const [editingAssetId, setEditingAssetId] = React.useState<string | null>(null);
   const [editingAssetAlt, setEditingAssetAlt] = React.useState('');
@@ -2392,6 +2393,11 @@ export function AvioNativeEditor({
                     <option value="missing">Missing alt text</option>
                     <option value="complete">Has alt text</option>
                   </select>
+                  <select value={assetSort} onChange={(event) => setAssetSort(event.target.value as 'name' | 'largest' | 'smallest')} aria-label="Sort media assets">
+                    <option value="name">Name A–Z</option>
+                    <option value="largest">Largest first</option>
+                    <option value="smallest">Smallest first</option>
+                  </select>
                   <button type="button" onClick={() => assetInputRef.current?.click()} disabled={!onUploadAsset || uploadingAsset}>{uploadingAsset ? 'Uploading…' : 'Upload'}</button>
                   <input ref={assetInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" hidden onChange={(event) => { void uploadAsset(event.target.files?.[0]); event.currentTarget.value = ''; }} />
                 </div>
@@ -2399,7 +2405,7 @@ export function AvioNativeEditor({
                   {assetLibrary.length} {assetLibrary.length === 1 ? 'image' : 'images'} · {assetLibrary.filter((asset) => !asset.altText?.trim()).length} missing alternative text
                 </p>
                 <div className="avio-native-asset-grid">
-                  {filterAvioAssets(assetLibrary, assetSearch, assetAltFilter).map((asset) => (
+                  {filterAvioAssets(assetLibrary, assetSearch, assetAltFilter).slice().sort((left, right) => assetSort === 'largest' ? right.sizeBytes - left.sizeBytes : assetSort === 'smallest' ? left.sizeBytes - right.sizeBytes : left.fileName.localeCompare(right.fileName)).map((asset) => (
                     <article key={asset.id} className="avio-native-asset-card">
                       <button
                         type="button"
