@@ -102,6 +102,7 @@ const CSS_PROPERTY_NAMES: Record<AvioStyleProperty, string> = {
   borderRight: 'border-right',
   borderRadius: 'border-radius',
   boxShadow: 'box-shadow',
+  backdropFilter: 'backdrop-filter',
   overflow: 'overflow',
   aspectRatio: 'aspect-ratio',
   objectFit: 'object-fit',
