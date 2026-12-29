@@ -3834,3 +3834,14 @@ Source implementation and preview only. PR #173 remains draft and unmerged. No p
 - Complete full accessibility, keyboard, responsive, performance and large-document review.
 - Execute the Website Studio regression suite, production build and Playwright browser tests on the exact PR head when CI capacity is available; obtain authenticated owner preview acceptance.
 - Preserve the release boundary: preview-only until exact-head validation and separate owner production approval.
+
+
+### WEB-09 exact-head build checkpoint — 29 December 2026
+
+- A Vercel preview was created for branch feat/website-studio-redesign-library-system-2026-12-29 at exact source head 4b1dbe84789bb214652e2fef5618b3c325add0fc.
+- Preview deployment dpl_FbQExnn6K3K9Bumb3b7t8QGPSKx8 reached READY: https://aviocloud-24icna1my-netignitespace-designs-projects.vercel.app/portal/website/studio.
+- Standard build command tsc --noEmit && vite build passed on that exact head; Vite transformed 2,253 modules and completed the production build.
+- The immediately preceding preview exposed TS2367 in the new My components filter. The redundant comparison was removed because the enclosing branch already excludes components mode; the subsequent exact-head TypeScript/build passed.
+- This is a preview build only. The URL is subject to Vercel SSO. No authenticated browser acceptance or Playwright run is confirmed. GitHub Actions minutes remain exhausted until 1 January 2027.
+- Latest PR #173 head is 4b1dbe84789bb214652e2fef5618b3c325add0fc; PR remains open/draft and stacked on #172. No merge or production deployment occurred.
+- No database/schema/data/RLS/grants/Auth/Storage, DNS, provider settings, payments, customer emails, secrets or Vercel project settings were changed.
