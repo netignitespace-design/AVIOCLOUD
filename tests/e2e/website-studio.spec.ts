@@ -1525,8 +1525,16 @@ test('responsive visibility and image focal-point controls save per breakpoint',
   await page.locator('.avio-native-add-groups button').filter({ hasText: /^Image/ }).click();
 
   await page.getByLabel('Image URL').fill('https://example.com/avio-test-image.jpg');
+  await page.getByLabel('Alternative text').fill('A modern workspace with natural light');
+  await page.getByLabel('Caption').fill('A workspace designed for focus');
+  await page.getByLabel('Image link').fill('https://example.com/workspaces');
+  await page.getByLabel('Open image link').selectOption('_blank');
   const image = page.locator('.avio-native-canvas-scroll .avio-native-image').last();
   await expect(image).toBeVisible();
+  await expect(image).toHaveAttribute('alt', 'A modern workspace with natural light');
+  await expect(page.locator('.avio-native-image-figure figcaption')).toHaveText('A workspace designed for focus');
+  await expect(image.locator('xpath=..')).toHaveAttribute('target', '_blank');
+  await expect(image.locator('xpath=..')).toHaveAttribute('rel', 'noopener noreferrer');
   await page.getByRole('tab', { name: 'Style' }).click();
   await expect(page.getByRole('group', { name: 'Image fit' })).toBeVisible();
   await page.getByRole('group', { name: 'Focal point' }).getByRole('button', { name: 'Top right' }).click();
@@ -1545,4 +1553,7 @@ test('responsive visibility and image focal-point controls save per breakpoint',
   expect(nodeId).toBeTruthy();
   expect(saved?.body?.data?.nodes?.[nodeId!]?.styles?.mobile?.display).toBe('none');
   expect(saved?.body?.data?.nodes?.[nodeId!]?.styles?.base?.objectPosition).toBe('right top');
+  expect(saved?.body?.data?.nodes?.[nodeId!]?.props?.alt).toBe('A modern workspace with natural light');
+  expect(saved?.body?.data?.nodes?.[nodeId!]?.props?.caption).toBe('A workspace designed for focus');
+  expect(saved?.body?.data?.nodes?.[nodeId!]?.props?.target).toBe('_blank');
 });
