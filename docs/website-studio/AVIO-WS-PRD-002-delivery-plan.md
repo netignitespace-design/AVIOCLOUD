@@ -1,0 +1,114 @@
+# AVIO Website Studio — PRD-002 Delivery Plan
+
+Status: approved for implementation
+Production policy: preview-only until the user explicitly approves a production release.
+Current delivery branch: `feat/website-studio-autosave-stability-2026-12-30`
+Current delivery PR: #175 (stacked on #173)
+
+## Product objective
+
+Let a non-technical client create, arrange, style, preview and maintain a professional multi-page website without needing to understand code or CSS. Use Divi's strongest workflow principles—direct canvas editing, hierarchy navigation, responsive controls, reusable design decisions, template previews and undoable actions—without copying Divi's dense power-user interface.
+
+## Architecture decisions
+
+- Preserve the AVIO-native document model, component registry, renderer, validation, command history and publishing pipeline.
+- Do not replace the editor with WordPress, Divi, Puck or a third-party hosted builder.
+- Keep the page document and site manifest backward-compatible while schema-v1 documents are in active use. Any future schema extension must include migration, validation, import/export and published-output tests.
+- Extend the existing AVIO theme/CSS-variable system. Do not create a second competing token source.
+- Keep site-scoped data isolated. A client may own multiple websites; all editor routes, libraries, media and saves must remain scoped to the selected website.
+- Keep autosave recoverable and revision-aware. No continuous save loop, no duplicate requests, no silent conflict overwrite.
+- Do not add infrastructure upgrades or production migrations as a shortcut.
+
+## Delivery phases
+
+### Phase 0 — Source and workflow audit
+Status: completed.
+- Inspect the current editor, data model, renderer, autosave, templates, reusable components, tests and deployment state.
+- Separate real architecture gaps from existing capabilities.
+- Establish baseline build and regression gates.
+
+### Phase 1 — Persistence and document safety
+Status: implementation in PR #175; preview build verification in progress.
+- Stabilise save-handler identity so parent renders do not continually restart the autosave debounce.
+- Preserve the latest save callback without stale closures.
+- Keep dirty state true when a newer edit arrives during an in-flight save.
+- Verify one edit produces one write and then stays idle.
+- Verify edits during a save queue exactly one follow-up write.
+- Preserve revision-conflict handling, local recovery and explicit save failure states.
+Acceptance: typecheck/build passes; autosave and conflict Playwright scenarios pass; no repeated writes after idle.
+
+### Phase 2 — Workspace information architecture
+Status: planned.
+- Keep the canvas central and make the active website/page context unambiguous.
+- Consolidate Add, Layers, Pages and Library into predictable, collapsible navigation.
+- Keep the Inspector contextual to the selected node, with Content, Design/Layout and Advanced progressively disclosed.
+- Keep preview, responsive viewport, undo/redo, save status and publish actions in a stable top toolbar.
+- Support multiple websites without losing the current site's identity or dirty-state protection.
+Acceptance: users can find and complete the five common tasks—open a page, add a section, edit content, change layout, preview—without navigating unrelated admin areas.
+
+### Phase 3 — Canvas and layout manipulation
+Status: planned.
+- Make selection boundaries, insertion positions and drop targets explicit.
+- Support safe sibling reordering and nesting with clear compatibility feedback.
+- Improve touch and keyboard alternatives to HTML drag-and-drop.
+- Make column/grid resizing predictable and reversible.
+- Ensure every layout action is an undoable document command.
+- Prevent invalid parent/child combinations, cycles and moves of protected roots.
+Acceptance: canvas and Layers operations produce the same document result; keyboard/touch alternatives work; undo/redo restores exact structure.
+
+### Phase 4 — Responsive editing
+Status: planned.
+- Treat desktop, tablet and mobile as explicit editing contexts.
+- Show which values are inherited and which are overridden at each breakpoint.
+- Make visibility, order, spacing, typography, grid/flex and image focal point controls consistent.
+- Provide accurate viewport previews without mutating saved content.
+Acceptance: breakpoint-specific changes persist, do not leak into other breakpoints and render consistently in preview and published HTML.
+
+### Phase 5 — Design system
+Status: planned; existing theme tokens and CSS variables are retained as the foundation.
+- Improve named colour, typography, spacing, radius, shadow, background and content-width token management.
+- Add safe token selection to relevant Inspector fields.
+- Allow reusable presets to reference tokens rather than copying raw values.
+- Add clear global-vs-local scope indicators and safe global updates.
+- Validate all stored values and reject unsafe CSS.
+Acceptance: changing a global token updates all intended references; local overrides remain intact; published output receives the same resolved values.
+
+### Phase 6 — Templates and reusable components
+Status: partially implemented in PR #173; further validation and refinement planned.
+- Keep both full-page and section libraries.
+- Preserve live preview before insertion.
+- Make categories, search, favourites and recently used items useful without clutter.
+- Improve saved component editing, slots and compatibility rules.
+- Decide linked-instance behaviour only after defining safe update/conflict semantics; never imply that independent copies are linked.
+Acceptance: insertions are independent unless explicitly linked; previews do not mutate the document; library removal does not delete placed instances.
+
+### Phase 7 — Guided onboarding and finishing quality
+Status: planned.
+- Improve first-run guidance and contextual explanations.
+- Use plain-language labels and hide advanced controls until requested.
+- Improve empty states, loading/error states, save status, accessibility and mobile panel behaviour.
+- Add practical guardrails before destructive actions.
+Acceptance: a first-time user can build and preview a multi-section page without needing technical support.
+
+### Phase 8 — Release validation
+Status: planned.
+- Run unit, contract, renderer, export, website-builder and Playwright suites.
+- Verify preview login, multi-site isolation, page creation/switching, media, autosave, revision conflicts, responsive changes, templates and publish preview.
+- Review console/runtime errors and deployment logs.
+- Keep production unchanged until a separate explicit release approval.
+
+## Known baseline observations
+
+- The editor component is large and should be decomposed incrementally, not rewritten in one risky change.
+- HTML drag-and-drop is used in the Layers and Add flows. Some other layout controls already have pointer and keyboard support; touch coverage needs explicit testing.
+- Theme groups and generated CSS variables already exist. The missing work is a better custom-token workflow and consistent token references, not inventing a new theme engine.
+- Saved reusable components currently clone node trees with new IDs. They are independent copies, not synchronised linked instances.
+- Forty-three Playwright scenarios are committed on the baseline branch. Their existence is not evidence that they have executed successfully against the current head.
+
+## Release gates
+
+1. No PR is merged based only on a successful Vercel build.
+2. No production deployment is performed without explicit approval.
+3. No database migration or destructive data operation is introduced without a reviewed migration and rollback plan.
+4. Any failed build is treated as a blocker and fixed before further feature work is stacked on top.
+5. Each phase must include tests for its failure cases, not only its happy path.
