@@ -2455,7 +2455,7 @@ export function AvioNativeEditor({
                 {startMode !== 'components' && (
                   <div className="avio-native-template-filters" aria-label="Filter template library">
                     <label><span>Category</span><select value={templateCategoryFilter} onChange={(event) => setTemplateCategoryFilter(event.target.value)} aria-label="Filter templates by category">
-                      {(startMode === 'components' ? [] : AVIO_TEMPLATE_CATEGORY_OPTIONS[startMode]).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                      {AVIO_TEMPLATE_CATEGORY_OPTIONS[startMode].map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                     </select></label>
                     <label><span>Style</span><select value={templateStyleFilter} onChange={(event) => setTemplateStyleFilter(event.target.value)} aria-label="Filter templates by style">
                       {AVIO_TEMPLATE_STYLE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
