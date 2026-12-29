@@ -2297,10 +2297,10 @@ export function AvioNativeEditor({
               <>
                 <p className="avio-native-panel-copy">Choose how you want to start. Name a page, import a complete page, build a full website, or add sections one at a time.</p>
                 <div className="avio-native-start-mode-tabs" role="group" aria-label="Choose a starting point">
-                  <button type="button" className={startMode === 'page' ? 'is-active' : ''} aria-pressed={startMode === 'page'} onClick={() => { setStartMode('page'); setTemplateSearch(''); }}><Sparkles size={15} /><span>Page</span></button>
-                  <button type="button" className={startMode === 'website' ? 'is-active' : ''} aria-pressed={startMode === 'website'} disabled={!siteManifestEnabled || !onApplySiteStarter} onClick={() => { setStartMode('website'); setTemplateSearch(''); }}><Globe2 size={15} /><span>Full website</span></button>
-                  <button type="button" className={startMode === 'sections' ? 'is-active' : ''} aria-pressed={startMode === 'sections'} onClick={() => { setStartMode('sections'); setTemplateCategory('section'); setTemplateSearch(''); }}><Blocks size={15} /><span>Sections</span></button>
-                  <button type="button" className={startMode === 'siteParts' ? 'is-active' : ''} aria-pressed={startMode === 'siteParts'} disabled={!siteManifestEnabled} onClick={() => { setStartMode('siteParts'); setTemplateCategory(sitePartKind); setTemplateSearch(''); }}><PanelsTopLeft size={15} /><span>Header & footer</span></button>
+                  <button type="button" className={startMode === 'page' ? 'is-active' : ''} aria-pressed={startMode === 'page'} onClick={() => { setStartMode('page'); setTemplateSearch(''); setTemplateCategoryFilter('all'); setTemplateStyleFilter('all'); }}><Sparkles size={15} /><span>Page</span></button>
+                  <button type="button" className={startMode === 'website' ? 'is-active' : ''} aria-pressed={startMode === 'website'} disabled={!siteManifestEnabled || !onApplySiteStarter} onClick={() => { setStartMode('website'); setTemplateSearch(''); setTemplateCategoryFilter('all'); setTemplateStyleFilter('all'); }}><Globe2 size={15} /><span>Full website</span></button>
+                  <button type="button" className={startMode === 'sections' ? 'is-active' : ''} aria-pressed={startMode === 'sections'} onClick={() => { setStartMode('sections'); setTemplateCategory('section'); setTemplateSearch(''); setTemplateCategoryFilter('all'); setTemplateStyleFilter('all'); }}><Blocks size={15} /><span>Sections</span></button>
+                  <button type="button" className={startMode === 'siteParts' ? 'is-active' : ''} aria-pressed={startMode === 'siteParts'} disabled={!siteManifestEnabled} onClick={() => { setStartMode('siteParts'); setTemplateCategory(sitePartKind); setTemplateSearch(''); setTemplateCategoryFilter('all'); setTemplateStyleFilter('all'); }}><PanelsTopLeft size={15} /><span>Header & footer</span></button>
                 </div>
                 <label className="avio-native-template-search">
                   <span>{startMode === 'page' ? 'Find a page layout' : startMode === 'website' ? 'Find a website starter' : startMode === 'sections' ? 'Find a section' : 'Find a header or footer'}</span>
@@ -2411,7 +2411,7 @@ export function AvioNativeEditor({
                     )}
                     {startMode === 'siteParts' && (
                       <div className="avio-native-template-tabs">
-                        {(['header', 'footer'] as const).map((category) => <button key={category} type="button" className={templateCategory === category ? 'is-active' : ''} onClick={() => { setTemplateCategory(category); setSitePartKind(category); }}>{category === 'header' ? 'Headers' : 'Footers'}</button>)}
+                        {(['header', 'footer'] as const).map((category) => <button key={category} type="button" className={templateCategory === category ? 'is-active' : ''} onClick={() => { setTemplateCategory(category); setSitePartKind(category); setTemplateCategoryFilter(category); }}>{category === 'header' ? 'Headers' : 'Footers'}</button>)}
                       </div>
                     )}
                     <p className="avio-native-panel-copy">{startMode === 'sections' ? 'Drag a section directly onto the canvas, or click Add section. You can edit every element after insertion.' : 'Choose a shared site-wide header or footer. It will appear across the pages that use the global site parts.'}</p>
