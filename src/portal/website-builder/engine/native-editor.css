@@ -4484,3 +4484,34 @@ html.light .avio-native-section-template-grid > button {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+
+/* Safe, opt-in entrance motion. All motion is disabled for reduced-motion users. */
+@keyframes avio-motion-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes avio-motion-fade-up {
+  from { opacity: 0; transform: translate3d(0, 22px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes avio-motion-slide-up {
+  from { opacity: 0; transform: translate3d(0, 34px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes avio-motion-scale-in {
+  from { opacity: 0; transform: scale(.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+[data-avio-motion="fade-in"] { animation: avio-motion-fade-in .55s ease both; }
+[data-avio-motion="fade-up"] { animation: avio-motion-fade-up .65s cubic-bezier(.2,.7,.2,1) both; }
+[data-avio-motion="slide-up"] { animation: avio-motion-slide-up .7s cubic-bezier(.2,.7,.2,1) both; }
+[data-avio-motion="scale-in"] { animation: avio-motion-scale-in .5s cubic-bezier(.2,.7,.2,1) both; }
+@media (prefers-reduced-motion: reduce) {
+  [data-avio-motion] { animation: none !important; }
+}
+.avio-native-motion-controls {
+  margin-top: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--avio-studio-border, rgba(148, 163, 184, .2));
+}
