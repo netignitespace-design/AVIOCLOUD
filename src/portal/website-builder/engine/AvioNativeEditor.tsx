@@ -15,7 +15,7 @@ import { createAvioGlobalPartFromTemplate, createEmptyAvioSiteManifest, validate
 import { createEmptyAvioPageDocument, validateAvioPageDocument } from './document';
 import type { AvioAsset, AvioNode, AvioPageDocument, AvioResponsiveStyles, AvioSiteManifest, AvioSiteTheme, AvioStyleProperty, JsonValue } from './types';
 import { filterAvioAssets, isAvioAssetInUse, validateAvioAsset, validateAvioAssetFile } from './assets';
-import { mergeAvioSiteTheme, validateAvioSiteTheme } from './theme';
+import { AVIO_SITE_THEME_PRESETS, applyAvioSiteThemePreset, mergeAvioSiteTheme, validateAvioSiteTheme } from './theme';
 import { applyAvioStylePreset, createAvioStylePreset, readAvioStylePresets } from './stylePresets';
 import { analyzeAvioAccessibility, analyzeAvioDesign, analyzeAvioPerformance } from './diagnostics';
 import { cloneAvioSavedSection, createAvioSavedSection, readAvioSavedSections } from './reusableSections';
@@ -454,6 +454,7 @@ export function AvioNativeEditor({
   const [templateCategoryFilter, setTemplateCategoryFilter] = React.useState('all');
   const [templateStyleFilter, setTemplateStyleFilter] = React.useState('all');
   const [templatePreview, setTemplatePreview] = React.useState<TemplatePreviewState | null>(null);
+  const [activeThemePreset, setActiveThemePreset] = React.useState<'custom' | 'balanced' | 'minimal' | 'bold' | 'dark' | 'warm'>('custom');
   const [inlineEdit, setInlineEdit] = React.useState<{ nodeId: string; property: string; value: string } | null>(null);
   const [draggingComponentType, setDraggingComponentType] = React.useState<string | null>(null);
   const [assetLibrary, setAssetLibrary] = React.useState<AvioAsset[]>(assets);
@@ -1510,6 +1511,7 @@ export function AvioNativeEditor({
   };
 
   const updateThemeToken = (group: 'colors' | 'typography' | 'spacing' | 'radii' | 'shadows' | 'backgrounds' | 'effects' | 'contentWidths', key: string, value: string) => {
+    setActiveThemePreset('custom');
     setSiteManifest((currentSite) => {
       const current = currentSite.theme;
       const next = {
@@ -1526,6 +1528,24 @@ export function AvioNativeEditor({
       setStatus('Unsaved changes');
       return { ...currentSite, theme: next };
     });
+  };
+
+  const applyThemePreset = (presetId: 'balanced' | 'minimal' | 'bold' | 'dark' | 'warm') => {
+    setSiteManifest((currentSite) => {
+      try {
+        const next = { ...currentSite, theme: applyAvioSiteThemePreset(currentSite.theme, presetId) };
+        const validation = validateAvioSiteManifest(next);
+        if (!validation.valid) throw new Error(validation.issues.map((item) => item.message).join(' '));
+        setSaveError('');
+        setAutosavePaused(false);
+        setStatus('Unsaved changes');
+        return next;
+      } catch (error) {
+        setSaveError(error instanceof Error ? error.message : 'Unable to apply this design direction.');
+        return currentSite;
+      }
+    });
+    setActiveThemePreset(presetId);
   };
 
   const saveSelectedSection = () => {
@@ -2550,6 +2570,18 @@ export function AvioNativeEditor({
                 <>
 
                 <p className="avio-native-panel-copy">These design tokens apply across the site wherever components inherit the global theme.</p>
+                <div className="avio-native-design-group">
+                  <h3>Design direction</h3>
+                  <p className="avio-native-field-help">Start with a balanced foundation, then choose a stronger visual direction if the brand needs it.</p>
+                  <div className="avio-native-theme-preset-grid">
+                    {AVIO_SITE_THEME_PRESETS.map((preset) => <button type="button" key={preset.id} className={activeThemePreset === preset.id ? 'is-active' : ''} aria-pressed={activeThemePreset === preset.id} onClick={() => applyThemePreset(preset.id)}>
+                      <span className="avio-native-theme-preset-swatch" style={{ background: preset.preview }} />
+                      <strong>{preset.name}</strong>
+                      <small>{preset.description}</small>
+                    </button>)}
+                  </div>
+                  {activeThemePreset === 'custom' && <small className="avio-native-field-help">Custom design · manually edited tokens are preserved.</small>}
+                </div>
                 <div className="avio-native-design-group">
                   <h3>Brand colours</h3>
                   {([
