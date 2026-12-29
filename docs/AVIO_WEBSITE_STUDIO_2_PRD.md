@@ -98,7 +98,11 @@ Reviewed at the PR #173 branch head.
 - The reusable component model stores a bounded subtree and clones it with new IDs on insertion; it is not a linked/synchronised component system.
 - Saved components are bounded to 60 nodes each and 30 entries; site manifest settings are bounded by the manifest validator.
 - The editor currently receives a site name and page context, but not a first-class site-switcher data model. Website switching is handled by the surrounding portal route/workflow.
-- The latest known preview deployment is READY for `cfac33b76bbcfa4fe4e2dc53ff709429e8b0a7e8`. The combined GitHub status reports Vercel success. This does not establish browser acceptance.
+- The latest exact PR #174 head at this audit checkpoint is `f10e2770e66e491bad8c1cc636dc2384a6769fab`; its normal Vercel preview build completed READY with `tsc --noEmit && vite build`.
+- The complete `test:website-studio` unit/contract suite passed in a validation-only Vercel build using the same source tree.
+- The Playwright spec had a pre-existing duplicate suite terminator that prevented parsing. This was removed; the runner then discovered 44 tests. Browser execution was attempted, but Vercel's build image lacks Chromium's required OS libraries and does not provide `apt-get` for Playwright's dependency installer. Therefore the browser suite is not yet accepted as passed.
+- The existing Playwright scenarios include autosave idle, edit-during-in-flight-save and revision-conflict cases; the new scenario covers switching between two client websites without cross-site content mixing. These browser behaviours remain unverified until run in a supported browser environment.
+- The latest normal preview deployment is READY for the exact PR #174 head. This does not establish authenticated interactive acceptance.
 
 ## 6. Phase 0 audit checklist
 
