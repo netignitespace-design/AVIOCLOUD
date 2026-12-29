@@ -1985,7 +1985,7 @@ export function AvioNativeEditor({
       {moreMenuOpen && (
         <div className="avio-native-more-menu" role="menu" aria-label="Website tools">
           {([
-            ['pages', 'Pages'], ['templates', 'Start & templates'], ['add', 'Content blocks'], ['layers', 'Layers'], ['site', 'Site parts'], ['assets', 'Media library'], ['design', 'Site design'], ['accessibility', 'Accessibility'], ['assistant', 'Design assistant'], ['performance', 'Performance'], ['history', 'Version history'], ['settings', 'Website settings'],
+            ['pages', 'Pages'], ['templates', 'Start & templates'], ['add', 'Add anything'], ['layers', 'Layers'], ['site', 'Site parts'], ['assets', 'Media library'], ['design', 'Site design'], ['accessibility', 'Accessibility'], ['assistant', 'Design assistant'], ['performance', 'Performance'], ['history', 'Version history'], ['settings', 'Website settings'],
           ] as const).filter(([panel]) => editingMode === 'advanced' || !['layers', 'site', 'accessibility', 'performance', 'history', 'settings'].includes(panel)).map(([panel, label]) => <button key={panel} type="button" role="menuitem" onClick={() => { setActivePanel(panel); setPanelOpen(true); setDesktopPanelCollapsed(false); setMoreMenuOpen(false); }}>{label}</button>)}
         </div>
       )}
@@ -2027,7 +2027,7 @@ export function AvioNativeEditor({
             {([
               ['templates', <Sparkles size={17} strokeWidth={1.8} />, 'Start'],
               ['pages', <FileText size={17} strokeWidth={1.8} />, 'Pages'],
-              ['add', <Blocks size={17} strokeWidth={1.8} />, 'Blocks'],
+              ['add', <Blocks size={17} strokeWidth={1.8} />, 'Add'],
               ['layers', <Layers3 size={17} strokeWidth={1.8} />, 'Layers'],
               ['site', <PanelsTopLeft size={17} strokeWidth={1.8} />, 'Site parts'],
               ['assets', <Images size={17} strokeWidth={1.8} />, 'Media'],
@@ -2044,7 +2044,7 @@ export function AvioNativeEditor({
             ))}
           </nav>
           <div className="avio-native-panel-content">
-            <div className="avio-native-panel-heading"><span>WORKSPACE</span><h2>{activePanel === 'site' ? 'Site parts' : activePanel === 'settings' ? 'Site settings' : activePanel === 'templates' ? 'Start here' : activePanel === 'add' ? 'Blocks' : activePanel === 'assets' ? 'Media' : activePanel === 'assistant' ? 'Design assistant' : activePanel[0].toUpperCase() + activePanel.slice(1)}</h2><button type="button" className="avio-native-panel-close" onClick={() => { setPanelOpen(false); setDesktopPanelCollapsed(true); }} aria-label="Close builder panel">×</button></div>
+            <div className="avio-native-panel-heading"><span>WORKSPACE</span><h2>{activePanel === 'site' ? 'Site parts' : activePanel === 'settings' ? 'Site settings' : activePanel === 'templates' ? 'Start here' : activePanel === 'add' ? 'Add anything' : activePanel === 'assets' ? 'Media' : activePanel === 'assistant' ? 'Design assistant' : activePanel[0].toUpperCase() + activePanel.slice(1)}</h2><button type="button" className="avio-native-panel-close" onClick={() => { setPanelOpen(false); setDesktopPanelCollapsed(true); }} aria-label="Close builder panel">×</button></div>
             {activePanel === 'add' && (
               <>
                 <p className="avio-native-panel-copy">Choose what you want to add. Click to insert it into the selected area, or drag it onto the page.</p>
