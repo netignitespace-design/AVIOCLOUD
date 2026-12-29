@@ -1,7 +1,7 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 3.23 — Website Studio 2.0 approved PRD and initial UX/reliability implementation  
+**Version:** 3.24 — Website Studio 2.0 navigation, page context and touch interaction refinements  
 **Audit snapshot:** 29 December 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
@@ -3872,7 +3872,7 @@ Source implementation and preview only. PR #173 remains draft and unmerged. No p
 **Owner decision:** Full PRD approved on 29 December 2026.  
 **Implementation PR:** [#174](https://github.com/netignitespace-design/AVIOCLOUD/pull/174) — open, draft, stacked on PR #173.  
 **Branch:** `feat/website-studio-2-phase0-2026-12-30`  
-**Current source head:** `4e194c51a5b60f282cd654a63991a0dbe6ca568f` (PRD progress documentation update follows as a separate commit).
+**Current source head:** `a9c1eda1a190e4fc2fb80f3af0f8687c07b93ba5` (PRD and project-documentation updates follow as separate commits).
 
 ### Product direction
 
@@ -3880,8 +3880,8 @@ The objective is a canvas-first, beginner-friendly native website builder with a
 
 ### Initial implementation in PR #174
 
-- Adds a first-class website selector in the editor toolbar, scoped to the active client's websites and guarded against unsaved changes and in-progress saves.
-- Simplifies the workspace rail to Library, Pages, Add, Layers (Advanced), Media and Design; secondary tools are grouped under Tools.
+- Adds first-class website and page selectors in the editor toolbar. Website choices are scoped to the active client; both selectors are guarded against unsaved changes and in-progress saves.
+- Simplifies the workspace rail to Library, Pages, Add, Layers (Advanced), Media and Design; secondary tools are grouped under Tools. The mobile toolbar wraps into compact rows and hides the page selector to avoid horizontal overflow.
 - Separates Add (individual layout/content elements) from Library (sections, saved sections, page layouts, website starters, site parts and saved blocks).
 - Renames copy-based reusable components to **Saved Blocks**, explicitly stating that each insertion is an independent copy. Linked components/slots remain a separate planned system.
 - Adds pointer-captured touch/pen drag support for canvas nodes while retaining mouse HTML drag-and-drop.
@@ -3891,7 +3891,7 @@ The objective is a canvas-first, beginner-friendly native website builder with a
 ### Validation
 
 - Exact PR source head `4e194c51a5b60f282cd654a63991a0dbe6ca568f`: the full `test:website-studio` unit/contract suite passed in an isolated Vercel validation build; TypeScript and Vite production build passed.
-- Playwright test discovery parses the spec and lists 45 scenarios.
+- Playwright test discovery parses the spec and lists 47 scenarios, including website/page switching, mobile toolbar and touch reordering.
 - Browser execution was attempted in the Vercel build environment. Chromium could not launch because required OS libraries are absent and `apt-get` is unavailable. The browser suite is not marked as passed.
 - Exact PR preview deployment for the source/documentation checkpoint is READY. Preview-only; no production deployment or production schema/data changes.
 - GitHub Actions runner capacity is exhausted until 1 January 2027. Full browser acceptance remains a release gate.
