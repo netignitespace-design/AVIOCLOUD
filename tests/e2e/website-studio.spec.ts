@@ -1916,3 +1916,21 @@ test('mobile toolbar keeps website context visible without horizontal overflow',
   expect(topbarOverflows).toBe(false);
 });
 
+test('custom design variables are validated, saved and available in Inspector token pickers', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  await openStudioTool(page, 'Site design');
+  await expect(page.getByRole('heading', { name: 'Custom design variables' })).toBeVisible();
+  await page.getByLabel('New variable name').fill('Brand highlight');
+  await page.getByLabel('New variable value').fill('#e65a25');
+  await page.getByRole('button', { name: 'Add variable' }).click();
+
+  await expect(page.getByLabel('Value for brandHighlight')).toHaveValue('#e65a25');
+  await page.getByText('A better space for your business.', { exact: true }).click();
+  await page.getByRole('button', { name: 'Style', exact: true }).click();
+
+  const colourTokens = page.getByLabel('Use site colour');
+  await expect(colourTokens.locator('option').filter({ hasText: 'Brand highlight · #e65a25' })).toHaveCount(1);
+});
+
