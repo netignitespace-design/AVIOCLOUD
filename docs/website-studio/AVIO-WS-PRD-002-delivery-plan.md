@@ -41,6 +41,7 @@ Acceptance: typecheck/build passes; autosave and conflict Playwright scenarios p
 Status: audited; implementation in progress.
 - Keep the canvas central and make the active website/page context unambiguous.
 - Consolidate Add, Layers, Pages and Library into predictable, collapsible navigation.
+- Keep Layers available in Simple mode because arranging and reordering content is a core everyday task, not an advanced-only feature.
 - Keep the Inspector contextual to the selected node, with Content, Design/Layout and Advanced progressively disclosed.
 - Keep preview, responsive viewport, undo/redo, save status and publish actions in a stable top toolbar.
 - Support multiple websites without losing the current site's identity or dirty-state protection.
