@@ -1798,3 +1798,25 @@ test('element hierarchy breadcrumbs navigate back to parent elements', async ({ 
   await hierarchy.getByRole('button', { name: 'Page', exact: true }).click();
   await expect(hierarchy.locator('[aria-current="page"]')).toHaveText('Page');
 });
+
+
+test('resets all responsive overrides for the active device without changing inherited styles', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
+  await page.getByRole('tab', { name: 'Style' }).click();
+
+  const fontSize = page.getByRole('textbox', { name: 'Font size' });
+  await page.getByRole('button', { name: 'tablet' }).click();
+  await fontSize.fill('40px');
+  await page.getByRole('button', { name: 'mobile' }).click();
+  await fontSize.fill('24px');
+
+  await expect(page.getByText('1 custom override on mobile.')).toBeVisible();
+  await page.getByRole('button', { name: 'Reset device overrides' }).click();
+
+  await expect(fontSize).toHaveValue('40px');
+  await expect(page.getByText('0 custom overrides on mobile.')).toBeVisible();
+});
