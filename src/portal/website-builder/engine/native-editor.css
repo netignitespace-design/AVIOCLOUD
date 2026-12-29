@@ -4132,3 +4132,273 @@ html.light .avio-native-section-template-grid > button {
   background: var(--avio-studio-accent);
   color: white;
 }
+
+
+/* Full visual template library — balanced defaults with optional expressive filters. */
+.avio-native-template-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+  margin: 10px 0 18px;
+  padding: 10px;
+  border: 1px solid var(--avio-studio-border, rgba(148, 163, 184, .22));
+  border-radius: 12px;
+  background: var(--avio-studio-panel, rgba(15, 23, 42, .42));
+}
+.avio-native-template-filters label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.avio-native-template-filters label > span {
+  color: var(--avio-studio-muted, #94a3b8);
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.avio-native-template-filters select,
+.avio-native-template-filters > button {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 9px;
+  border: 1px solid var(--avio-studio-border, rgba(148, 163, 184, .25));
+  border-radius: 8px;
+  background: var(--avio-studio-surface, rgba(8, 15, 28, .7));
+  color: var(--avio-studio-text, #eaf2ff);
+  font: inherit;
+  font-size: 10px;
+}
+.avio-native-template-filters > button {
+  width: auto;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.avio-native-template-filters select:focus-visible,
+.avio-native-template-filters button:focus-visible {
+  outline: 2px solid var(--avio-studio-accent, #3984ff);
+  outline-offset: 2px;
+}
+.avio-native-template-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.avio-native-template-card__actions > button {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.avio-native-template-card__actions > .avio-native-template-preview-action,
+.avio-native-template-preview-action {
+  border: 1px solid var(--avio-studio-border, rgba(148, 163, 184, .28));
+  background: transparent;
+  color: var(--avio-studio-text, #eaf2ff);
+}
+.avio-native-template-card__actions > .avio-native-template-preview-action:hover,
+.avio-native-template-preview-action:hover {
+  border-color: var(--avio-studio-accent, #3984ff);
+  background: rgba(59, 130, 246, .12);
+}
+.avio-native-template-preview-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 220;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(2, 6, 15, .78);
+  backdrop-filter: blur(10px);
+}
+.avio-native-template-preview-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(1120px, 100%);
+  max-height: min(90vh, 900px);
+  overflow: hidden;
+  border: 1px solid var(--avio-studio-border, rgba(148, 163, 184, .28));
+  border-radius: 18px;
+  background: var(--avio-studio-panel, #101b2e);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, .48);
+}
+.avio-native-template-preview-dialog > header,
+.avio-native-template-preview-dialog > footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px 20px;
+}
+.avio-native-template-preview-dialog > header {
+  border-bottom: 1px solid var(--avio-studio-border, rgba(148, 163, 184, .2));
+}
+.avio-native-template-preview-dialog > header > div {
+  display: grid;
+  gap: 4px;
+}
+.avio-native-template-preview-dialog > header span {
+  color: var(--avio-studio-accent-text, #60a5fa);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .14em;
+}
+.avio-native-template-preview-dialog > header h2 {
+  margin: 0;
+  color: var(--avio-studio-text, #eaf2ff);
+  font-size: 18px;
+}
+.avio-native-template-preview-dialog > header p {
+  margin: 0;
+  color: var(--avio-studio-muted, #94a3b8);
+  font-size: 12px;
+}
+.avio-native-template-preview-dialog > header > button {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--avio-studio-border, rgba(148, 163, 184, .24));
+  border-radius: 9px;
+  background: transparent;
+  color: var(--avio-studio-text, #eaf2ff);
+  font-size: 22px;
+  cursor: pointer;
+}
+.avio-native-template-preview-dialog__canvas {
+  min-height: 240px;
+  padding: 22px;
+  overflow: auto;
+  background:
+    radial-gradient(ellipse at top, rgba(59, 130, 246, .1), transparent 58%),
+    #0b1220;
+}
+.avio-native-template-preview-dialog__canvas .avio-native-template-live-preview {
+  width: 100%;
+  max-height: 64vh;
+  aspect-ratio: 16 / 10;
+  overflow: auto;
+  border-radius: 10px;
+  background: #fff;
+}
+.avio-native-template-preview-dialog__canvas .avio-native-template-live-preview__viewport {
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+}
+.avio-native-template-preview-dialog__canvas .avio-native-template-live-preview__surface {
+  transform-origin: top left;
+}
+.avio-native-template-preview-dialog > footer {
+  border-top: 1px solid var(--avio-studio-border, rgba(148, 163, 184, .2));
+}
+.avio-native-template-preview-dialog > footer > span {
+  color: var(--avio-studio-muted, #94a3b8);
+  font-size: 10px;
+}
+.avio-native-template-preview-dialog > footer > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.avio-native-template-preview-dialog > footer button {
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--avio-studio-accent, #3984ff);
+  border-radius: 9px;
+  background: var(--avio-studio-accent, #3984ff);
+  color: #fff;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.avio-native-template-preview-dialog > footer button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.avio-native-template-preview-dialog > footer button.avio-native-template-preview-action {
+  border-color: var(--avio-studio-border, rgba(148, 163, 184, .28));
+  background: transparent;
+  color: var(--avio-studio-text, #eaf2ff);
+}
+.avio-native-section-template-card {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 9px;
+  border: 1px solid var(--avio-studio-border, rgba(148, 163, 184, .2));
+  border-radius: 11px;
+  background: var(--avio-studio-panel, rgba(15, 23, 42, .42));
+  text-align: left;
+}
+.avio-native-section-template-card .avio-native-template-live-preview {
+  width: 120px;
+  aspect-ratio: 4 / 3;
+  border-radius: 7px;
+  overflow: hidden;
+}
+.avio-native-section-template-card > div:nth-child(2) {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.avio-native-section-template-card strong {
+  color: var(--avio-studio-text, #eaf2ff);
+  font-size: 11px;
+}
+.avio-native-section-template-card small {
+  color: var(--avio-studio-muted, #94a3b8);
+  font-size: 9px;
+  line-height: 1.4;
+}
+.avio-native-section-template-card > button {
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--avio-studio-accent, #3984ff);
+  border-radius: 8px;
+  background: rgba(59, 130, 246, .14);
+  color: var(--avio-studio-text, #eaf2ff);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+@media (max-width: 640px) {
+  .avio-native-template-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+  .avio-native-template-filters > button {
+    grid-column: 1 / -1;
+  }
+  .avio-native-template-preview-backdrop {
+    padding: 8px;
+  }
+  .avio-native-template-preview-dialog {
+    max-height: 96vh;
+    border-radius: 13px;
+  }
+  .avio-native-template-preview-dialog > header,
+  .avio-native-template-preview-dialog > footer {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 13px;
+  }
+  .avio-native-template-preview-dialog > footer > div {
+    width: 100%;
+  }
+  .avio-native-template-preview-dialog > footer button {
+    flex: 1 1 120px;
+  }
+  .avio-native-section-template-card {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+  .avio-native-section-template-card .avio-native-template-live-preview {
+    width: 84px;
+  }
+  .avio-native-section-template-card > button {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}
