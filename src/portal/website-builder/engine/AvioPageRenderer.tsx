@@ -7,7 +7,7 @@ import type { AvioNode, AvioPageDocument, AvioSiteTheme, AvioStyleProperty } fro
 import { createAvioThemeCssVariables, validateAvioSiteTheme } from './theme.js';
 import { isSafeAvioCssColor, validateAvioPageDocument } from './document.js';
 import { getAvioComponent } from './registry.js';
-import { AvioIconView } from './iconLibrary';
+import { AvioIconView } from './IconView';
 
 export type AvioPageRendererProps = {
   document: AvioPageDocument;
