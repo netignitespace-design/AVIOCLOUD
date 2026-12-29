@@ -513,6 +513,9 @@ export function AvioNativeEditor({
   const [customTypographyTokenValue, setCustomTypographyTokenValue] = React.useState('Manrope, ui-sans-serif, system-ui, sans-serif');
   const [customSpacingTokenName, setCustomSpacingTokenName] = React.useState('');
   const [customSpacingTokenValue, setCustomSpacingTokenValue] = React.useState('32px');
+  const [customAdvancedTokenGroup, setCustomAdvancedTokenGroup] = React.useState<'radii' | 'shadows' | 'backgrounds' | 'effects' | 'contentWidths'>('radii');
+  const [customAdvancedTokenName, setCustomAdvancedTokenName] = React.useState('');
+  const [customAdvancedTokenValue, setCustomAdvancedTokenValue] = React.useState('16px');
   const [inlineEdit, setInlineEdit] = React.useState<{ nodeId: string; property: string; value: string } | null>(null);
   const [draggingComponentType, setDraggingComponentType] = React.useState<string | null>(null);
   const [assetLibrary, setAssetLibrary] = React.useState<AvioAsset[]>(assets);
@@ -1694,6 +1697,22 @@ export function AvioNativeEditor({
     }
     updateThemeToken('spacing', key, customSpacingTokenValue);
     setCustomSpacingTokenName('');
+  };
+
+
+  const addCustomAdvancedToken = () => {
+    const key = customAdvancedTokenName.trim().toLowerCase().replace(/\\s+/g, '-');
+    if (key.length > 40 || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(key)) {
+      setSaveError('Use a token name starting with a letter and containing only letters, numbers or hyphens.');
+      return;
+    }
+    const tokens = theme[customAdvancedTokenGroup] as Record<string, string | number> | undefined;
+    if (hasThemeTokenName(tokens ?? {}, key)) {
+      setSaveError('A token with that name already exists in this category.');
+      return;
+    }
+    updateThemeToken(customAdvancedTokenGroup, key, customAdvancedTokenValue);
+    setCustomAdvancedTokenName('');
   };
 
   const applyThemePreset = (presetId: 'balanced' | 'minimal' | 'bold' | 'dark' | 'warm') => {
@@ -2978,6 +2997,30 @@ export function AvioNativeEditor({
                 <div className="avio-native-design-group">
                   <h3>Shadows</h3>
                   {Object.entries(theme.shadows ?? {}).map(([key, value]) => <label className="avio-native-field" key={key}><span>{key[0].toUpperCase() + key.slice(1) + ' shadow'}</span><input value={String(value)} onChange={(event) => updateThemeToken('shadows', key, event.target.value)} spellCheck={false} /></label>)}
+                </div>
+                <div className="avio-native-design-group">
+                  <h3>Custom design tokens</h3>
+                  <p className="avio-native-panel-copy">Add extra corner-radius, shadow, background, glass-effect or content-width values. They will appear in the matching Inspector controls.</p>
+                  <label className="avio-native-field">
+                    <span>Token category</span>
+                    <select aria-label="New design token category" value={customAdvancedTokenGroup} onChange={(event) => {
+                      const next = event.target.value;
+                      if (['radii', 'shadows', 'backgrounds', 'effects', 'contentWidths'].includes(next)) {
+                        setCustomAdvancedTokenGroup(next as typeof customAdvancedTokenGroup);
+                        setCustomAdvancedTokenValue(next === 'radii' || next === 'contentWidths' ? '16px' : next === 'shadows' ? '0 8px 24px rgba(0,0,0,.12)' : next === 'effects' ? 'blur(16px)' : 'linear-gradient(135deg, #172438, #2563eb)');
+                      }
+                    }}>
+                      <option value="radii">Corner radius</option>
+                      <option value="shadows">Shadow</option>
+                      <option value="backgrounds">Background / gradient</option>
+                      <option value="effects">Glass effect</option>
+                      <option value="contentWidths">Content width</option>
+                    </select>
+                  </label>
+                  <label className="avio-native-field"><span>New token name</span><input aria-label="New design token name" value={customAdvancedTokenName} onChange={(event) => setCustomAdvancedTokenName(event.target.value)} placeholder="card-soft" maxLength={40} /></label>
+                  <label className="avio-native-field"><span>Token value</span><input aria-label="New design token value" value={customAdvancedTokenValue} onChange={(event) => setCustomAdvancedTokenValue(event.target.value)} spellCheck={false} /></label>
+                  <button type="button" onClick={addCustomAdvancedToken} disabled={!customAdvancedTokenName.trim()}>Add custom token</button>
+                  <small className="avio-native-field-help">Unsafe values and duplicate names are rejected before they can become site CSS variables.</small>
                 </div>
 
                 </>
