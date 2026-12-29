@@ -4402,3 +4402,53 @@ html.light .avio-native-section-template-grid > button {
     width: 100%;
   }
 }
+
+
+.avio-native-theme-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 10px;
+}
+.avio-native-theme-preset-grid > button {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--avio-studio-border, rgba(148, 163, 184, .22));
+  border-radius: 11px;
+  background: var(--avio-studio-panel, rgba(15, 23, 42, .42));
+  color: var(--avio-studio-text, #eaf2ff);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease, transform .16s ease;
+}
+.avio-native-theme-preset-grid > button:hover {
+  border-color: var(--avio-studio-accent, #3984ff);
+  transform: translateY(-1px);
+}
+.avio-native-theme-preset-grid > button.is-active {
+  border-color: var(--avio-studio-accent, #3984ff);
+  background: rgba(59, 130, 246, .1);
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, .18);
+}
+.avio-native-theme-preset-grid > button:focus-visible {
+  outline: 2px solid var(--avio-studio-accent, #3984ff);
+  outline-offset: 2px;
+}
+.avio-native-theme-preset-swatch {
+  display: block;
+  width: 100%;
+  height: 34px;
+  border: 1px solid rgba(148, 163, 184, .22);
+  border-radius: 7px;
+}
+.avio-native-theme-preset-grid strong {
+  font-size: 10px;
+  line-height: 1.2;
+}
+.avio-native-theme-preset-grid small {
+  color: var(--avio-studio-muted, #94a3b8);
+  font-size: 9px;
+  line-height: 1.4;
+}
