@@ -27,6 +27,18 @@ export const DEFAULT_AVIO_SITE_THEME: AvioSiteTheme = {
   },
   shadows: {
     card: '0 8px 28px rgba(23, 36, 56, 0.08)',
+    elevated: '0 18px 48px rgba(15, 23, 42, 0.16)',
+  },
+  backgrounds: {
+    brandGradient: 'linear-gradient(135deg, #172438 0%, #2563eb 58%, #60a5fa 100%)',
+    softGradient: 'linear-gradient(135deg, #f7f8fa 0%, #e8eef7 100%)',
+    warmGradient: 'linear-gradient(135deg, #f5f0e8 0%, #ffffff 100%)',
+    glassSurface: 'rgba(255, 255, 255, 0.72)',
+    darkGlassSurface: 'rgba(15, 23, 42, 0.72)',
+  },
+  effects: {
+    glassBlur: 'blur(18px)',
+    softGlow: '0 0 36px rgba(59, 130, 246, 0.18)',
   },
   contentWidths: {
     narrow: '720px',
@@ -50,6 +62,8 @@ export function mergeAvioSiteTheme(theme?: Partial<AvioSiteTheme> | null): AvioS
     spacing: { ...DEFAULT_AVIO_SITE_THEME.spacing, ...(theme.spacing ?? {}) },
     radii: { ...DEFAULT_AVIO_SITE_THEME.radii, ...(theme.radii ?? {}) },
     shadows: { ...DEFAULT_AVIO_SITE_THEME.shadows, ...(theme.shadows ?? {}) },
+    backgrounds: { ...DEFAULT_AVIO_SITE_THEME.backgrounds, ...(theme.backgrounds ?? {}) },
+    effects: { ...DEFAULT_AVIO_SITE_THEME.effects, ...(theme.effects ?? {}) },
     contentWidths: { ...DEFAULT_AVIO_SITE_THEME.contentWidths, ...(theme.contentWidths ?? {}) },
   };
 }
@@ -60,7 +74,7 @@ export function validateAvioSiteTheme(value: unknown): { valid: boolean; issues:
     return { valid: false, issues: ['A site theme must be an object.'] };
   }
   const theme = value as Record<string, unknown>;
-  for (const groupName of ['colors', 'typography', 'spacing', 'radii', 'shadows', 'contentWidths']) {
+  for (const groupName of ['colors', 'typography', 'spacing', 'radii', 'shadows', 'backgrounds', 'effects', 'contentWidths']) {
     const group = theme[groupName];
     if (group === undefined) continue;
     if (!group || typeof group !== 'object' || Array.isArray(group)) {
@@ -90,6 +104,8 @@ export function createAvioThemeCssVariables(theme?: Partial<AvioSiteTheme> | nul
   for (const [key, value] of Object.entries(resolved.spacing)) variables['--avio-space-' + key] = cssValue(value);
   for (const [key, value] of Object.entries(resolved.radii ?? {})) variables['--avio-radius-' + key] = cssValue(value);
   for (const [key, value] of Object.entries(resolved.shadows ?? {})) variables['--avio-shadow-' + key] = value;
+  for (const [key, value] of Object.entries(resolved.backgrounds ?? {})) variables['--avio-background-' + key] = value;
+  for (const [key, value] of Object.entries(resolved.effects ?? {})) variables['--avio-effect-' + key] = value;
   for (const [key, value] of Object.entries(resolved.contentWidths ?? {})) variables['--avio-width-' + key] = cssValue(value);
   return variables;
 }
