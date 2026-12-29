@@ -1919,3 +1919,19 @@ test('saves dirty page changes before exiting Website Studio', async ({ page }) 
   await saveRequest;
   await expect(page).toHaveURL(/\/portal\/website(?:\?|$)/);
 });
+
+
+test('keeps Website Studio open when save-before-exit fails', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+  await page.route('**/website-builder/pages/**', (route) =>
+    route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Simulated save failure' }) })
+  );
+
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
+  await page.getByRole('button', { name: 'Exit Website Studio' }).click();
+
+  await expect(page).toHaveURL(/native-lab/);
+  await expect(page.getByRole('alert')).toContainText(/simulated save failure/i);
+});
