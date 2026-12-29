@@ -952,6 +952,28 @@ test('provides visual text alignment, edge spacing and reusable responsive style
   expect(JSON.stringify(manifestSave?.body ?? {})).toContain('Hero heading');
 });
 
+test('positions selected elements with one-click horizontal placement controls', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).click();
+
+  const heading = page.locator('.avio-native-canvas-scroll .avio-native-heading').last();
+  await page.getByRole('tab', { name: 'Layout' }).click();
+  const placement = page.getByRole('group', { name: 'Horizontal placement' });
+  await placement.getByRole('button', { name: 'Centre' }).click();
+  await expect(heading).toHaveCSS('margin-left', 'auto');
+  await expect(heading).toHaveCSS('margin-right', 'auto');
+
+  await placement.getByRole('button', { name: 'Right' }).click();
+  await expect(heading).toHaveCSS('margin-left', 'auto');
+  await expect(heading).toHaveCSS('margin-right', '0px');
+
+  await placement.getByRole('button', { name: 'Left' }).click();
+  await expect(heading).toHaveCSS('margin-left', '0px');
+  await expect(heading).toHaveCSS('margin-right', 'auto');
+});
+
 test('native inspector exposes editable properties for layout and content components', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
