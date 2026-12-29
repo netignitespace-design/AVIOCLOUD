@@ -1848,7 +1848,7 @@ test('adds a validated custom brand colour token for use in the Inspector', asyn
   await tokenName.fill('bad;token');
   await page.getByRole('button', { name: 'Add colour token' }).click();
   await expect(page.getByText(/token name starting with a letter/i)).toBeVisible();
-  await tokenName.fill('highlight-alt');
+  await tokenName.fill('highlight alt');
   await page.getByRole('button', { name: 'Add colour token' }).click();
 
   await expect(page.getByText('Highlight alt', { exact: true })).toBeVisible();
