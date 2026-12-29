@@ -2095,7 +2095,13 @@ export function AvioNativeEditor({
             <div className="avio-native-panel-heading"><span>WORKSPACE</span><h2>{activePanel === 'site' ? 'Site parts' : activePanel === 'settings' ? 'Site settings' : activePanel === 'templates' ? 'Start here' : activePanel === 'add' ? 'Add anything' : activePanel === 'assets' ? 'Media' : activePanel === 'assistant' ? 'Design assistant' : activePanel[0].toUpperCase() + activePanel.slice(1)}</h2><button type="button" className="avio-native-panel-close" onClick={() => { setPanelOpen(false); setDesktopPanelCollapsed(true); }} aria-label="Close builder panel">×</button></div>
             {activePanel === 'add' && (
               <>
-                <p className="avio-native-panel-copy">Choose what you want to add. Click to insert it into the selected area, or drag it onto the page.</p>
+                <p className="avio-native-panel-copy">Choose a ready-made section or add individual elements. New content is placed inside the selected area when supported.</p>
+                <div className="avio-native-add-context">
+                  <span>Current selection</span>
+                  <strong>{selectedNode?.type === 'PageRoot' ? 'Page content' : selectedNode?.meta?.label || (selectedNode ? getAvioComponent(selectedNode.type)?.label : '') || 'No element selected'}</strong>
+                  <small>{selectedNode?.type === 'PageRoot' ? 'Sections and page content will be added to this page.' : 'Elements are inserted into this selection when possible, or alongside it.'}</small>
+                  <button type="button" onClick={() => { setPanelOpen(false); setInspectorOpen(false); }}>Choose another area on the page</button>
+                </div>
                 <label className="avio-native-field avio-native-block-search"><span>Find anything</span><input value={blockSearch} onChange={(event) => setBlockSearch(event.target.value)} placeholder="Search sections, text, images, forms…" aria-label="Search blocks" /></label>
                 <div className="avio-native-block-categories" role="group" aria-label="Block categories">
                   {([['all', 'All'], ['layout', 'Layout'], ['text', 'Text'], ['media', 'Media'], ['business', 'Business']] as const).map(([id, label]) => (
@@ -2103,6 +2109,38 @@ export function AvioNativeEditor({
                   ))}
                 </div>
                 <div className="avio-native-add-groups">
+                  {(blockCategory === 'all' || blockCategory === 'layout') && (
+                    <>
+                      <h3>Ready-made sections</h3>
+                      {getAvioTemplates('section')
+                        .filter((template) => (template.name + ' ' + template.description).toLowerCase().includes(blockSearch.trim().toLowerCase()))
+                        .map((template) => (
+                          <article key={template.id} className="avio-native-template-card avio-native-add-section-card">
+                            <TemplateLivePreview kind="section" templateId={template.id} label={template.name} />
+                            <div className="avio-native-template-card__copy">
+                              <strong>{template.name}</strong>
+                              <p>{template.description}</p>
+                              <small>Ready-made section · fully editable</small>
+                            </div>
+                            <button type="button" onClick={() => insertSectionTemplate(template.id)}>Add section</button>
+                          </article>
+                        ))}
+                      {savedSections.length > 0 && (
+                        <>
+                          <h3>My saved sections</h3>
+                          {savedSections
+                            .filter((section) => section.name.toLowerCase().includes(blockSearch.trim().toLowerCase()))
+                            .map((section) => (
+                              <div className="avio-native-saved-section-row" key={section.id}>
+                                <div><strong>{section.name}</strong><small>Reusable section from this website</small></div>
+                                <button type="button" onClick={() => insertSavedSection(section.id)}>Insert</button>
+                              </div>
+                            ))}
+                        </>
+                      )}
+                      <h3>Layout elements</h3>
+                    </>
+                  )}
                   {(blockCategory === 'all' || blockCategory === 'layout') && <>
                     <h3>Layout</h3>
                     {['Section', 'Container', 'Row', 'Column', 'Stack', 'Grid', 'Flex', 'Spacer', 'Divider'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
