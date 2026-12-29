@@ -96,8 +96,9 @@ Status: planned.
 Acceptance: a first-time user can build and preview a multi-section page without needing technical support.
 
 ### Phase 8 — Release validation
-Status: planned.
+Status: in progress; targeted regression cases have been added, but the Playwright and full Website Studio suites still need execution.
 - Run unit, contract, renderer, export, website-builder and Playwright suites.
+- Add targeted theme-token tests for valid custom tokens, unsafe token names and unsafe token values.
 - Verify preview login, multi-site isolation, page creation/switching, media, autosave, revision conflicts, responsive changes, templates and publish preview.
 - Review console/runtime errors and deployment logs.
 - Keep production unchanged until a separate explicit release approval.
