@@ -28,7 +28,7 @@ Status: completed.
 - Establish baseline build and regression gates.
 
 ### Phase 1 — Persistence and document safety
-Status: implementation in PR #175; preview build verification in progress.
+Status: implemented in PR #175; Vercel preview build passed. Playwright execution and authenticated browser acceptance remain outstanding.
 - Stabilise save-handler identity so parent renders do not continually restart the autosave debounce.
 - Preserve the latest save callback without stale closures.
 - Keep dirty state true when a newer edit arrives during an in-flight save.
@@ -38,7 +38,7 @@ Status: implementation in PR #175; preview build verification in progress.
 Acceptance: typecheck/build passes; autosave and conflict Playwright scenarios pass; no repeated writes after idle.
 
 ### Phase 2 — Workspace information architecture
-Status: planned.
+Status: next.
 - Keep the canvas central and make the active website/page context unambiguous.
 - Consolidate Add, Layers, Pages and Library into predictable, collapsible navigation.
 - Keep the Inspector contextual to the selected node, with Content, Design/Layout and Advanced progressively disclosed.
@@ -47,7 +47,7 @@ Status: planned.
 Acceptance: users can find and complete the five common tasks—open a page, add a section, edit content, change layout, preview—without navigating unrelated admin areas.
 
 ### Phase 3 — Canvas and layout manipulation
-Status: planned.
+Status: partially started in PR #175 (keyboard reorder discoverability and regression coverage); broader touch/pointer work remains.
 - Make selection boundaries, insertion positions and drop targets explicit.
 - Support safe sibling reordering and nesting with clear compatibility feedback.
 - Improve touch and keyboard alternatives to HTML drag-and-drop.
