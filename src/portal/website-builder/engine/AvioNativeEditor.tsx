@@ -18,7 +18,8 @@ import { filterAvioAssets, isAvioAssetInUse, validateAvioAsset, validateAvioAsse
 import { AVIO_SITE_THEME_PRESETS, applyAvioSiteThemePreset, mergeAvioSiteTheme, validateAvioSiteTheme } from './theme';
 import { applyAvioStylePreset, createAvioStylePreset, getAvioBuiltInStylePresets, readAvioStylePresets } from './stylePresets';
 import { analyzeAvioAccessibility, analyzeAvioDesign, analyzeAvioPerformance } from './diagnostics';
-import { cloneAvioSavedSection, createAvioSavedSection, readAvioSavedSections } from './reusableSections';
+import { cloneAvioSavedSection, createAvioSavedSection, createAvioSavedSectionPreviewDocument, readAvioSavedSections, type AvioSavedSection } from './reusableSections';
+import { AVIO_ICON_LIBRARY, AvioIconView } from './iconLibrary';
 import {
   buildAvioDraftStorageKey,
   evaluateAvioLocalDraftRecovery,
@@ -433,7 +434,7 @@ export function AvioNativeEditor({
   const [moreMenuOpen, setMoreMenuOpen] = React.useState(false);
   const [collapsedLayerIds, setCollapsedLayerIds] = React.useState<Set<string>>(() => new Set());
   const [blockSearch, setBlockSearch] = React.useState('');
-  const [blockCategory, setBlockCategory] = React.useState<'all' | 'layout' | 'text' | 'media' | 'business'>('all');
+  const [blockCategory, setBlockCategory] = React.useState<'all' | 'layout' | 'text' | 'media' | 'business' | 'icons'>('all');
   const [savedSectionName, setSavedSectionName] = React.useState('');
   const [stylePresetName, setStylePresetName] = React.useState('');
   const [viewport, setViewport] = React.useState<NativeViewport>('desktop');
@@ -456,6 +457,7 @@ export function AvioNativeEditor({
   const [templateStyleFilter, setTemplateStyleFilter] = React.useState('all');
   const [templateCollectionFilter, setTemplateCollectionFilter] = React.useState('all');
   const [templatePreview, setTemplatePreview] = React.useState<TemplatePreviewState | null>(null);
+  const [savedSectionPreview, setSavedSectionPreview] = React.useState<AvioSavedSection | null>(null);
   const [templatePreviewViewport, setTemplatePreviewViewport] = React.useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [activeThemePreset, setActiveThemePreset] = React.useState<'custom' | 'balanced' | 'minimal' | 'bold' | 'dark' | 'warm'>('custom');
   const [inlineEdit, setInlineEdit] = React.useState<{ nodeId: string; property: string; value: string } | null>(null);
@@ -1325,6 +1327,25 @@ export function AvioNativeEditor({
     setInspectorOpen(true);
   };
 
+  const addIcon = (name: string) => {
+    if (globalPartEditingKind && selectedId === document.rootNodeId) {
+      setSaveError('Select the global header/footer or one of its nested layout elements before adding an icon.');
+      return;
+    }
+    const node = defaultNode('Icon');
+    if (!node) return;
+    node.props.name = name;
+    const target = findInsertionTarget(document, selectedId, 'Icon');
+    if (!target) {
+      setSaveError('An icon cannot be placed here. Select a section or layout container first.');
+      return;
+    }
+    commit({ type: 'insert-node', node, ...target }, 'Add ' + (AVIO_ICON_LIBRARY.find((item) => item.name === name)?.label ?? 'icon'));
+    setSelectedId(node.id);
+    setPanelOpen(false);
+    setInspectorOpen(true);
+  };
+
   const openAddPanelForNode = (nodeId: string) => {
     const target = document.nodes[nodeId];
     if (!target || target.meta?.locked) return;
@@ -2151,7 +2172,7 @@ export function AvioNativeEditor({
                 </div>
                 <label className="avio-native-field avio-native-block-search"><span>Find anything</span><input value={blockSearch} onChange={(event) => setBlockSearch(event.target.value)} placeholder="Search sections, text, images, forms…" aria-label="Search blocks" /></label>
                 <div className="avio-native-block-categories" role="group" aria-label="Block categories">
-                  {([['all', 'All'], ['layout', 'Layout'], ['text', 'Text'], ['media', 'Media'], ['business', 'Business']] as const).map(([id, label]) => (
+                  {([['all', 'All'], ['layout', 'Layout'], ['text', 'Text'], ['media', 'Media'], ['business', 'Business'], ['icons', 'Icons']] as const).map(([id, label]) => (
                     <button key={id} type="button" className={blockCategory === id ? 'is-active' : ''} aria-pressed={blockCategory === id} onClick={() => setBlockCategory(id)}>{label}</button>
                   ))}
                 </div>
@@ -2179,8 +2200,12 @@ export function AvioNativeEditor({
                             .filter((section) => section.name.toLowerCase().includes(blockSearch.trim().toLowerCase()))
                             .map((section) => (
                               <div className="avio-native-saved-section-row" key={section.id}>
-                                <div><strong>{section.name}</strong><small>Reusable section from this website</small></div>
-                                <button type="button" onClick={() => insertSavedSection(section.id)}>Insert</button>
+                                <div><strong>{section.name}</strong><small>{Object.keys(section.nodes).length} elements · reusable on this website</small></div>
+                                <div className="avio-native-saved-section-actions">
+                                  <button type="button" className="avio-native-template-preview-action" onClick={() => { setSavedSectionPreview(section); setTemplatePreviewViewport('desktop'); }}>Preview</button>
+                                  <button type="button" onClick={() => insertSavedSection(section.id)}>Insert</button>
+                                  <button type="button" className="avio-native-saved-section-remove" onClick={() => removeSavedSection(section.id)} aria-label={'Remove saved section ' + section.name} title="Remove from library">×</button>
+                                </div>
                               </div>
                             ))}
                         </>
@@ -2203,6 +2228,20 @@ export function AvioNativeEditor({
                     <h3>Business</h3>
                     {['CallToAction', 'PricingTable', 'ContactForm'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
                   </>}
+                  {(blockCategory === 'all' || blockCategory === 'icons') && (
+                    <section className="avio-native-icon-library" aria-label="Icon library">
+                      <h3>Icon library</h3>
+                      <p className="avio-native-field-help">Choose an icon to add it to the selected area. You can change its colour and size afterwards.</p>
+                      <div className="avio-native-icon-library-grid">
+                        {AVIO_ICON_LIBRARY.filter((item) => (item.label + ' ' + item.name + ' ' + item.category).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((item) => (
+                          <button key={item.name} type="button" onClick={() => addIcon(item.name)} title={'Add ' + item.label}>
+                            <AvioIconView name={item.name} size={20} />
+                            <span>{item.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </section>
+                  )}
                   {globalPartEditingKind && <><h3>Site</h3>{['NavigationLink'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}</>}
                 </div>
               </>
@@ -2442,8 +2481,11 @@ export function AvioNativeEditor({
                               {savedSections.filter((item) => !templateSearch.trim() || item.name.toLowerCase().includes(templateSearch.trim().toLowerCase())).map((item) => (
                                 <article key={item.id} className="avio-native-saved-section-card">
                                   <div><strong>{item.name}</strong><small>{Object.keys(item.nodes).length} elements · reusable on this website</small></div>
-                                  <button type="button" onClick={() => insertSavedSection(item.id)} disabled={saving || globalPartEditingKind !== null}>Add section</button>
-                                  <button type="button" className="avio-native-saved-section-remove" onClick={() => removeSavedSection(item.id)} disabled={saving} aria-label={'Remove saved section ' + item.name} title="Remove from library">×</button>
+                                  <div className="avio-native-saved-section-actions">
+                                    <button type="button" className="avio-native-template-preview-action" onClick={() => { setSavedSectionPreview(item); setTemplatePreviewViewport('desktop'); }}>Preview</button>
+                                    <button type="button" onClick={() => insertSavedSection(item.id)} disabled={saving || globalPartEditingKind !== null}>Add section</button>
+                                    <button type="button" className="avio-native-saved-section-remove" onClick={() => removeSavedSection(item.id)} disabled={saving} aria-label={'Remove saved section ' + item.name} title="Remove from library">×</button>
+                                  </div>
                                 </article>
                               ))}
                               {savedSections.length === 0 && <div className="avio-native-coming-soon">No saved sections yet. Select a section and save it here.</div>}
@@ -2865,6 +2907,25 @@ export function AvioNativeEditor({
                   <label className="avio-native-field"><span>Destination</span><input value={String(selectedNode.props.url ?? '')} onChange={(event) => updateProp('url', event.target.value)} placeholder="/page, #section, https://" /></label>
                   <label className="avio-native-field"><span>Open link</span><select value={String(selectedNode.props.target ?? '_self')} onChange={(event) => updateProp('target', event.target.value)}><option value="_self">In this tab</option><option value="_blank">New tab</option></select></label>
                 </>
+              )}
+              {selectedNode.type === 'Icon' && (
+                <section className="avio-native-inspector-section" aria-label="Icon settings">
+                  <h3>Icon</h3>
+                  <label className="avio-native-field">
+                    <span>Choose icon</span>
+                    <select value={String(selectedNode.props.name ?? 'sparkles')} onChange={(event) => updateProp('name', event.target.value)}>
+                      {(['business', 'communication', 'creative', 'interface', 'social'] as const).map((category) => (
+                        <optgroup key={category} label={category[0].toUpperCase() + category.slice(1)}>
+                          {AVIO_ICON_LIBRARY.filter((item) => item.category === category).map((item) => <option key={item.name} value={item.name}>{item.label}</option>)}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </label>
+                  <NumericRangeControl label="Icon size (px)" min={8} max={128} value={Number(selectedNode.props.size ?? 28)} onChange={(value) => updateProp('size', value)} />
+                  <NumericRangeControl label="Stroke width" min={1} max={4} step={0.25} value={Number(selectedNode.props.strokeWidth ?? 2)} onChange={(value) => updateProp('strokeWidth', value)} />
+                  <ColorControl label="Icon colour" value={String(selectedNode.props.color ?? '#2563eb')} onChange={(value) => updateProp('color', value)} />
+                  <label className="avio-native-field"><span>Accessible label (optional)</span><input value={String(selectedNode.props.ariaLabel ?? '')} onChange={(event) => updateProp('ariaLabel', event.target.value)} placeholder="e.g. Email us" maxLength={120} /></label>
+                </section>
               )}
               {selectedNode.type === 'Navigation' && <small className="avio-native-field-help">Add and edit the logo, navigation links and call-to-action as separate canvas elements.</small>}
               {selectedNode.type === 'Footer' && <small className="avio-native-field-help">Build every footer column, link, logo and action from editable canvas elements.</small>}
@@ -3559,6 +3620,32 @@ export function AvioNativeEditor({
                   else addTemplate(selectedTemplate.templateId);
                   setTemplatePreview(null);
                 }}>{templatePreview.actionLabel}</button>
+              </div>
+            </footer>
+          </section>
+        </div>
+      )}
+      {savedSectionPreview && (
+        <div className="avio-native-template-preview-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSavedSectionPreview(null); }}>
+          <section className="avio-native-template-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="avio-saved-section-preview-title">
+            <header>
+              <div><span>MY SAVED SECTION</span><h2 id="avio-saved-section-preview-title">{savedSectionPreview.name}</h2><p>{Object.keys(savedSectionPreview.nodes).length} editable elements · saved for this website</p></div>
+              <button type="button" onClick={() => setSavedSectionPreview(null)} aria-label="Close saved section preview">×</button>
+            </header>
+            <div className="avio-native-template-preview-dialog__devices" role="group" aria-label="Saved section preview device size">
+              <span>Preview size</span>
+              <button type="button" className={templatePreviewViewport === 'desktop' ? 'is-active' : ''} aria-pressed={templatePreviewViewport === 'desktop'} onClick={() => setTemplatePreviewViewport('desktop')}>Desktop</button>
+              <button type="button" className={templatePreviewViewport === 'tablet' ? 'is-active' : ''} aria-pressed={templatePreviewViewport === 'tablet'} onClick={() => setTemplatePreviewViewport('tablet')}>Tablet</button>
+              <button type="button" className={templatePreviewViewport === 'mobile' ? 'is-active' : ''} aria-pressed={templatePreviewViewport === 'mobile'} onClick={() => setTemplatePreviewViewport('mobile')}>Mobile</button>
+            </div>
+            <div className="avio-native-template-preview-dialog__canvas">
+              <TemplateLivePreview kind="section" templateId={'saved-section-' + savedSectionPreview.id} label={savedSectionPreview.name} viewport={templatePreviewViewport} document={createAvioSavedSectionPreviewDocument(savedSectionPreview)} />
+            </div>
+            <footer>
+              <span>Preview only · Your page has not changed.</span>
+              <div>
+                <button type="button" className="avio-native-template-preview-action" onClick={() => setSavedSectionPreview(null)}>Keep browsing</button>
+                <button type="button" disabled={saving || globalPartEditingKind !== null} onClick={() => { insertSavedSection(savedSectionPreview.id); setSavedSectionPreview(null); }}>Insert saved section</button>
               </div>
             </footer>
           </section>
