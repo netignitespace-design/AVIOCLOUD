@@ -1829,6 +1829,8 @@ test('provides touch-friendly layer reorder controls that participate in undo hi
   await page.goto('/portal/website/studio/native-lab');
   await openStudioTool(page, 'Layers');
 
+  await expect(page.locator('.avio-native-layer-move[aria-label$=" up"]').first()).toBeDisabled();
+  await expect(page.locator('.avio-native-layer-move[aria-label$=" down"]').last()).toBeDisabled();
   const moveUp = page.locator('.avio-native-layer-move[aria-label$=" up"]:not(:disabled)').first();
   await expect(moveUp).toBeVisible();
   await moveUp.click();
