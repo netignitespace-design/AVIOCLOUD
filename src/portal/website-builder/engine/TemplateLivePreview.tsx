@@ -4,6 +4,7 @@ import React from 'react';
 import { AvioPageRenderer } from './AvioPageRenderer';
 import { AvioSiteRenderer } from './AvioSiteRenderer';
 import { createEmptyAvioPageDocument } from './document';
+import type { AvioPageDocument } from './types';
 import { AVIO_PAGE_LAYOUTS } from './siteStarters';
 import { createAvioSiteStarter } from './siteStarters';
 import { createAvioTemplateSubtree } from './templates';
@@ -15,6 +16,7 @@ type TemplateLivePreviewProps = {
   templateId: string;
   label: string;
   viewport?: 'desktop' | 'tablet' | 'mobile';
+  document?: AvioPageDocument;
 };
 
 function safePreviewId(value: string) {
@@ -25,9 +27,10 @@ function safePreviewId(value: string) {
  * Renders the actual AVIO document used by a template instead of a decorative
  * wireframe. Preview IDs are deterministic and isolated from customer content.
  */
-export function TemplateLivePreview({ kind, templateId, label, viewport = 'desktop' }: TemplateLivePreviewProps) {
+export function TemplateLivePreview({ kind, templateId, label, viewport = 'desktop', document }: TemplateLivePreviewProps) {
   const previewWidth = viewport === 'mobile' ? '390px' : viewport === 'tablet' ? '768px' : '100%';
   const preview = React.useMemo(() => {
+    if (document) return { page: document, site: null };
     const safeId = safePreviewId(templateId);
     let pageCounter = 0;
     let nodeCounter = 0;
@@ -64,7 +67,7 @@ export function TemplateLivePreview({ kind, templateId, label, viewport = 'deskt
       page.nodes[page.rootNodeId].slots.content.push(subtree.rootId);
     }
     return { page, site: null };
-  }, [kind, templateId]);
+  }, [kind, templateId, document]);
 
   if (!preview) {
     return <div className="avio-native-template-live-preview avio-native-template-live-preview--fallback" role="img" aria-label={label + ' preview unavailable'} />;
