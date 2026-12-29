@@ -396,3 +396,16 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - Production Vercel deployment rechecked as READY on main commit `5199dc712b5a347705ef4f0f7dbe2730ab495e79`. Supabase migration ledger was rechecked read-only; latest version is `20261223074641`. No production database, customer data, DNS/provider setting, secret, payment, customer email, Vercel project setting or production deployment was changed.
 - Remaining WEB-09 scope: verify the new responsive preview changes when Vercel preview access is available; complete saved-section preview/management, the icon library and reusable/global component management; complete authenticated browser acceptance, accessibility/performance review and exact-head Playwright validation.
 - Keep all changes preview-only until the full programme is verified and the owner separately approves release.
+
+
+## Current implementation session — WEB-09 Website Studio redesign (29 December 2026)
+
+- Owner approved both full-page and section template libraries, a balanced visual direction with optional expressive styles, and a full Website Studio experience redesign.
+- Continue on the isolated branch feat/website-studio-redesign-library-system-2026-12-29 and draft PR #173. Preserve dependency order #169 → #172 → #173. Do not merge or deploy production without separate owner approval.
+- Latest source head at this checkpoint: 855ec414b3285a42d9418aaa4159cd45c8e0a9c9.
+- In addition to the first template/global-design batch, source now includes a 46-icon library and editable Icon node, saved-section preview/management, and a per-website reusable component library with preview, copy-on-insert and removal. Saved previews use the native renderer and resolve existing media assets. Column component previews use a synthetic Row wrapper.
+- Regression and Playwright tests for the new workflows are committed but not run on this exact head. GitHub Actions minutes are exhausted until 1 January 2027. Earlier passing suite/build evidence applies only to earlier SHAs; do not report it as current-head validation.
+- No production database/schema/data/RLS/grants/Auth/Storage, payment, DNS, customer email, secrets, Vercel settings or production deployment were changed.
+- Remaining: deeper workspace/layout manipulation, accessibility/performance and large-document review, authenticated browser acceptance, and exact-head regression/Playwright execution when CI capacity returns.
+- Reusable components currently insert independent copies. Do not describe them as linked/synchronised instances. Shared site-wide headers and footers remain the existing global-part mechanism.
+- Keep all changes preview-only. Obtain separate owner approval before merge/release/deployment.
