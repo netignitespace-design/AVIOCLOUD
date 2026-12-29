@@ -13,6 +13,7 @@ Use this checklist only against the latest approved preview deployment. Do not u
 - [ ] Edit heading and rich text directly on the canvas.
 - [ ] Open Layers while still in Simple mode.
 - [ ] Reorder sibling layers with the up/down controls and with the keyboard shortcuts.
+- [ ] At a narrow/mobile viewport, use touch to tap the layer move controls and confirm the targets are easy to hit.
 - [ ] Confirm first/last sibling controls are disabled at their boundaries.
 - [ ] Lock a layer and confirm it cannot be moved or edited until unlocked.
 - [ ] Undo and redo each move; confirm the exact order is restored.
