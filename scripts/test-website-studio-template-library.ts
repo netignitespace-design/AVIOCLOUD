@@ -12,6 +12,9 @@ import { AVIO_TEMPLATE_SCHEMA_VERSION, createAvioTemplateDocument, validateAvioT
 import { createEmptyAvioPageDocument, validateAvioPageDocument } from '../src/portal/website-builder/engine/document.js';
 import { getAvioBuiltInStylePresets, validateAvioStylePreset } from '../src/portal/website-builder/engine/stylePresets.js';
 import { applyAvioCommand } from '../src/portal/website-builder/engine/commands.js';
+import { getAvioComponent } from '../src/portal/website-builder/engine/registry.js';
+import { AVIO_ICON_LIBRARY } from '../src/portal/website-builder/engine/iconLibrary.js';
+import { createAvioSavedSection, createAvioSavedSectionPreviewDocument } from '../src/portal/website-builder/engine/reusableSections.js';
 
 const audit = validateAvioTemplateLibrary();
 assert.equal(audit.valid, true, audit.issues.join('\n'));
@@ -23,6 +26,22 @@ const templateDocument = createAvioTemplateDocument('section-hero-split', (() =>
 assert.equal(AVIO_TEMPLATE_SCHEMA_VERSION, 1);
 assert.equal(templateDocument.schemaVersion, AVIO_TEMPLATE_SCHEMA_VERSION);
 assert.equal(validateAvioTemplateDocument(templateDocument).valid, true);
+
+assert.ok(AVIO_ICON_LIBRARY.length >= 40, 'The icon library should offer a useful curated selection.');
+const iconDefinition = getAvioComponent('Icon');
+assert.ok(iconDefinition, 'Icon must be a registered native component.');
+assert.deepEqual(iconDefinition.validateProps({ name: 'mail', size: 28, strokeWidth: 2, color: '#2563eb', ariaLabel: 'Email us' }), []);
+assert.ok(iconDefinition.validateProps({ name: 'untrusted-icon', size: 28, strokeWidth: 2, color: '#2563eb', ariaLabel: '' }).length > 0, 'Unknown icon names must be rejected.');
+assert.ok(iconDefinition.validateProps({ name: 'mail', size: 999, strokeWidth: 2, color: '#2563eb', ariaLabel: '' }).length > 0, 'Icon size must stay within the supported range.');
+
+const savedSectionPage = createEmptyAvioPageDocument('saved_section_preview_test', () => 'saved_section_preview_root');
+const savedSectionSubtree = createAvioTemplateDocument('section-hero-centred', (() => { let id = 0; return () => 'saved_section_node_' + id++; })()).subtree;
+Object.assign(savedSectionPage.nodes, savedSectionSubtree.nodes);
+savedSectionPage.nodes[savedSectionPage.rootNodeId].slots.content.push(savedSectionSubtree.rootId);
+const savedSection = createAvioSavedSection(savedSectionPage, savedSectionSubtree.rootId, 'Preview test section', 'saved_preview_test');
+const savedSectionPreview = createAvioSavedSectionPreviewDocument(savedSection);
+assert.equal(validateAvioPageDocument(savedSectionPreview).valid, true, 'Saved section preview must be a valid native document.');
+assert.deepEqual(savedSectionPreview.nodes[savedSectionPreview.rootNodeId].slots.content, [savedSection.rootId], 'Preview must reference the original saved subtree without mutating it.');
 
 const counts = getAvioTemplateLibraryCounts();
 assert.equal(counts.sections > 0, true);
