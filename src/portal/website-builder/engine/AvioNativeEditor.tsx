@@ -21,6 +21,7 @@ import { analyzeAvioAccessibility, analyzeAvioDesign, analyzeAvioPerformance } f
 import { cloneAvioSavedSection, createAvioSavedSection, createAvioSavedSectionPreviewDocument, readAvioSavedSections, type AvioSavedSection } from './reusableSections';
 import { AVIO_ICON_LIBRARY } from './iconLibrary';
 import { AvioIconView } from './IconView';
+import { cloneAvioSavedComponent, createAvioSavedComponent, createAvioSavedComponentPreviewDocument, readAvioSavedComponents, type AvioSavedComponent } from './reusableComponents';
 import {
   buildAvioDraftStorageKey,
   evaluateAvioLocalDraftRecovery,
@@ -415,6 +416,7 @@ export function AvioNativeEditor({
   latestSiteManifestRef.current = siteManifest;
   const theme = mergeAvioSiteTheme(siteManifest.theme);
   const savedSections = React.useMemo(() => readAvioSavedSections(siteManifest.settings), [siteManifest.settings]);
+  const savedComponents = React.useMemo(() => readAvioSavedComponents(siteManifest.settings), [siteManifest.settings]);
   const stylePresets = React.useMemo(() => readAvioStylePresets(siteManifest.settings), [siteManifest.settings]);
   const templateLibraryPreferences = React.useMemo(() => readAvioTemplateLibraryPreferences(siteManifest.settings), [siteManifest.settings]);
   const historyRef = React.useRef<AvioDocumentHistory | null>(null);
@@ -437,6 +439,7 @@ export function AvioNativeEditor({
   const [blockSearch, setBlockSearch] = React.useState('');
   const [blockCategory, setBlockCategory] = React.useState<'all' | 'layout' | 'text' | 'media' | 'business' | 'icons'>('all');
   const [savedSectionName, setSavedSectionName] = React.useState('');
+  const [savedComponentName, setSavedComponentName] = React.useState('');
   const [stylePresetName, setStylePresetName] = React.useState('');
   const [viewport, setViewport] = React.useState<NativeViewport>('desktop');
   const [activeBreakpoint, setActiveBreakpoint] = React.useState<'base' | 'tablet' | 'mobile'>('base');
@@ -452,13 +455,14 @@ export function AvioNativeEditor({
   const [editingPageTitle, setEditingPageTitle] = React.useState('');
   const [editingPageSlug, setEditingPageSlug] = React.useState('');
   const [templateCategory, setTemplateCategory] = React.useState<AvioTemplateCategory>('section');
-  const [startMode, setStartMode] = React.useState<'page' | 'website' | 'sections' | 'siteParts'>('page');
+  const [startMode, setStartMode] = React.useState<'page' | 'website' | 'sections' | 'siteParts' | 'components'>('page');
   const [templateSearch, setTemplateSearch] = React.useState('');
   const [templateCategoryFilter, setTemplateCategoryFilter] = React.useState('all');
   const [templateStyleFilter, setTemplateStyleFilter] = React.useState('all');
   const [templateCollectionFilter, setTemplateCollectionFilter] = React.useState('all');
   const [templatePreview, setTemplatePreview] = React.useState<TemplatePreviewState | null>(null);
   const [savedSectionPreview, setSavedSectionPreview] = React.useState<AvioSavedSection | null>(null);
+  const [savedComponentPreview, setSavedComponentPreview] = React.useState<AvioSavedComponent | null>(null);
   const [templatePreviewViewport, setTemplatePreviewViewport] = React.useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [activeThemePreset, setActiveThemePreset] = React.useState<'custom' | 'balanced' | 'minimal' | 'bold' | 'dark' | 'warm'>('custom');
   const [inlineEdit, setInlineEdit] = React.useState<{ nodeId: string; property: string; value: string } | null>(null);
@@ -1652,6 +1656,65 @@ export function AvioNativeEditor({
     });
   };
 
+  const saveSelectedComponent = () => {
+    if (!siteManifestEnabled || globalPartEditingKind || !selectedNode || selectedNode.type === 'PageRoot') return;
+    try {
+      const saved = createAvioSavedComponent(document, selectedNode.id, savedComponentName, makeId());
+      if (savedComponents.length >= 30) throw new Error('Your reusable component library is full. Remove an old component before adding another.');
+      if (savedComponents.some((item) => item.name.toLowerCase() === saved.name.toLowerCase())) throw new Error('A reusable component with this name already exists.');
+      setSiteManifest((currentSite) => {
+        const next = { ...currentSite, settings: { ...currentSite.settings, savedComponents: [...readAvioSavedComponents(currentSite.settings), saved] as unknown as JsonValue } };
+        const validation = validateAvioSiteManifest(next);
+        if (!validation.valid) {
+          setSaveError(validation.issues.map((item) => item.message).join(' '));
+          return currentSite;
+        }
+        setSaveError('');
+        setAutosavePaused(false);
+        setStatus('Unsaved changes');
+        return next;
+      });
+      setSavedComponentName('');
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'This component could not be saved.');
+    }
+  };
+
+  const insertSavedComponent = (componentId: string) => {
+    if (!siteManifestEnabled || globalPartEditingKind) return;
+    const component = savedComponents.find((item) => item.id === componentId);
+    if (!component) return;
+    const target = findInsertionTarget(document, selectedId, component.rootType);
+    if (!target) {
+      setSaveError('This component cannot be inserted into the selected area. Choose a compatible section or layout container.');
+      return;
+    }
+    try {
+      const nodes = cloneAvioSavedComponent(component, makeId);
+      const result = commit({ type: 'restore-subtree', ...target, nodes }, 'Insert reusable component');
+      if (result) setSelectedId(Object.values(nodes)[0]?.id ?? null);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'This component could not be inserted.');
+    }
+  };
+
+  const removeSavedComponent = (componentId: string) => {
+    const component = savedComponents.find((item) => item.id === componentId);
+    if (!component || typeof window !== 'undefined' && !window.confirm('Remove "' + component.name + '" from this website’s component library? Existing pages will not be changed.')) return;
+    setSiteManifest((currentSite) => {
+      const next = { ...currentSite, settings: { ...currentSite.settings, savedComponents: readAvioSavedComponents(currentSite.settings).filter((item) => item.id !== componentId) as unknown as JsonValue } };
+      const validation = validateAvioSiteManifest(next);
+      if (!validation.valid) {
+        setSaveError(validation.issues.map((item) => item.message).join(' '));
+        return currentSite;
+      }
+      setSaveError('');
+      setAutosavePaused(false);
+      setStatus('Unsaved changes');
+      return next;
+    });
+  };
+
   const updateNodeStyle = (nodeId: string, property: AvioStyleProperty, value: string) => {
     const target = document.nodes[nodeId];
     if (!target || target.meta?.locked) return;
@@ -2383,24 +2446,56 @@ export function AvioNativeEditor({
                   <button type="button" className={startMode === 'website' ? 'is-active' : ''} aria-pressed={startMode === 'website'} disabled={!siteManifestEnabled || !onApplySiteStarter} onClick={() => { setStartMode('website'); setTemplateSearch(''); setTemplateCategoryFilter('all'); setTemplateStyleFilter('all'); }}><Globe2 size={15} /><span>Full website</span></button>
                   <button type="button" className={startMode === 'sections' ? 'is-active' : ''} aria-pressed={startMode === 'sections'} onClick={() => { setStartMode('sections'); setTemplateCategory('section'); setTemplateSearch(''); setTemplateCategoryFilter('all'); setTemplateStyleFilter('all'); }}><Blocks size={15} /><span>Sections</span></button>
                   <button type="button" className={startMode === 'siteParts' ? 'is-active' : ''} aria-pressed={startMode === 'siteParts'} disabled={!siteManifestEnabled} onClick={() => { setStartMode('siteParts'); setTemplateCategory(sitePartKind); setTemplateSearch(''); setTemplateCategoryFilter('all'); setTemplateStyleFilter('all'); }}><PanelsTopLeft size={15} /><span>Header & footer</span></button>
+                  <button type="button" className={startMode === 'components' ? 'is-active' : ''} aria-pressed={startMode === 'components'} disabled={!siteManifestEnabled} onClick={() => { setStartMode('components'); setTemplateSearch(''); setTemplateCategoryFilter('all'); setTemplateStyleFilter('all'); }}><Layers3 size={15} /><span>My components</span></button>
                 </div>
                 <label className="avio-native-template-search">
-                  <span>{startMode === 'page' ? 'Find a page layout' : startMode === 'website' ? 'Find a website starter' : startMode === 'sections' ? 'Find a section' : 'Find a header or footer'}</span>
-                  <input value={templateSearch} onChange={(event) => setTemplateSearch(event.target.value)} placeholder={startMode === 'page' ? 'Search page layouts…' : startMode === 'website' ? 'Search complete websites…' : startMode === 'sections' ? 'Search sections…' : 'Search headers and footers…'} aria-label="Search templates" />
+                  <span>{startMode === 'page' ? 'Find a page layout' : startMode === 'website' ? 'Find a website starter' : startMode === 'sections' ? 'Find a section' : startMode === 'components' ? 'Find a saved component' : 'Find a header or footer'}</span>
+                  <input value={templateSearch} onChange={(event) => setTemplateSearch(event.target.value)} placeholder={startMode === 'page' ? 'Search page layouts…' : startMode === 'website' ? 'Search complete websites…' : startMode === 'sections' ? 'Search sections…' : startMode === 'components' ? 'Search your saved components…' : 'Search headers and footers…'} aria-label="Search templates" />
                 </label>
-                <div className="avio-native-template-filters" aria-label="Filter template library">
-                  <label><span>Category</span><select value={templateCategoryFilter} onChange={(event) => setTemplateCategoryFilter(event.target.value)} aria-label="Filter templates by category">
-                    {AVIO_TEMPLATE_CATEGORY_OPTIONS[startMode].map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                  </select></label>
-                  <label><span>Style</span><select value={templateStyleFilter} onChange={(event) => setTemplateStyleFilter(event.target.value)} aria-label="Filter templates by style">
-                    {AVIO_TEMPLATE_STYLE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                  </select></label>
-                  <label><span>Collection</span><select value={templateCollectionFilter} onChange={(event) => setTemplateCollectionFilter(event.target.value)} aria-label="Filter templates by collection">
-                    {AVIO_TEMPLATE_COLLECTION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                  </select></label>
-                  <button type="button" onClick={() => { setTemplateCategoryFilter('all'); setTemplateStyleFilter('all'); setTemplateCollectionFilter('all'); setTemplateSearch(''); }}>Reset filters</button>
-                </div>
+                {startMode !== 'components' && (
+                  <div className="avio-native-template-filters" aria-label="Filter template library">
+                    <label><span>Category</span><select value={templateCategoryFilter} onChange={(event) => setTemplateCategoryFilter(event.target.value)} aria-label="Filter templates by category">
+                      {(startMode === 'components' ? [] : AVIO_TEMPLATE_CATEGORY_OPTIONS[startMode]).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </select></label>
+                    <label><span>Style</span><select value={templateStyleFilter} onChange={(event) => setTemplateStyleFilter(event.target.value)} aria-label="Filter templates by style">
+                      {AVIO_TEMPLATE_STYLE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </select></label>
+                    <label><span>Collection</span><select value={templateCollectionFilter} onChange={(event) => setTemplateCollectionFilter(event.target.value)} aria-label="Filter templates by collection">
+                      {AVIO_TEMPLATE_COLLECTION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </select></label>
+                    <button type="button" onClick={() => { setTemplateCategoryFilter('all'); setTemplateStyleFilter('all'); setTemplateCollectionFilter('all'); setTemplateSearch(''); }}>Reset filters</button>
+                  </div>
+                )}
 
+                {startMode === 'components' && (
+                  <section className="avio-native-reusable-components" aria-label="My reusable components">
+                    <div className="avio-native-site-starters__heading">
+                      <strong>Reusable components</strong>
+                      <span>Save any editable element or layout and reuse it on other pages in this website.</span>
+                    </div>
+                    <div className="avio-native-saved-component-create">
+                      <label className="avio-native-field"><span>Component name</span><input value={savedComponentName} onChange={(event) => setSavedComponentName(event.target.value)} placeholder="e.g. Primary feature card" aria-label="Saved component name" maxLength={80} /></label>
+                      <button type="button" onClick={saveSelectedComponent} disabled={saving || globalPartEditingKind !== null || !selectedNode || selectedNode.type === 'PageRoot' || Boolean(selectedNode.meta?.locked) || !savedComponentName.trim()}>Save selected element</button>
+                    </div>
+                    {(!selectedNode || selectedNode.type === 'PageRoot') && <small className="avio-native-field-help">Select an element on the canvas or in Layers before saving it.</small>}
+                    {globalPartEditingKind && <small className="avio-native-field-help">Finish editing the global header or footer before saving a reusable component.</small>}
+                    <div className="avio-native-saved-component-list">
+                      {savedComponents.filter((item) => !templateSearch.trim() || item.name.toLowerCase().includes(templateSearch.trim().toLowerCase())).map((item) => (
+                        <article key={item.id} className="avio-native-saved-component-card">
+                          <TemplateLivePreview kind="section" templateId={'saved-component-' + item.id} label={item.name} document={createAvioSavedComponentPreviewDocument(item)} />
+                          <div className="avio-native-saved-component-copy"><strong>{item.name}</strong><small>{getAvioComponent(item.rootType)?.label ?? item.rootType} · {Object.keys(item.nodes).length} elements</small></div>
+                          <div className="avio-native-saved-section-actions">
+                            <button type="button" className="avio-native-template-preview-action" onClick={() => { setSavedComponentPreview(item); setTemplatePreviewViewport('desktop'); }}>Preview</button>
+                            <button type="button" onClick={() => insertSavedComponent(item.id)} disabled={saving || globalPartEditingKind !== null}>Insert</button>
+                            <button type="button" className="avio-native-saved-section-remove" onClick={() => removeSavedComponent(item.id)} disabled={saving} aria-label={'Remove saved component ' + item.name} title="Remove from library">×</button>
+                          </div>
+                        </article>
+                      ))}
+                      {savedComponents.length === 0 && <div className="avio-native-coming-soon">No reusable components yet. Select an element, give it a name and save it here.</div>}
+                      {savedComponents.length > 0 && savedComponents.filter((item) => !templateSearch.trim() || item.name.toLowerCase().includes(templateSearch.trim().toLowerCase())).length === 0 && <div className="avio-native-coming-soon">No saved components match this search.</div>}
+                    </div>
+                  </section>
+                )}
                 {startMode === 'page' && (
                   <>
                     {onCreatePage && (
@@ -3647,6 +3742,32 @@ export function AvioNativeEditor({
               <div>
                 <button type="button" className="avio-native-template-preview-action" onClick={() => setSavedSectionPreview(null)}>Keep browsing</button>
                 <button type="button" disabled={saving || globalPartEditingKind !== null} onClick={() => { insertSavedSection(savedSectionPreview.id); setSavedSectionPreview(null); }}>Insert saved section</button>
+              </div>
+            </footer>
+          </section>
+        </div>
+      )}
+      {savedComponentPreview && (
+        <div className="avio-native-template-preview-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSavedComponentPreview(null); }}>
+          <section className="avio-native-template-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="avio-saved-component-preview-title">
+            <header>
+              <div><span>MY REUSABLE COMPONENT</span><h2 id="avio-saved-component-preview-title">{savedComponentPreview.name}</h2><p>{getAvioComponent(savedComponentPreview.rootType)?.label ?? savedComponentPreview.rootType} · {Object.keys(savedComponentPreview.nodes).length} editable elements</p></div>
+              <button type="button" onClick={() => setSavedComponentPreview(null)} aria-label="Close component preview">×</button>
+            </header>
+            <div className="avio-native-template-preview-dialog__devices" role="group" aria-label="Component preview device size">
+              <span>Preview size</span>
+              <button type="button" className={templatePreviewViewport === 'desktop' ? 'is-active' : ''} aria-pressed={templatePreviewViewport === 'desktop'} onClick={() => setTemplatePreviewViewport('desktop')}>Desktop</button>
+              <button type="button" className={templatePreviewViewport === 'tablet' ? 'is-active' : ''} aria-pressed={templatePreviewViewport === 'tablet'} onClick={() => setTemplatePreviewViewport('tablet')}>Tablet</button>
+              <button type="button" className={templatePreviewViewport === 'mobile' ? 'is-active' : ''} aria-pressed={templatePreviewViewport === 'mobile'} onClick={() => setTemplatePreviewViewport('mobile')}>Mobile</button>
+            </div>
+            <div className="avio-native-template-preview-dialog__canvas">
+              <TemplateLivePreview kind="section" templateId={'saved-component-' + savedComponentPreview.id} label={savedComponentPreview.name} viewport={templatePreviewViewport} document={createAvioSavedComponentPreviewDocument(savedComponentPreview)} />
+            </div>
+            <footer>
+              <span>Preview only · Your page has not changed.</span>
+              <div>
+                <button type="button" className="avio-native-template-preview-action" onClick={() => setSavedComponentPreview(null)}>Keep browsing</button>
+                <button type="button" disabled={saving || globalPartEditingKind !== null} onClick={() => { insertSavedComponent(savedComponentPreview.id); setSavedComponentPreview(null); }}>Insert component</button>
               </div>
             </footer>
           </section>
