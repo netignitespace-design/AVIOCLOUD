@@ -23,7 +23,9 @@ function validateSavedComponent(value: unknown): value is AvioSavedComponent {
   if (!root || root.id !== value.rootId || root.type !== value.rootType) return false;
   if (['PageRoot', 'Navigation', 'Footer'].includes(root.type)) return false;
   const pageRootId = 'saved-component-validation-root';
-  if (Object.prototype.hasOwnProperty.call(nodes, pageRootId)) return false;
+  const rowId = 'saved-component-validation-row';
+  if (Object.prototype.hasOwnProperty.call(nodes, pageRootId) || Object.prototype.hasOwnProperty.call(nodes, rowId)) return false;
+  const wrapsColumn = value.rootType === 'Column';
   const document: AvioPageDocument = {
     schemaVersion: 1,
     pageId: 'saved-component-validation',
@@ -35,8 +37,11 @@ function validateSavedComponent(value: unknown): value is AvioSavedComponent {
         componentVersion: 1,
         props: {},
         styles: {},
-        slots: { content: [value.rootId] },
+        slots: { content: [wrapsColumn ? rowId : value.rootId] },
       },
+      ...(wrapsColumn ? {
+        [rowId]: { id: rowId, type: 'Row', componentVersion: 1, props: { gap: '24px', align: 'stretch', wrap: true }, styles: {}, slots: { columns: [value.rootId] } },
+      } : {}),
       ...nodes,
     },
   };
@@ -118,7 +123,10 @@ export function cloneAvioSavedComponent(component: AvioSavedComponent, createId:
 
 export function createAvioSavedComponentPreviewDocument(component: AvioSavedComponent): AvioPageDocument {
   let rootId = 'preview_saved_component_' + component.id + '_root';
+  let rowId = 'preview_saved_component_' + component.id + '_row';
   while (Object.prototype.hasOwnProperty.call(component.nodes, rootId)) rootId += '_preview';
+  while (Object.prototype.hasOwnProperty.call(component.nodes, rowId) || rowId === rootId) rowId += '_preview';
+  const wrapsColumn = component.rootType === 'Column';
   const document: AvioPageDocument = {
     schemaVersion: 1,
     pageId: 'preview_saved_component_' + component.id,
@@ -130,8 +138,11 @@ export function createAvioSavedComponentPreviewDocument(component: AvioSavedComp
         componentVersion: 1,
         props: {},
         styles: {},
-        slots: { content: [component.rootId] },
+        slots: { content: [wrapsColumn ? rowId : component.rootId] },
       },
+      ...(wrapsColumn ? {
+        [rowId]: { id: rowId, type: 'Row', componentVersion: 1, props: { gap: '24px', align: 'stretch', wrap: true }, styles: {}, slots: { columns: [component.rootId] } },
+      } : {}),
       ...JSON.parse(JSON.stringify(component.nodes)) as Record<string, AvioNode>,
     },
   };
