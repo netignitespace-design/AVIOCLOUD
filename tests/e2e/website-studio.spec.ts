@@ -1821,6 +1821,13 @@ test('resets all responsive overrides for the active device without changing inh
 
   await expect(fontSize).toHaveValue('40px');
   await expect(page.getByText('0 custom overrides on mobile.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(fontSize).toHaveValue('24px');
+  await expect(page.getByText('1 custom override on mobile.')).toBeVisible();
+  await page.getByRole('button', { name: 'Redo' }).click();
+  await expect(fontSize).toHaveValue('40px');
+  await expect(page.getByText('0 custom overrides on mobile.')).toBeVisible();
 });
 
 
