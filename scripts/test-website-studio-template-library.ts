@@ -54,16 +54,21 @@ for (const componentType of ['Button', 'Section', 'Container', 'Image', 'Heading
 
 const styledPage = createEmptyAvioPageDocument('template_glass_style_test', () => 'template_glass_node');
 styledPage.nodes[styledPage.rootNodeId].styles.base = { background: 'var(--avio-background-brandGradient)', backdropFilter: 'blur(18px)' };
-styledPage.nodes[styledPage.rootNodeId].meta = { motion: 'fade-up' };
+styledPage.nodes[styledPage.rootNodeId].meta = { motion: 'fade-up', hover: 'lift' };
 assert.equal(validateAvioPageDocument(styledPage).valid, true);
 const invalidMotionPage = structuredClone(styledPage);
 invalidMotionPage.nodes[invalidMotionPage.rootNodeId].meta = { motion: 'untrusted-animation' as never };
 assert.equal(validateAvioPageDocument(invalidMotionPage).valid, false, 'Unknown motion names must be rejected.');
+const invalidHoverPage = structuredClone(styledPage);
+invalidHoverPage.nodes[invalidHoverPage.rootNodeId].meta = { hover: 'unsafe-hover' as never };
+assert.equal(validateAvioPageDocument(invalidHoverPage).valid, false, 'Unknown hover names must be rejected.');
 const motionCommandPage = createEmptyAvioPageDocument('template_motion_command_test', () => 'template_motion_command_root');
-const motionCommand = applyAvioCommand(motionCommandPage, { type: 'set-meta', nodeId: motionCommandPage.rootNodeId, patch: { motion: 'fade-up' } });
+const motionCommand = applyAvioCommand(motionCommandPage, { type: 'set-meta', nodeId: motionCommandPage.rootNodeId, patch: { motion: 'fade-up', hover: 'lift' } });
 assert.equal(motionCommand.document.nodes[motionCommandPage.rootNodeId].meta?.motion, 'fade-up');
+assert.equal(motionCommand.document.nodes[motionCommandPage.rootNodeId].meta?.hover, 'lift');
 const motionUndo = applyAvioCommand(motionCommand.document, motionCommand.inverse);
 assert.equal(motionUndo.document.nodes[motionCommandPage.rootNodeId].meta?.motion, undefined, 'Entrance motion must undo cleanly.');
+assert.equal(motionUndo.document.nodes[motionCommandPage.rootNodeId].meta?.hover, undefined, 'Hover interactions must undo cleanly.');
 
 for (const preset of AVIO_SITE_THEME_PRESETS) {
   const applied = applyAvioSiteThemePreset(undefined, preset.id);
