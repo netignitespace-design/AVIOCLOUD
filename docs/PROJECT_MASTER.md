@@ -3785,15 +3785,15 @@ No production database, customer data, Vercel project setting, DNS/provider conf
 
 - Live production Vercel deployment rechecked: `dpl_C3ZGr14kfCYHcFQ3cHPnC5B7rT2f`, READY, main commit `5199dc712b5a347705ef4f0f7dbe2730ab495e79`. Production aliases remain assigned. No production deployment was created by this work.
 - Live Supabase migration ledger rechecked read-only. Latest recorded migration is `20261223074641` (`restrict_project_deliverable_client_updates`). No database operation or migration was performed.
-- Full `test:website-studio` regression script passed in a preview build for code commit `8b62ee8c796b8ed35c6a0ab9e1b9be3f65525615`. This includes the template/theme contract test, all five global design presets, built-in element style presets and persisted favourite/recent filters. The audit reported 18 sections, 10 headers, 10 footers, 7 page layouts and 5 complete website starters.
-- Standard production build command (`tsc --noEmit && vite build`) passed on final source head `f37f3c126c47d3034375936ea9dd744a21f9e917`. Vercel preview `dpl_CKghzE4EaLF96eGjnvApE5pgpd1k` is READY at https://aviocloud-frxfyq87o-netignitespace-designs-projects.vercel.app.
+- Full `test:website-studio` regression script passed in a preview build for code commit `43b843e47ae7b5bd1fcad392394f68b2677f118c`. This includes the template/theme contract test, all five global design presets, built-in element style presets, persisted favourite/recent filters, and entrance/hover metadata plus undo tests. The audit reported 18 sections, 10 headers, 10 footers, 7 page layouts and 5 complete website starters.
+- Standard production build command (`tsc --noEmit && vite build`) passed on final source head `1f53620d375a31118d075c4655f6fb21a2550b07`. Vercel preview `dpl_BNkrEPUjVY1TqcbNDzy7tbCWBi5N` is READY at https://aviocloud-rjnat76pq-netignitespace-designs-projects.vercel.app.
 - GitHub Actions minutes are exhausted until 1 January 2027. Playwright browser tests have not been executed for this head; the protected preview still requires an authenticated team member for manual browser acceptance.
 
 ### Remaining programme work
 
 - Complete the redesigned editor workspace and responsive layout manipulation, including stronger contextual controls and hierarchy/layers workflows.
-- Expand reusable components, global headers/footers, visual effects, animation and interaction presets, icon/button libraries and component collections.
-- Improve template library UX further with dedicated saved/favourite/recent states, richer responsive preview switching and template details.
+- Expand the icon library and reusable component collection, and add richer global component management for shared headers, footers and other reusable blocks.
+- Add true device-width template preview switching and improve template detail views and saved-section preview/management.
 - Complete quality/performance/accessibility checks, authenticated browser acceptance and exact-head Playwright execution when Actions minutes are available.
 - Review and test the complete stacked PR chain in dependency order.
 
