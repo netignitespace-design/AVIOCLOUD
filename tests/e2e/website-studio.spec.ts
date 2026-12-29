@@ -1558,7 +1558,7 @@ test('responsive visibility and image focal-point controls save per breakpoint',
   expect(saved?.body?.data?.nodes?.[nodeId!]?.props?.target).toBe('_blank');
 });
 
-test('sections can switch between stacked, flex and responsive grid layouts', async ({ page }) => {
+test('sections expose flex and responsive grid layout controls', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio');
 
@@ -1570,6 +1570,9 @@ test('sections can switch between stacked, flex and responsive grid layouts', as
   const layoutMode = page.getByRole('group', { name: 'Layout mode' });
   await layoutMode.getByRole('button', { name: 'Grid layout' }).click();
   await expect(section).toHaveCSS('display', 'grid');
+  await layoutMode.getByRole('button', { name: 'Flex layout' }).click();
+  await expect(section).toHaveCSS('display', 'flex');
+  await layoutMode.getByRole('button', { name: 'Grid layout' }).click();
 
   const gridColumns = page.getByRole('group', { name: 'Grid columns' });
   await gridColumns.getByRole('button', { name: 'Three columns' }).click();
