@@ -1940,8 +1940,9 @@ test('keeps Website Studio open when save-before-exit fails', async ({ page }) =
 test('labels the active website and page separately in the workspace header', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
-  const context = page.getByLabel(/Website: .*; Page:/);
+  const context = page.locator('.avio-native-context-label');
   await expect(context).toBeVisible();
+  await expect(context).toHaveAttribute('aria-label', /Website: .*; Page:/);
   await expect(context).toContainText('SITE');
   await expect(context).toContainText('PAGE');
 });
