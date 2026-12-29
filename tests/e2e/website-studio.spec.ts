@@ -1817,3 +1817,24 @@ test('element hierarchy breadcrumbs navigate back to parent elements', async ({ 
   await hierarchy.getByRole('button', { name: 'Page', exact: true }).click();
   await expect(hierarchy.locator('[aria-current="page"]')).toHaveText('Page');
 });
+
+test('website switcher changes the active client website without mixing page content', async ({ page }) => {
+  await installWebsiteStudioMocks(page, true, true);
+  await page.goto('/portal/website/studio');
+
+  const switcher = page.getByLabel('Switch website');
+  await expect(switcher).toBeVisible();
+  await expect(switcher.locator('option')).toHaveCount(2);
+  await expect(page.getByText('A better space for your business.', { exact: true })).toBeVisible();
+
+  await switcher.selectOption(ids.secondSite);
+  await expect.poll(() => switcher.inputValue()).toBe(ids.secondSite);
+  await expect(page.getByText('Second website content stays separate.', { exact: true })).toBeVisible();
+  await expect(page.getByText('A better space for your business.', { exact: true })).toHaveCount(0);
+
+  await switcher.selectOption(ids.site);
+  await expect.poll(() => switcher.inputValue()).toBe(ids.site);
+  await expect(page.getByText('A better space for your business.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Second website content stays separate.', { exact: true })).toHaveCount(0);
+});
+
