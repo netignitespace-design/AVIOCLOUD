@@ -2423,6 +2423,7 @@ export function AvioNativeEditor({
                           <div className="avio-native-template-card__actions"><button type="button" className="avio-native-template-preview-action" onClick={() => setTemplatePreview({ kind: template.category, templateId: template.id, title: template.name, description: template.description, actionLabel: template.category === 'section' ? 'Add section' : 'Use template', actionType: 'template' })}>Preview</button><button type="button" onClick={() => addTemplate(template.id)}>{template.category === 'section' ? 'Add section' : 'Use template'}</button></div>
                         </article>
                       ))}
+                      {getAvioTemplates(startMode === 'sections' ? 'section' : templateCategory).filter((template) => (!templateSearch.trim() || (template.name + ' ' + template.description).toLowerCase().includes(templateSearch.trim().toLowerCase())) && matchesAvioTemplateLibraryFilters(template.id, startMode as AvioTemplateLibraryMode, templateCategoryFilter, templateStyleFilter)).length === 0 && <div className="avio-native-coming-soon">No templates match these filters. Try another category or style.</div>}
                     </div>
                   </>
                 )}
@@ -3322,6 +3323,7 @@ export function AvioNativeEditor({
                   {selectedNode.type === 'Section' && (
                     <>
                       <ColorControl label="Section background" value={String(selectedNode.props.background ?? 'transparent')} onChange={(value) => updateProp('background', value)} />
+                      <label className="avio-native-field"><span>Custom background / gradient</span><input value={String(selectedStyle.background ?? '')} placeholder="linear-gradient(135deg, #172438, #2563eb)" onChange={(event) => updateStyle('background', event.target.value)} spellCheck={false} /></label>
                       <ThemeTokenControl label="Use site background preset" value={String(selectedStyle.background ?? '')} tokens={theme.backgrounds ?? {}} variablePrefix="--avio-background" onChange={(value) => updateStyle('background', value)} />
                       <button type="button" className="avio-native-site-part" onClick={() => { setActivePanel('assets'); setPanelOpen(true); setInspectorOpen(false); setDesktopPanelCollapsed(false); }}>Choose background image</button>
                       {String(selectedNode.props.backgroundAssetId ?? '') && (
