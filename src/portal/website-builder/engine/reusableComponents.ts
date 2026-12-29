@@ -40,7 +40,7 @@ function validateSavedComponent(value: unknown): value is AvioSavedComponent {
         slots: { content: [wrapsColumn ? rowId : value.rootId] },
       },
       ...(wrapsColumn ? {
-        [rowId]: { id: rowId, type: 'Row', componentVersion: 1, props: { gap: '24px', align: 'stretch', wrap: true }, styles: {}, slots: { columns: [value.rootId] } },
+        [rowId]: { id: rowId, type: 'Row', componentVersion: 1, props: { gap: '24px', align: 'stretch', wrap: true }, styles: {}, slots: { columns: [value.rootId] } } as AvioNode,
       } : {}),
       ...nodes,
     },
@@ -141,7 +141,7 @@ export function createAvioSavedComponentPreviewDocument(component: AvioSavedComp
         slots: { content: [wrapsColumn ? rowId : component.rootId] },
       },
       ...(wrapsColumn ? {
-        [rowId]: { id: rowId, type: 'Row', componentVersion: 1, props: { gap: '24px', align: 'stretch', wrap: true }, styles: {}, slots: { columns: [component.rootId] } },
+        [rowId]: { id: rowId, type: 'Row', componentVersion: 1, props: { gap: '24px', align: 'stretch', wrap: true }, styles: {}, slots: { columns: [component.rootId] } } as AvioNode,
       } : {}),
       ...JSON.parse(JSON.stringify(component.nodes)) as Record<string, AvioNode>,
     },
