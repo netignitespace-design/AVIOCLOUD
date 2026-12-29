@@ -6,12 +6,18 @@ import {
   validateAvioTemplateLibrary,
 } from '../src/portal/website-builder/engine/templateLibrary.js';
 import { createAvioThemeCssVariables, validateAvioSiteTheme } from '../src/portal/website-builder/engine/theme.js';
+import { AVIO_TEMPLATE_SCHEMA_VERSION, createAvioTemplateDocument, validateAvioTemplateDocument } from '../src/portal/website-builder/engine/templates.js';
 
 const audit = validateAvioTemplateLibrary();
 assert.equal(audit.valid, true, audit.issues.join('\n'));
 assert.ok(audit.templateCount >= 20, 'The library should include a useful starter collection.');
 assert.ok(audit.pageLayoutCount >= 4, 'Both page and section libraries must be populated.');
 assert.ok(audit.websiteStarterCount >= 3, 'Complete website starters must remain available.');
+
+const templateDocument = createAvioTemplateDocument('section-hero-split', (() => { let id = 0; return () => 'template_contract_node_' + id++; })());
+assert.equal(AVIO_TEMPLATE_SCHEMA_VERSION, 1);
+assert.equal(templateDocument.schemaVersion, AVIO_TEMPLATE_SCHEMA_VERSION);
+assert.equal(validateAvioTemplateDocument(templateDocument).valid, true);
 
 const counts = getAvioTemplateLibraryCounts();
 assert.equal(counts.sections > 0, true);
