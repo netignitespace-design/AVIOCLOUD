@@ -473,6 +473,7 @@ export function AvioNativeEditor({
   const [status, setStatus] = React.useState('All changes saved');
   const [saveError, setSaveError] = React.useState('');
   const [savedSnapshot, setSavedSnapshot] = React.useState(() => JSON.stringify({ document, siteManifest }));
+  const savedSnapshotRef = React.useRef(savedSnapshot);
   const [sitePartKind, setSitePartKind] = React.useState<'header' | 'footer'>('header');
   const [globalPartEditingKind, setGlobalPartEditingKind] = React.useState<'header' | 'footer' | null>(null);
   const pageDocumentBackupRef = React.useRef<AvioPageDocument | null>(null);
@@ -560,7 +561,9 @@ export function AvioNativeEditor({
     else if (pageOrderChanged) setSiteManifest({ ...siteManifest, pageOrder: nextSite.pageOrder });
     const snapshotDocument = pageChanged ? nextDocument : document;
     const snapshotSite = siteIdChanged ? nextSite : siteManifest;
-    setSavedSnapshot(JSON.stringify({ document: snapshotDocument, siteManifest: snapshotSite }));
+    const nextSavedSnapshot = JSON.stringify({ document: snapshotDocument, siteManifest: snapshotSite });
+    savedSnapshotRef.current = nextSavedSnapshot;
+    setSavedSnapshot(nextSavedSnapshot);
     setAutosavePaused(false);
 
     if (typeof window !== 'undefined') {
@@ -739,6 +742,7 @@ export function AvioNativeEditor({
       latestSiteManifestRef.current = nextSite;
       setSiteManifest(nextSite);
       await onSaveRef.current(savedDocument, nextSite);
+      savedSnapshotRef.current = savedSnapshot;
       setSavedSnapshot(savedSnapshot);
       externalDirtyAcknowledgedRef.current = true;
       const latestSnapshot = JSON.stringify({
@@ -771,6 +775,31 @@ export function AvioNativeEditor({
       }
     }
   }, [saving, isDirty, siteManifest, pages, document, clearLocalDraft, onDirtyChange]);
+
+  const exitStudio = async () => {
+    if (!onExit || globalPartEditingKind) return;
+    if (inlineEdit) {
+      setSaveError('Finish inline editing before leaving Website Studio.');
+      return;
+    }
+    if (saving || saveInFlightRef.current) {
+      setSaveError('Wait for the current save to finish before leaving Website Studio.');
+      return;
+    }
+    if (isDirty) {
+      const saved = await save();
+      if (!saved) return;
+      const latestSnapshot = JSON.stringify({
+        document: latestDocumentRef.current,
+        siteManifest: latestSiteManifestRef.current,
+      });
+      if (latestSnapshot !== savedSnapshotRef.current) {
+        setSaveError('Newer changes are still being saved. Wait for the save to finish, then exit.');
+        return;
+      }
+    }
+    onExit();
+  };
 
   React.useEffect(() => {
     if (
@@ -841,7 +870,9 @@ export function AvioNativeEditor({
       historyRef.current!.replaceDocument(restoredDocument);
       setDocument(restoredDocument);
       setSelectedId(restoredDocument.rootNodeId);
-      setSavedSnapshot(JSON.stringify({ document: restoredDocument, siteManifest }));
+      const restoredSnapshot = JSON.stringify({ document: restoredDocument, siteManifest });
+      savedSnapshotRef.current = restoredSnapshot;
+      setSavedSnapshot(restoredSnapshot);
       setStatus('Restored version ' + revision);
       if (onLoadHistory) setHistoryItems(await onLoadHistory());
     } catch (error) {
@@ -2211,7 +2242,7 @@ export function AvioNativeEditor({
       <header className="avio-native-topbar">
         <div className="avio-native-brand">
           {onExit && (
-            <button type="button" className="avio-native-exit" onClick={onExit} disabled={Boolean(globalPartEditingKind)} aria-label="Exit Website Studio" title="Exit Website Studio">
+            <button type="button" className="avio-native-exit" onClick={() => void exitStudio()} disabled={Boolean(globalPartEditingKind) || saving || Boolean(inlineEdit)} aria-label="Exit Website Studio" title="Save changes before leaving Website Studio">
               <span aria-hidden="true">←</span>
               <span className="avio-native-exit-label">Exit</span>
             </button>
