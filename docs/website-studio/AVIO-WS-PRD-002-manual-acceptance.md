@@ -47,6 +47,8 @@ Use this checklist only against the latest approved preview deployment. Do not u
 - [ ] Leave the editor idle and confirm the save indicator does not restart repeatedly.
 - [ ] Make another edit while a save is in flight; confirm the newer edit is saved once afterward.
 - [ ] Reload after a successful save and confirm the edit remains.
+- [ ] Make an edit and immediately choose Exit; confirm the editor saves before navigating away.
+- [ ] Simulate a save failure and confirm Exit keeps the editor open with a visible error.
 - [ ] Exercise revision conflict/local draft recovery only with the test website.
 
 ## 7. Final checks
