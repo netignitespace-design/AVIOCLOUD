@@ -2775,7 +2775,16 @@ export function AvioNativeEditor({
                   <label className="avio-native-field"><span>Destination</span><input aria-label="Button destination" value={String(selectedNode.props.url ?? '')} onChange={(event) => updateProp('url', event.target.value)} placeholder="/page, #section, mailto:, tel:, https://" /><small className="avio-native-field-help">Use /page, #section, mailto:name@example.com, tel:+27123456789 or a full https:// URL.</small></label>
                 </>
               )}
-              {selectedNode.type === 'Image' && <><button type="button" className="avio-native-site-part" onClick={() => { setActivePanel('assets'); setPanelOpen(true); setInspectorOpen(false); setDesktopPanelCollapsed(false); }}>Choose from media library</button><label className="avio-native-field"><span>Image URL</span><input value={String(selectedNode.props.src ?? '')} onChange={(event) => updateProp('src', event.target.value)} /></label><label className="avio-native-field"><span>Alternative text</span><input value={String(selectedNode.props.alt ?? '')} onChange={(event) => updateProp('alt', event.target.value)} /></label><label className="avio-native-field"><span>Image link</span><input value={String(selectedNode.props.linkUrl ?? '')} onChange={(event) => updateProp('linkUrl', event.target.value)} placeholder="/, /about, https://" /></label></>}
+              {selectedNode.type === 'Image' && (
+                <>
+                  <button type="button" className="avio-native-site-part" onClick={() => { setActivePanel('assets'); setPanelOpen(true); setInspectorOpen(false); setDesktopPanelCollapsed(false); }}>Choose from media library</button>
+                  <label className="avio-native-field"><span>Image URL</span><input value={String(selectedNode.props.src ?? '')} onChange={(event) => updateProp('src', event.target.value)} placeholder="Choose media or paste an image URL" /></label>
+                  <label className="avio-native-field"><span>Alternative text</span><input value={String(selectedNode.props.alt ?? '')} onChange={(event) => updateProp('alt', event.target.value)} placeholder="Describe the image for screen readers" /><small className="avio-native-field-help">Describe the image's purpose. Leave blank only when the image is decorative.</small></label>
+                  <label className="avio-native-field"><span>Caption</span><input value={String(selectedNode.props.caption ?? '')} onChange={(event) => updateProp('caption', event.target.value)} placeholder="Optional caption shown below the image" /></label>
+                  <label className="avio-native-field"><span>Image link</span><input value={String(selectedNode.props.linkUrl ?? '')} onChange={(event) => updateProp('linkUrl', event.target.value)} placeholder="/, /about, https://" /></label>
+                  <label className="avio-native-field"><span>Open image link</span><select value={String(selectedNode.props.target ?? '_self')} onChange={(event) => updateProp('target', event.target.value)}><option value="_self">In this tab</option><option value="_blank">In a new tab</option></select></label>
+                </>
+              )}
                             </>
               )}
               {inspectorTab === 'layout' && (
