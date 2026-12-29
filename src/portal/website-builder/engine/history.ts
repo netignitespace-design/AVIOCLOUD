@@ -32,7 +32,7 @@ export class AvioDocumentHistory {
   constructor(document: AvioPageDocument, options: AvioHistoryOptions = {}) {
     this.state = { document, undoStack: [], redoStack: [], revision: 0 };
     this.maxEntries = Math.max(1, options.maxEntries ?? 100);
-    this.mergeWindowMs = Math.max(0, options.mergeWindowMs ?? 750);
+    this.mergeWindowMs = Math.max(0, options.mergeWindowMs ?? 1200);
     this.now = options.now ?? Date.now;
   }
 
