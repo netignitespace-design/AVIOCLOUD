@@ -2278,7 +2278,7 @@ export function AvioNativeEditor({
             ))}
           </nav>
           <div className="avio-native-panel-content">
-            <div className="avio-native-panel-heading"><span>WORKSPACE</span><h2>{activePanel === 'site' ? 'Site parts' : activePanel === 'settings' ? 'Site settings' : activePanel === 'templates' ? 'Library' : activePanel === 'add' ? 'Add anything' : activePanel === 'assets' ? 'Media' : activePanel === 'assistant' ? 'Design assistant' : activePanel[0].toUpperCase() + activePanel.slice(1)}</h2><button type="button" className="avio-native-panel-close" onClick={() => { setPanelOpen(false); setDesktopPanelCollapsed(true); }} aria-label="Close builder panel">×</button></div>
+            <div className="avio-native-panel-heading"><span>WORKSPACE</span><h2>{activePanel === 'site' ? 'Site parts' : activePanel === 'settings' ? 'Site settings' : activePanel === 'templates' ? 'Start here' : activePanel === 'add' ? 'Add anything' : activePanel === 'assets' ? 'Media' : activePanel === 'assistant' ? 'Design assistant' : activePanel[0].toUpperCase() + activePanel.slice(1)}</h2><button type="button" className="avio-native-panel-close" onClick={() => { setPanelOpen(false); setDesktopPanelCollapsed(true); }} aria-label="Close builder panel">×</button></div>
             {activePanel === 'add' && (
               <>
                 <p className="avio-native-panel-copy">Choose a ready-made section or add individual elements. New content is placed inside the selected area when supported.</p>
