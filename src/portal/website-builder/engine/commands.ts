@@ -2,6 +2,7 @@ import { validateAvioPageDocument } from './document';
 import { getAvioComponent } from './registry';
 import type {
   AvioNode,
+  AvioNodeMotionPreset,
   AvioPageDocument,
   AvioResponsiveStyles,
   JsonObject,
@@ -16,7 +17,7 @@ export type AvioCommand =
   | { type: 'set-prop'; nodeId: string; path: string[]; value: JsonValue }
   | { type: 'unset-prop'; nodeId: string; path: string[] }
   | { type: 'set-styles'; nodeId: string; breakpoint: 'base' | 'tablet' | 'mobile'; styles: Record<string, string | number> | null }
-  | { type: 'set-meta'; nodeId: string; patch: { label?: string | null; locked?: boolean | null; hidden?: boolean | null } }
+  | { type: 'set-meta'; nodeId: string; patch: { label?: string | null; locked?: boolean | null; hidden?: boolean | null; motion?: AvioNodeMotionPreset | null } }
   | { type: 'set-page-setting'; key: string; value: JsonValue }
   | { type: 'unset-page-setting'; key: string }
   | { type: 'restore-subtree'; parentId: string; slot: string; index: number; nodes: Record<string, AvioNode> }
@@ -389,8 +390,8 @@ function applyOne(
       if (node.meta?.locked && !unlockOnly && !undoLock) throw new AvioCommandError('This node is locked. Unlock it before changing its metadata.', 'node_locked');
       const oldMeta = node.meta ?? {};
       const nextMeta = { ...oldMeta };
-      const inversePatch: { label?: string | null; locked?: boolean | null; hidden?: boolean | null } = {};
-      for (const key of ['label', 'locked', 'hidden'] as const) {
+      const inversePatch: { label?: string | null; locked?: boolean | null; hidden?: boolean | null; motion?: AvioNodeMotionPreset | null } = {};
+      for (const key of ['label', 'locked', 'hidden', 'motion'] as const) {
         const value = command.patch[key];
         if (value === undefined) continue;
         const previous = oldMeta[key];
