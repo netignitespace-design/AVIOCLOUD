@@ -1849,6 +1849,7 @@ test('touch pointer dragging can reorder canvas sections without HTML drag-and-d
 
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByRole('button', { name: 'Add section', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Close builder panel' }).click();
 
   const sections = page.locator('.avio-native-canvas-scroll .avio-native-section');
   await expect(sections).toHaveCount(2);
