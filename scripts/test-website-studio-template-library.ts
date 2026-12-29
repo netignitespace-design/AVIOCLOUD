@@ -29,8 +29,12 @@ assert.equal(getAvioTemplateLibraryMetadata('section-hero-dark', 'sections').cat
 assert.equal(getAvioTemplateLibraryMetadata('section-hero-dark', 'sections').style, 'dark');
 assert.equal(getAvioTemplateLibraryMetadata('page-contact', 'page').category, 'contact');
 assert.equal(getAvioTemplateLibraryMetadata('starter-property', 'website').category, 'property');
+assert.equal(getAvioTemplateLibraryMetadata('starter-creative-studio', 'website').category, 'creative');
+assert.equal(getAvioTemplateLibraryMetadata('section-portfolio-grid', 'sections').category, 'portfolio');
+assert.equal(getAvioTemplateLibraryMetadata('section-products-grid', 'sections').category, 'products');
 assert.equal(matchesAvioTemplateLibraryFilters('section-hero-dark', 'sections', 'hero', 'dark'), true);
 assert.equal(matchesAvioTemplateLibraryFilters('section-hero-dark', 'sections', 'pricing', 'dark'), false);
+assert.equal(matchesAvioTemplateLibraryFilters('section-portfolio-grid', 'sections', 'portfolio', 'balanced'), true);
 
 const styledPage = createEmptyAvioPageDocument('template_glass_style_test', () => 'template_glass_node');
 styledPage.nodes[styledPage.rootNodeId].styles.base = { background: 'var(--avio-background-brandGradient)', backdropFilter: 'blur(18px)' };
