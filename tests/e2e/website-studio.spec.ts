@@ -1408,3 +1408,26 @@ test('section spacing saves and reloads the selected responsive breakpoint', asy
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => section.evaluate((element) => getComputedStyle(element).paddingTop)).toBe(expected + 'px');
 });
+
+test('simple mode guides first-time editing and keeps advanced tools tucked away', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  const quickStart = page.getByRole('region', { name: 'Website Studio quick start' });
+  await expect(quickStart).toBeVisible();
+  await expect(quickStart.getByText('Build your page one step at a time')).toBeVisible();
+
+  await page.getByRole('button', { name: '2. Add content' }).click();
+  await expect(page.getByRole('heading', { name: 'Blocks' })).toBeVisible();
+
+  await expect(page.getByRole('button', { name: 'Layers' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Advanced' }).click();
+  await expect(page.getByRole('button', { name: 'Layers' })).toBeVisible();
+  await page.getByRole('button', { name: 'More' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Accessibility' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Simple' }).click();
+  await expect(page.getByRole('button', { name: 'Layers' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Dismiss quick start' }).click();
+  await expect(quickStart).toHaveCount(0);
+});
