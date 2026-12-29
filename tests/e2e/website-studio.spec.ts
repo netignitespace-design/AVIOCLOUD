@@ -1586,3 +1586,32 @@ test('sections expose flex and responsive grid layout controls', async ({ page }
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
 });
+
+test('row column layouts can be changed directly without losing their columns', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  const section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
+  await expect(section).toBeVisible();
+  await section.click();
+  await page.getByRole('tab', { name: 'Content' }).click();
+  await page.getByRole('button', { name: /Add row and columns/ }).click();
+  await page.getByRole('button', { name: 'Three equal columns' }).click();
+
+  const row = page.locator('.avio-native-canvas-scroll .avio-native-row').last();
+  await expect(row).toBeVisible();
+  await expect(row.locator('.avio-native-column')).toHaveCount(3);
+
+  await page.getByRole('tab', { name: 'Layout' }).click();
+  const layoutMode = page.getByRole('group', { name: 'Layout mode' });
+  await layoutMode.getByRole('button', { name: 'Grid layout' }).click();
+  await expect(row).toHaveCSS('display', 'grid');
+  const gridColumns = page.getByRole('group', { name: 'Grid columns' });
+  await gridColumns.getByRole('button', { name: 'Two columns' }).click();
+  await expect.poll(() => row.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(2);
+  await expect(row.locator('.avio-native-column')).toHaveCount(3);
+
+  await layoutMode.getByRole('button', { name: 'Flex layout' }).click();
+  await expect(row).toHaveCSS('display', 'flex');
+  await expect(row.locator('.avio-native-column')).toHaveCount(3);
+});
