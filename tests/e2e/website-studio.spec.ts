@@ -1730,7 +1730,7 @@ test('Add panel focuses on elements while Library owns reusable sections', async
   await expect(page.getByText('Current selection')).toBeVisible();
   await expect(page.getByText('Page content', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Layout' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Section', exact: true })).toBeVisible();
+  await expect(page.locator('.avio-native-add-groups').getByRole('button', { name: /^Section/ }).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Ready-made sections' })).toHaveCount(0);
 
   await openStudioTool(page, 'Start & templates');
