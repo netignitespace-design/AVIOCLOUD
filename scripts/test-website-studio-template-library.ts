@@ -52,6 +52,17 @@ const clonedComponentNodes = cloneAvioSavedComponent(savedComponent, (() => { le
 assert.equal(Object.values(clonedComponentNodes)[0].type, savedComponent.rootType, 'Cloned reusable component must preserve its root element type.');
 assert.notEqual(Object.values(clonedComponentNodes)[0].id, savedComponent.rootId, 'Cloned reusable components must receive fresh node IDs.');
 
+const columnPage = createEmptyAvioPageDocument('saved_column_component_test', () => 'saved_column_page_root');
+const rowDefinition = getAvioComponent('Row')!;
+const columnDefinition = getAvioComponent('Column')!;
+const savedRowId = 'saved_column_row';
+const savedColumnId = 'saved_column_node';
+columnPage.nodes[savedRowId] = { id: savedRowId, type: 'Row', componentVersion: rowDefinition.version, props: rowDefinition.defaultProps, styles: {}, slots: { columns: [savedColumnId] } };
+columnPage.nodes[savedColumnId] = { id: savedColumnId, type: 'Column', componentVersion: columnDefinition.version, props: columnDefinition.defaultProps, styles: {}, slots: { content: [] } };
+columnPage.nodes[columnPage.rootNodeId].slots.content.push(savedRowId);
+const savedColumnComponent = createAvioSavedComponent(columnPage, savedColumnId, 'Reusable column', 'saved_column_component');
+assert.equal(validateAvioPageDocument(createAvioSavedComponentPreviewDocument(savedColumnComponent)).valid, true, 'A saved column must preview inside a synthetic row wrapper.');
+
 const counts = getAvioTemplateLibraryCounts();
 assert.equal(counts.sections > 0, true);
 assert.equal(counts.headers > 0, true);
