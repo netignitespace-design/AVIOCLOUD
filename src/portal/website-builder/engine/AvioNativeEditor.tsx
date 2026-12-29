@@ -546,7 +546,10 @@ export function AvioNativeEditor({
         setRecoveryCandidate(null);
       }
     }
-  }, [initialDocument?.pageId, initialSiteManifest?.siteId, siteName, pageRevision]);
+  // Hydrate only when the active page/site identity changes. A successful save
+  // advances pageRevision while the editor may already contain newer local edits;
+  // treating that revision bump as a fresh load can incorrectly mark those edits saved.
+  }, [initialDocument?.pageId, initialSiteManifest?.siteId, siteName]);
 
   React.useEffect(() => {
     if (!globalPartEditingKind) onDocumentChange?.(document, siteManifest);
