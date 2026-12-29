@@ -1852,6 +1852,9 @@ test('adds a validated custom brand colour token for use in the Inspector', asyn
   await page.getByRole('button', { name: 'Add colour token' }).click();
 
   await expect(page.getByText('Highlight alt', { exact: true })).toBeVisible();
+  await tokenName.fill('highlightAlt');
+  await page.getByRole('button', { name: 'Add colour token' }).click();
+  await expect(page.getByText(/colour token with that name already exists/i)).toBeVisible();
   await openStudioTool(page, 'Content blocks');
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
   await page.getByRole('tab', { name: 'Style' }).click();
