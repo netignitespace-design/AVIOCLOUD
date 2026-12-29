@@ -353,6 +353,29 @@ async function setRangeValue(locator: import('@playwright/test').Locator, value:
 }
 
 async function openStudioTool(page: Page, label: string) {
+  // Prefer the current workspace rail. The legacy helper opened the More menu
+  // for every tool, but primary tools now live directly on the rail.
+  const railLabel: Record<string, string> = {
+    'Content blocks': 'Add',
+    'Start & templates': 'Start',
+    'Media library': 'Media',
+    'Site design': 'Design',
+    'Version history': 'History',
+    'Site parts': 'Site parts',
+    'Design assistant': 'Design assistant',
+    'Pages': 'Pages',
+    'Layers': 'Layers',
+    'Accessibility': 'Accessibility',
+    'Performance': 'Performance',
+  };
+  const directLabel = railLabel[label];
+  if (directLabel) {
+    const directButton = page.getByRole('button', { name: directLabel, exact: true });
+    if (await directButton.count()) {
+      await directButton.click();
+      return;
+    }
+  }
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('menuitem', { name: label, exact: true }).click();
 }
