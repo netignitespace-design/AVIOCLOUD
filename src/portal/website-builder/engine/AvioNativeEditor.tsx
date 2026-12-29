@@ -414,6 +414,9 @@ export function AvioNativeEditor({
   latestDocumentRef.current = document;
   const latestSiteManifestRef = React.useRef(siteManifest);
   latestSiteManifestRef.current = siteManifest;
+  // Keep the latest persistence handler without making autosave depend on callback identity.
+  const onSaveRef = React.useRef(onSave);
+  onSaveRef.current = onSave;
   const theme = mergeAvioSiteTheme(siteManifest.theme);
   const savedSections = React.useMemo(() => readAvioSavedSections(siteManifest.settings), [siteManifest.settings]);
   const savedComponents = React.useMemo(() => readAvioSavedComponents(siteManifest.settings), [siteManifest.settings]);
@@ -694,7 +697,7 @@ export function AvioNativeEditor({
   };
 
   const save = React.useCallback(async (): Promise<boolean> => {
-    if (!onSave || saving || saveInFlightRef.current) return false;
+    if (!onSaveRef.current || saving || saveInFlightRef.current) return false;
     if (!isDirty) return true;
     saveInFlightRef.current = true;
     setStatus('Saving…');
@@ -707,14 +710,16 @@ export function AvioNativeEditor({
       const savedSnapshot = JSON.stringify({ document: savedDocument, siteManifest: nextSite });
       latestSiteManifestRef.current = nextSite;
       setSiteManifest(nextSite);
-      await onSave(savedDocument, nextSite);
+      await onSaveRef.current(savedDocument, nextSite);
       setSavedSnapshot(savedSnapshot);
       externalDirtyAcknowledgedRef.current = true;
       const latestSnapshot = JSON.stringify({
         document: latestDocumentRef.current,
         siteManifest: latestSiteManifestRef.current,
       });
-      if (latestSnapshot === savedSnapshot) {
+      const hasNewerChanges = latestSnapshot !== savedSnapshot;
+      onDirtyChange?.(hasNewerChanges);
+      if (!hasNewerChanges) {
         clearLocalDraft(nextSite.siteId, savedPageId);
         setRecoveryCandidate(null);
         setStatus('All changes saved');
@@ -737,11 +742,11 @@ export function AvioNativeEditor({
         setSaveCycle((cycle) => cycle + 1);
       }
     }
-  }, [onSave, saving, isDirty, siteManifest, pages, document, clearLocalDraft]);
+  }, [saving, isDirty, siteManifest, pages, document, clearLocalDraft, onDirtyChange]);
 
   React.useEffect(() => {
     if (
-      !onSave
+      !onSaveRef.current
       || autosaveDelayMs <= 0
       || !isDirty
       || saving
@@ -756,7 +761,7 @@ export function AvioNativeEditor({
       void save();
     }, autosaveDelayMs);
     return () => window.clearTimeout(timer);
-  }, [onSave, autosaveDelayMs, isDirty, saving, inlineEdit, globalPartEditingKind, autosavePaused, recoveryCandidate, saveCycle, save]);
+  }, [autosaveDelayMs, isDirty, saving, inlineEdit, globalPartEditingKind, autosavePaused, recoveryCandidate, saveCycle, save]);
 
   const restoreLocalDraft = () => {
     if (!recoveryCandidate) return;
