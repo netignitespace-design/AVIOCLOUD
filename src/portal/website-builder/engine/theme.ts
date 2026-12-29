@@ -179,6 +179,9 @@ export function validateAvioSiteTheme(value: unknown): { valid: boolean; issues:
       continue;
     }
     for (const [key, token] of Object.entries(group as Record<string, unknown>)) {
+      if (!/^[a-z][A-Za-z0-9-]{0,39}$/.test(key)) {
+        issues.push(groupName + ' contains an invalid design token name: ' + key + '.');
+      }
       if (!(typeof token === 'string' || typeof token === 'number') || !safeToken(token)) {
         issues.push(groupName + '.' + key + ' contains an invalid design token.');
       }
