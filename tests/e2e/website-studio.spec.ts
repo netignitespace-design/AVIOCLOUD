@@ -1155,6 +1155,10 @@ test('reorders sections by dragging them in the collapsible Layers navigator', a
   });
 
   await expect.poll(async () => sections.evaluateAll((elements) => elements.map((element) => element.getAttribute('data-avio-node-id')))).toEqual([...before].reverse());
+  await expect(sourceLayer).toHaveAttribute('aria-keyshortcuts', 'Alt+ArrowUp Alt+ArrowDown');
+  await sourceLayer.click();
+  await sourceLayer.press('Alt+ArrowUp');
+  await expect.poll(async () => sections.evaluateAll((elements) => elements.map((element) => element.getAttribute('data-avio-node-id')))).toEqual(before);
 });
 
 test('copies and pastes responsive styles between selected elements', async ({ page }) => {
