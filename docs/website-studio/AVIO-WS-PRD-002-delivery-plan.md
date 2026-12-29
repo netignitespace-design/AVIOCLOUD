@@ -71,7 +71,7 @@ Acceptance: breakpoint-specific changes persist, do not leak into other breakpoi
 Status: partially implemented; custom brand colour tokens and token-name validation added on top of the existing theme/CSS-variable system.
 - Improve named colour, typography, spacing, radius, shadow, background and content-width token management.
 - Add safe token selection to relevant Inspector fields.
-- Allow clients to add named custom brand colour tokens and use them from Inspector colour controls.
+- Allow clients to add named custom brand colour, typography and spacing tokens and use them from Inspector controls.
 - Validate token names as well as token values before generating CSS variables.
 - Allow reusable presets to reference tokens rather than copying raw values.
 - Add clear global-vs-local scope indicators and safe global updates.
