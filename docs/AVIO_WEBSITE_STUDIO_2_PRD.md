@@ -78,7 +78,7 @@ Reviewed at the PR #173 branch head.
 | Styling | `native-editor.css` is 4,884 lines | Split by workspace, canvas, panels and controls after visual inventory |
 | Document | Page document schema v1; max 1,000 nodes, depth 60, 80 KB | Preserve v1; design additive evolution only when required |
 | Site manifest | Schema v1, theme/global parts/settings, 256 KB validation cap | Preserve compatibility; avoid unbounded settings growth |
-| Layout | Block/Flex/Grid controls, column/grid pointer resize, HTML drag-and-drop | Improve interaction model and touch/keyboard coverage |
+| Layout | Block/Flex/Grid controls, column/grid pointer resize, HTML drag-and-drop; touch/pen pointer drag added for canvas nodes | Extend direct manipulation, target feedback and keyboard/touch coverage |
 | Responsive | Base, tablet and mobile style values | Keep three breakpoints initially; improve override UX |
 | Design system | Theme object and fixed theme/style presets | Add first-class variable references and token resolution |
 | Reuse | Saved sections and components clone independent nodes | Keep Saved Blocks; add separate linked-component model |
@@ -93,14 +93,14 @@ Reviewed at the PR #173 branch head.
 - The parent `saveWorkspace` callback is currently declared as a regular function inside the portal component, so its identity changes on parent renders.
 - The editor's initial hydration/recovery effect depends on `pageRevision`, which changes after a successful server save. This coupling must be tested because a revision update is not necessarily a new document load.
 - The current browser suite already includes tests for one-save-idle behaviour, edits during an in-flight save, and stale revision conflicts. These tests are committed but exact-head execution has not been confirmed.
-- The current canvas and Layers reordering use HTML drag-and-drop. Pointer events are used for resize/spacing controls; no dedicated touch drag controller was found in the reviewed editor/renderer files.
+- Mouse canvas and Layers reordering retain HTML drag-and-drop. Canvas node handles now also support pointer-captured touch/pen dragging with a 6 px activation threshold, compatible drop-target calculation and cleanup on pointer cancel.
 - The document style model has responsive style values but no first-class variable-reference type.
 - The reusable component model stores a bounded subtree and clones it with new IDs on insertion; it is not a linked/synchronised component system.
 - Saved components are bounded to 60 nodes each and 30 entries; site manifest settings are bounded by the manifest validator.
 - The editor currently receives a site name and page context, but not a first-class site-switcher data model. Website switching is handled by the surrounding portal route/workflow.
-- The latest exact PR #174 head at this audit checkpoint is `f10e2770e66e491bad8c1cc636dc2384a6769fab`; its normal Vercel preview build completed READY with `tsc --noEmit && vite build`.
-- The complete `test:website-studio` unit/contract suite passed in a validation-only Vercel build using the same source tree.
-- The Playwright spec had a pre-existing duplicate suite terminator that prevented parsing. This was removed; the runner then discovered 44 tests. Browser execution was attempted, but Vercel's build image lacks Chromium's required OS libraries and does not provide `apt-get` for Playwright's dependency installer. Therefore the browser suite is not yet accepted as passed.
+- The latest exact PR #174 source head at this audit checkpoint is `6612a1d7c6a8d05ae18ad1b1cc24b9eec0790e28`; the isolated validation build for that source completed READY with the complete `test:website-studio` suite, `tsc --noEmit` and `vite build`.
+- The Playwright `--list` validation discovered 45 scenarios and parsed the complete spec successfully. The browser tests themselves have not run.
+- The Playwright spec had a pre-existing duplicate suite terminator that prevented parsing. This was removed; the runner now parses and discovers 45 tests, including multi-site switching and touch-based section reordering. Browser execution was attempted, but Vercel's build image lacks Chromium's required OS libraries and does not provide `apt-get` for Playwright's dependency installer. Therefore the browser suite is not yet accepted as passed.
 - The existing Playwright scenarios include autosave idle, edit-during-in-flight-save and revision-conflict cases; the new scenario covers switching between two client websites without cross-site content mixing. These browser behaviours remain unverified until run in a supported browser environment.
 - The latest normal preview deployment is READY for the exact PR #174 head. This does not establish authenticated interactive acceptance.
 
