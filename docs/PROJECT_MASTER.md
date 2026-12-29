@@ -3785,15 +3785,15 @@ No production database, customer data, Vercel project setting, DNS/provider conf
 
 - Live production Vercel deployment rechecked: `dpl_C3ZGr14kfCYHcFQ3cHPnC5B7rT2f`, READY, main commit `5199dc712b5a347705ef4f0f7dbe2730ab495e79`. Production aliases remain assigned. No production deployment was created by this work.
 - Live Supabase migration ledger rechecked read-only. Latest recorded migration is `20261223074641` (`restrict_project_deliverable_client_updates`). No database operation or migration was performed.
-- Full `test:website-studio` regression script passed in a preview build for code commit `43b843e47ae7b5bd1fcad392394f68b2677f118c`. This includes the template/theme contract test, all five global design presets, built-in element style presets, persisted favourite/recent filters, and entrance/hover metadata plus undo tests. The audit reported 18 sections, 10 headers, 10 footers, 7 page layouts and 5 complete website starters.
-- Standard production build command (`tsc --noEmit && vite build`) passed on source head `696f0b596237716ae534769076aa6a33ee883f69`. Vercel GitHub deployment status is SUCCESS for preview `dpl_3B9EniPsuShJnQouhjq8sGU3bQCw` at https://aviocloud-ofqg1qbua-netignitespace-designs-projects.vercel.app/portal/website/studio.
+- Full `test:website-studio` regression script passed in a preview build for code commit `43b843e47ae7b5bd1fcad392394f68b2677f118c`. This includes the template/theme contract test, all five global design presets, built-in element style presets, persisted favourite/recent filters, and entrance/hover metadata plus undo tests. The later container-query/device-preview changes were not included in that test run. The audit reported 18 sections, 10 headers, 10 footers, 7 page layouts and 5 complete website starters.
+- Standard production build command (`tsc --noEmit && vite build`) passed on source head `696f0b596237716ae534769076aa6a33ee883f69`, before the container-query/device-preview changes. That earlier preview `dpl_3B9EniPsuShJnQouhjq8sGU3bQCw` is READY at https://aviocloud-ofqg1qbua-netignitespace-designs-projects.vercel.app/portal/website/studio. A new preview request for the latest branch was rejected by Vercel with HTTP 403; no CLI fallback is available. Latest branch head `7c955b9cd2b4f8c462985a71ff431278eb931ec6` is therefore not build-verified.
 - GitHub Actions minutes are exhausted until 1 January 2027. Playwright browser tests have not been executed for this head; the protected preview still requires an authenticated team member for manual browser acceptance.
 
 ### Remaining programme work
 
 - Complete the redesigned editor workspace and responsive layout manipulation, including stronger contextual controls and hierarchy/layers workflows.
 - Expand the icon library and reusable component collection, and add richer global component management for shared headers, footers and other reusable blocks.
-- Add true device-width template preview switching and improve template detail views and saved-section preview/management.
+- Validate the new container-query responsive preview and device-width controls once preview deployment access is available; then complete saved-section preview/management and icon/global component libraries.
 - Complete quality/performance/accessibility checks, authenticated browser acceptance and exact-head Playwright execution when Actions minutes are available.
 - Review and test the complete stacked PR chain in dependency order.
 
