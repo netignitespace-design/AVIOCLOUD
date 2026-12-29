@@ -378,7 +378,7 @@ function NodeTree({
         {canMoveLayer && (
           <span className="avio-native-layer-move-controls">
             <button type="button" className="avio-native-layer-move" onClick={() => onMoveNodeBy(nodeId, -1)} aria-label={'Move layer ' + layerName + ' up'} title="Move up" disabled={siblingIndex <= 0}>↑</button>
-            <button type="button" className="avio-native-layer-move" onClick={() => onMoveNodeBy(nodeId, 1)} aria-label={'Move layer ' + layerName + ' down'} title="Move down" disabled={siblingIndex >= siblingIds.length - 1}>↓</button>
+            <button type="button" className="avio-native-layer-move" onClick={() => onMoveNodeBy(nodeId, 1)} aria-label={'Move layer ' + layerName + ' down'} title="Move down" disabled={siblingIndex >= siblingCount - 1}>↓</button>
           </span>
         )}
       </div>
