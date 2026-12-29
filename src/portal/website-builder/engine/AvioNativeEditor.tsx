@@ -3064,7 +3064,6 @@ export function AvioNativeEditor({
                       { value: '48px', label: 'Hero', shortLabel: '3XL' },
                     ]} onChange={(value) => updateStyle('fontSize', value)} columns={3} />
                   )}
-                  <NumericRangeControl label="Opacity (%)" min={0} max={100} value={Math.round((Number.parseFloat(String(selectedStyle.opacity ?? '1')) || 0) * 100)} onChange={(value) => updateStyle('opacity', value === 100 ? '' : String(value / 100))} />
                   <label className="avio-native-field">
                     <span>Font weight</span>
                     <select value={String(selectedStyle.fontWeight ?? '400')} onChange={(event) => updateStyle('fontWeight', event.target.value)}>
