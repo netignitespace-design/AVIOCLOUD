@@ -73,7 +73,6 @@ const CATEGORY_LABELS: Record<string, string> = {
   portfolio: 'Portfolio',
   blog: 'Blog',
   products: 'Products',
-  services: 'Services',
   business: 'Business',
   professional: 'Professional services',
   property: 'Property',
