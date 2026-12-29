@@ -69,10 +69,11 @@ Status: partially implemented; responsive override reset and visibility controls
 Acceptance: breakpoint-specific changes persist, do not leak into other breakpoints and render consistently in preview and published HTML.
 
 ### Phase 5 — Design system
-Status: partially implemented; custom colour, typography and spacing tokens are available, with CSS token-name collision and unsafe-value validation.
+Status: partially implemented; custom colour, typography, spacing, corner-radius, shadow, background, glass-effect and content-width tokens are available, with CSS token-name collision and unsafe-value validation.
 - Improve named colour, typography, spacing, radius, shadow, background and content-width token management.
 - Add safe token selection to relevant Inspector fields.
 - Allow clients to add named custom brand colour, typography and spacing tokens and use them from Inspector controls.
+- Allow clients to add named corner-radius, shadow, background, glass-effect and content-width tokens and use them from Inspector controls.
 - Validate token names as well as token values before generating CSS variables.
 - Allow reusable presets to reference tokens rather than copying raw values.
 - Add clear global-vs-local scope indicators and safe global updates.
