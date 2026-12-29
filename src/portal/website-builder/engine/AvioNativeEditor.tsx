@@ -466,11 +466,13 @@ export function AvioNativeEditor({
   const [historyLoading, setHistoryLoading] = React.useState(false);
   const [restoringRevision, setRestoringRevision] = React.useState<number | null>(null);
   const [autosavePaused, setAutosavePaused] = React.useState(false);
+  const [saveCycle, setSaveCycle] = React.useState(0);
   // Prevent overlapping saves before the parent `saving` prop catches up.
   const saveInFlightRef = React.useRef(false);
   // Acknowledge the parent's dirty signal after a successful save. New local edits
   // remain dirty because their snapshot differs from the last saved snapshot.
   const externalDirtyAcknowledgedRef = React.useRef(false);
+  const followUpSaveRef = React.useRef(false);
   const [recoveryCandidate, setRecoveryCandidate] = React.useState<{
     snapshot: AvioLocalDraftSnapshot;
     evaluation: AvioDraftRecoveryEvaluation;
@@ -684,8 +686,10 @@ export function AvioNativeEditor({
         setStatus('All changes saved');
       } else {
         // A newer edit landed while this request was in flight. Keep its local
-        // recovery snapshot and let the autosave effect persist that newer state.
+        // recovery snapshot and explicitly schedule another autosave after this
+        // request releases the in-flight guard.
         setStatus('New changes need saving');
+        followUpSaveRef.current = true;
       }
       return true;
     } catch (error) {
@@ -695,6 +699,10 @@ export function AvioNativeEditor({
       return false;
     } finally {
       saveInFlightRef.current = false;
+      if (followUpSaveRef.current) {
+        followUpSaveRef.current = false;
+        setSaveCycle((cycle) => cycle + 1);
+      }
     }
   }, [onSave, saving, isDirty, siteManifest, pages, document, clearLocalDraft]);
 
@@ -715,7 +723,7 @@ export function AvioNativeEditor({
       void save();
     }, autosaveDelayMs);
     return () => window.clearTimeout(timer);
-  }, [onSave, autosaveDelayMs, isDirty, saving, inlineEdit, globalPartEditingKind, autosavePaused, recoveryCandidate, save]);
+  }, [onSave, autosaveDelayMs, isDirty, saving, inlineEdit, globalPartEditingKind, autosavePaused, recoveryCandidate, saveCycle, save]);
 
   const restoreLocalDraft = () => {
     if (!recoveryCandidate) return;
