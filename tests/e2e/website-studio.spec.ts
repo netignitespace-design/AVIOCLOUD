@@ -1886,3 +1886,22 @@ test('touch pointer dragging can reorder canvas sections without HTML drag-and-d
   await context.close();
 });
 
+test('page switcher changes the active page without leaving the editor', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  const switcher = page.getByLabel('Switch page');
+  await expect(switcher).toBeVisible();
+  await expect(switcher.locator('option')).toHaveCount(2);
+  await expect(page.getByText('A better space for your business.', { exact: true })).toBeVisible();
+
+  await switcher.selectOption(ids.about);
+  await expect.poll(() => switcher.inputValue()).toBe(ids.about);
+  await expect(page.getByText('About this test site', { exact: true })).toBeVisible();
+  await expect(page.getByText('A better space for your business.', { exact: true })).toHaveCount(0);
+
+  await switcher.selectOption(ids.home);
+  await expect.poll(() => switcher.inputValue()).toBe(ids.home);
+  await expect(page.getByText('A better space for your business.', { exact: true })).toBeVisible();
+});
+
