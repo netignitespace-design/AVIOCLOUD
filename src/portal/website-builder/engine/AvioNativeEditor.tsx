@@ -430,6 +430,7 @@ export function AvioNativeEditor({
   const [moreMenuOpen, setMoreMenuOpen] = React.useState(false);
   const [collapsedLayerIds, setCollapsedLayerIds] = React.useState<Set<string>>(() => new Set());
   const [blockSearch, setBlockSearch] = React.useState('');
+  const [blockCategory, setBlockCategory] = React.useState<'all' | 'layout' | 'text' | 'media' | 'business'>('all');
   const [savedSectionName, setSavedSectionName] = React.useState('');
   const [stylePresetName, setStylePresetName] = React.useState('');
   const [viewport, setViewport] = React.useState<NativeViewport>('desktop');
@@ -2046,13 +2047,30 @@ export function AvioNativeEditor({
             <div className="avio-native-panel-heading"><span>WORKSPACE</span><h2>{activePanel === 'site' ? 'Site parts' : activePanel === 'settings' ? 'Site settings' : activePanel === 'templates' ? 'Start here' : activePanel === 'add' ? 'Blocks' : activePanel === 'assets' ? 'Media' : activePanel === 'assistant' ? 'Design assistant' : activePanel[0].toUpperCase() + activePanel.slice(1)}</h2><button type="button" className="avio-native-panel-close" onClick={() => { setPanelOpen(false); setDesktopPanelCollapsed(true); }} aria-label="Close builder panel">×</button></div>
             {activePanel === 'add' && (
               <>
-                <p className="avio-native-panel-copy">Drag a block onto the canvas, or select a suitable area and click + to insert it.</p>
-                <label className="avio-native-field avio-native-block-search"><span>Find a block</span><input value={blockSearch} onChange={(event) => setBlockSearch(event.target.value)} placeholder="Search headings, buttons, images…" aria-label="Search blocks" /></label>
+                <p className="avio-native-panel-copy">Choose what you want to add. Click to insert it into the selected area, or drag it onto the page.</p>
+                <label className="avio-native-field avio-native-block-search"><span>Find anything</span><input value={blockSearch} onChange={(event) => setBlockSearch(event.target.value)} placeholder="Search sections, text, images, forms…" aria-label="Search blocks" /></label>
+                <div className="avio-native-block-categories" role="group" aria-label="Block categories">
+                  {([['all', 'All'], ['layout', 'Layout'], ['text', 'Text'], ['media', 'Media'], ['business', 'Business']] as const).map(([id, label]) => (
+                    <button key={id} type="button" className={blockCategory === id ? 'is-active' : ''} aria-pressed={blockCategory === id} onClick={() => setBlockCategory(id)}>{label}</button>
+                  ))}
+                </div>
                 <div className="avio-native-add-groups">
-                  <h3>Structure</h3>
-                  {['Section', 'Container', 'Row', 'Column', 'Stack', 'Grid', 'Flex', 'Spacer', 'Divider'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
-                  <h3>Content</h3>
-                  {['Heading', 'RichText', 'Button', 'CallToAction', 'Testimonial', 'Gallery', 'Accordion', 'PricingTable', 'ContactForm', 'Image', 'Progress', 'VideoEmbed', 'MapEmbed'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
+                  {(blockCategory === 'all' || blockCategory === 'layout') && <>
+                    <h3>Layout</h3>
+                    {['Section', 'Container', 'Row', 'Column', 'Stack', 'Grid', 'Flex', 'Spacer', 'Divider'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
+                  </>}
+                  {(blockCategory === 'all' || blockCategory === 'text') && <>
+                    <h3>Text & actions</h3>
+                    {['Heading', 'RichText', 'Button', 'Testimonial', 'Accordion', 'Progress'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
+                  </>}
+                  {(blockCategory === 'all' || blockCategory === 'media') && <>
+                    <h3>Media</h3>
+                    {['Image', 'Gallery', 'VideoEmbed', 'MapEmbed'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
+                  </>}
+                  {(blockCategory === 'all' || blockCategory === 'business') && <>
+                    <h3>Business</h3>
+                    {['CallToAction', 'PricingTable', 'ContactForm'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
+                  </>}
                   {globalPartEditingKind && <><h3>Site</h3>{['NavigationLink'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}</>}
                 </div>
               </>
