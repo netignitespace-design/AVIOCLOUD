@@ -163,11 +163,15 @@ const nestedSpacingDocument = {
   ...document,
   nodes: {
     ...document.nodes,
-    [rootId]: { ...document.nodes[rootId], slots: { content: ['nested-container'] } },
+    section: {
+      ...section,
+      slots: { ...section.slots, content: [...section.slots.content, 'nested-container'] },
+    },
     'nested-container': nestedContainer,
     'nested-section': nestedSection,
   },
 };
+assert.equal(validateAvioPageDocument(nestedSpacingDocument).valid, true, 'Nested section spacing coverage must use a valid, fully reachable document tree.');
 const nestedSpacingMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, {
   document: nestedSpacingDocument,
   interactive: true,
