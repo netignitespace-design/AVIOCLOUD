@@ -1418,7 +1418,11 @@ test('simple mode guides first-time editing and keeps advanced tools tucked away
   await expect(quickStart.getByText('Build your page one step at a time')).toBeVisible();
 
   await page.getByRole('button', { name: '2. Add content' }).click();
-  await expect(page.getByRole('heading', { name: 'Blocks' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Add anything' })).toBeVisible();
+  await page.getByRole('button', { name: 'Business' }).click();
+  await expect(page.getByRole('button', { name: /Contact form/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Heading/i })).toHaveCount(0);
+  await page.getByRole('button', { name: 'All' }).click();
 
   await expect(page.getByRole('button', { name: 'Layers' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Advanced' }).click();
