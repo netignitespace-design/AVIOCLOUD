@@ -316,7 +316,7 @@ function NodeTree({
   const parentNode = Object.values(document.nodes).find((candidate) => Object.values(candidate.slots).some((ids) => ids.includes(nodeId)));
   const siblingIds = parentNode ? Object.values(parentNode.slots).find((ids) => ids.includes(nodeId)) ?? [] : [];
   const siblingIndex = siblingIds.indexOf(nodeId);
-  const canMoveLayer = node.type !== 'PageRoot' && nodeId !== protectedNodeId && !node.meta?.locked && siblingIndex >= 0;
+  const canMoveLayer = node.type !== 'PageRoot' && nodeId !== protectedNodeId && !node.meta?.locked && siblingIds.length > 1 && siblingIndex >= 0;
   const [dragOver, setDragOver] = React.useState(false);
   const handleLayerDrop = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
