@@ -4043,3 +4043,92 @@ html.light .avio-native-section-template-grid > button {
   margin:0;
 }
 .avio-native-column-content-actions .avio-native-add-layout-button{margin-top:0;}
+
+
+/* Context-aware content insertion */
+.avio-native-add-context {
+  display: grid;
+  gap: 5px;
+  margin: 0 0 14px;
+  padding: 12px;
+  border: 1px solid var(--avio-studio-accent-border);
+  border-radius: 11px;
+  background: var(--avio-studio-accent-soft);
+}
+.avio-native-add-context > span {
+  color: var(--avio-studio-accent-text);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.avio-native-add-context > strong {
+  color: var(--avio-studio-text);
+  font-size: 12px;
+}
+.avio-native-add-context > small {
+  color: var(--avio-studio-text-secondary);
+  font-size: 10px;
+  line-height: 1.45;
+}
+.avio-native-add-context > button {
+  justify-self: start;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--avio-studio-accent-text);
+  font-size: 10px;
+  font-weight: 700;
+}
+.avio-native-add-context > button:hover {
+  color: var(--avio-studio-text);
+  text-decoration: underline;
+}
+.avio-native-add-section-card {
+  margin-bottom: 9px;
+}
+.avio-native-add-section-card .avio-native-template-card__copy p {
+  margin: 3px 0;
+}
+.avio-native-saved-section-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 7px;
+  padding: 10px;
+  border: 1px solid var(--avio-studio-border);
+  border-radius: 9px;
+  background: var(--avio-studio-panel);
+}
+.avio-native-saved-section-row > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.avio-native-saved-section-row strong {
+  overflow: hidden;
+  color: var(--avio-studio-text);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.avio-native-saved-section-row small {
+  color: var(--avio-studio-text-muted);
+  font-size: 9px;
+}
+.avio-native-saved-section-row > button {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border: 1px solid var(--avio-studio-accent-border);
+  border-radius: 7px;
+  background: var(--avio-studio-accent-soft);
+  color: var(--avio-studio-accent-text);
+  font-size: 10px;
+  font-weight: 700;
+}
+.avio-native-saved-section-row > button:hover {
+  background: var(--avio-studio-accent);
+  color: white;
+}
