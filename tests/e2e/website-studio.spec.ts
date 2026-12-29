@@ -1930,7 +1930,7 @@ test('custom design variables are validated, saved and available in Inspector to
   await page.getByText('A better space for your business.', { exact: true }).click();
   await page.getByRole('button', { name: 'Style', exact: true }).click();
 
-  const colourTokens = page.getByLabel('Use site colour');
+  const colourTokens = page.getByLabel('Use site colour').first();
   await expect(colourTokens.locator('option').filter({ hasText: 'Brand highlight · #e65a25' })).toHaveCount(1);
 });
 
