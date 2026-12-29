@@ -510,7 +510,7 @@ export function PortalWebsiteStudioNativeBeta() {
       savingRef.current = false;
       setSaving(false);
     }
-  }, [site, page, manifestBaseline]);
+  };
 
   const createPage = async (title: string) => {
     if (!site || dirtyRef.current || savingRef.current) {
