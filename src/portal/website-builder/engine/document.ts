@@ -132,6 +132,9 @@ function validateNodeShape(value: unknown, key: string, path: string, issues: Av
   } else if (isRecord(value.meta) && value.meta.motion !== undefined && !['none', 'fade-in', 'fade-up', 'slide-up', 'scale-in'].includes(String(value.meta.motion))) {
     addIssue(issues, 'invalid_node_motion', path + '.meta.motion', 'Node entrance motion must use a supported AVIO preset.');
     structurallyValid = false;
+  } else if (isRecord(value.meta) && value.meta.hover !== undefined && !['none', 'lift', 'glow', 'scale'].includes(String(value.meta.hover))) {
+    addIssue(issues, 'invalid_node_hover', path + '.meta.hover', 'Node hover interaction must use a supported AVIO preset.');
+    structurallyValid = false;
   }
   return structurallyValid;
 }
