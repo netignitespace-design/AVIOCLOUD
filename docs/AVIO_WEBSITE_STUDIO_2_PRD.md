@@ -98,7 +98,7 @@ Reviewed at the PR #173 branch head.
 - The reusable component model stores a bounded subtree and clones it with new IDs on insertion; it is not a linked/synchronised component system.
 - Saved components are bounded to 60 nodes each and 30 entries; site manifest settings are bounded by the manifest validator.
 - The editor currently receives a site name and page context, but not a first-class site-switcher data model. Website switching is handled by the surrounding portal route/workflow.
-- The latest exact PR #174 source head at this audit checkpoint is `6612a1d7c6a8d05ae18ad1b1cc24b9eec0790e28`; the isolated validation build for that source completed READY with the complete `test:website-studio` suite, `tsc --noEmit` and `vite build`.
+- The latest exact PR #174 source head at this audit checkpoint is `4e194c51a5b60f282cd654a63991a0dbe6ca568f`; the isolated validation build for that source completed READY with the complete `test:website-studio` suite, Playwright test discovery, `tsc --noEmit` and `vite build`.
 - The Playwright `--list` validation discovered 45 scenarios and parsed the complete spec successfully. The browser tests themselves have not run.
 - The Playwright spec had a pre-existing duplicate suite terminator that prevented parsing. This was removed; the runner now parses and discovers 45 tests, including multi-site switching and touch-based section reordering. Browser execution was attempted, but Vercel's build image lacks Chromium's required OS libraries and does not provide `apt-get` for Playwright's dependency installer. Therefore the browser suite is not yet accepted as passed.
 - The existing Playwright scenarios include autosave idle, edit-during-in-flight-save and revision-conflict cases; the new scenario covers switching between two client websites without cross-site content mixing. These browser behaviours remain unverified until run in a supported browser environment.
@@ -157,3 +157,29 @@ A phase is complete only after typecheck/build, unit/contract tests, browser tes
 Website Studio 2.0 is accepted only when a non-technical tester can build a multi-page website from a starter, edit content, rearrange layouts, customise global styling, adjust mobile layout, reuse content, save/reload, preview and navigate between websites without losing changes or requiring code.
 
 Advanced users must be able to perform the same tasks with finer controls without changing the underlying document or publishing workflow.
+
+## 10. Initial implementation progress (PR #174)
+
+The first implementation batch has begun on an isolated branch stacked after PR #173.
+
+### Completed in this batch
+- Added a first-class website selector to the editor toolbar, scoped to the active client's websites. The existing portal guard prevents switching with unsaved edits or while a save is in progress.
+- Simplified the primary workspace rail to Library, Pages, Add, Layers (Advanced), Media and Design. Secondary tools are grouped under Tools instead of duplicated in the primary navigation.
+- Separated the Add panel from the Library. Add now focuses on individual layout/content elements; the Library owns section templates, saved sections, page layouts, complete website starters, site parts and saved blocks.
+- Renamed copy-based reusable components to Saved Blocks in the user interface and explicitly explained that each insertion is an independent copy. This avoids implying linked synchronisation before that feature exists.
+- Added pointer-captured touch/pen drag support for canvas nodes while retaining HTML drag-and-drop for mouse and external template insertion.
+- Stabilised the parent workspace save callback and prevented the editor's initial hydration effect from treating every page-revision increment as a fresh document load.
+- Updated Playwright navigation helpers, added multi-site and touch-reordering scenarios, and repaired the pre-existing duplicate suite terminator.
+
+### Validation at this checkpoint
+- All nine scripts in `test:website-studio` passed in an isolated validation build.
+- TypeScript validation and Vite production build passed.
+- The Playwright file parses and discovers 45 tests.
+- Browser execution remains blocked in the Vercel build image by missing Chromium OS libraries and unavailable `apt-get`. This is explicitly not recorded as a passing browser test.
+- No production deployment or production data/schema changes were made.
+
+### Remaining Phase 0 / Phase 1 work
+- Run the complete browser suite in a supported environment.
+- Reproduce and verify autosave behaviour in a real browser, including edits made during an in-flight save.
+- Verify touch dragging and multi-site switching in an interactive browser session.
+- Continue the workspace/Inspector refactor only after these baseline behaviours are confirmed.
