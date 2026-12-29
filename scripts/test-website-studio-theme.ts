@@ -24,23 +24,23 @@ const customTheme = {
     sectionTight: '20px',
   },
   radii: {
-    ...DEFAULT_AVIO_SITE_THEME.radii,
+    ...(DEFAULT_AVIO_SITE_THEME.radii ?? {}),
     'card-soft': '18px',
   },
   shadows: {
-    ...DEFAULT_AVIO_SITE_THEME.shadows,
+    ...(DEFAULT_AVIO_SITE_THEME.shadows ?? {}),
     'card-lift': '0 8px 24px rgba(0,0,0,.12)',
   },
   backgrounds: {
-    ...DEFAULT_AVIO_SITE_THEME.backgrounds,
+    ...(DEFAULT_AVIO_SITE_THEME.backgrounds ?? {}),
     'hero-gradient': 'linear-gradient(135deg, #172438, #2563eb)',
   },
   effects: {
-    ...DEFAULT_AVIO_SITE_THEME.effects,
+    ...(DEFAULT_AVIO_SITE_THEME.effects ?? {}),
     'soft-blur': 'blur(16px)',
   },
   contentWidths: {
-    ...DEFAULT_AVIO_SITE_THEME.contentWidths,
+    ...(DEFAULT_AVIO_SITE_THEME.contentWidths ?? {}),
     'article-width': '840px',
   },
 };
