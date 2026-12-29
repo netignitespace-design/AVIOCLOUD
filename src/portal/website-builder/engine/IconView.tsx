@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   Activity, ArrowRight, Award, Bell, Briefcase, Calendar, Camera, Check,
   CheckCircle, ChevronRight, Clock, Code, Coffee, Compass, Download,
