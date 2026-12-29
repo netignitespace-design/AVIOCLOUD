@@ -2978,7 +2978,19 @@ export function AvioNativeEditor({
                     />
                   )}
                   <CssLengthControl label="Width" value={String(selectedStyle.width ?? '')} placeholder="Auto or 100%" onChange={(value) => updateStyle('width', value)} />
-                  <CssLengthControl label="Minimum height" value={String(selectedStyle.minHeight ?? '')} placeholder="Auto or 320px" onChange={(value) => updateStyle('minHeight', value)} />
+                  <CssLengthControl label="Minimum width" value={String(selectedStyle.minWidth ?? '')} placeholder="e.g. 240px" onChange={(value) => updateStyle('minWidth', value)} />
+                  <CssLengthControl label="Maximum width" value={String(selectedStyle.maxWidth ?? '')} placeholder="e.g. 1200px" onChange={(value) => updateStyle('maxWidth', value)} />
+                  <CssLengthControl label="Height" value={String(selectedStyle.height ?? '')} placeholder="Auto or 320px" onChange={(value) => updateStyle('height', value)} />
+                  <CssLengthControl label="Minimum height" value={String(selectedStyle.minHeight ?? '')} placeholder="e.g. 240px" onChange={(value) => updateStyle('minHeight', value)} />
+                  <CssLengthControl label="Maximum height" value={String(selectedStyle.maxHeight ?? '')} placeholder="e.g. 720px" onChange={(value) => updateStyle('maxHeight', value)} />
+                  <InspectorChoiceGroup
+                    label="Visibility on this device"
+                    value={selectedStyle.display === 'none' ? 'hidden' : 'visible'}
+                    options={[{ value: 'visible', label: 'Show', shortLabel: 'Show' }, { value: 'hidden', label: 'Hide', shortLabel: 'Hide' }]}
+                    onChange={(value) => updateStyle('display', value === 'hidden' ? 'none' : '')}
+                    columns={2}
+                  />
+                  <small className="avio-native-field-help">Visibility and sizing are saved independently for Desktop, Tablet and Mobile. Switch the device above to set a different layout.</small>
                 </div>
               )}
               {inspectorTab === 'style' && (
@@ -2987,6 +2999,29 @@ export function AvioNativeEditor({
                   {activeBreakpoint !== 'base' && <p className="avio-native-inherited-help">Editing {activeBreakpoint}. Unset values inherit from {activeBreakpoint === 'mobile' ? 'tablet, then desktop' : 'desktop'}.</p>}
                   {renderStyleField('Background colour', 'backgroundColor', 'Transparent')}
                   {renderStyleField('Background or gradient', 'background', 'colour or linear-gradient(...)')}
+                  {selectedNode.type === 'Image' && (
+                    <div className="avio-native-inspector-section">
+                      <h3>Image crop & focal point</h3>
+                      <InspectorChoiceGroup label="Image fit" value={String(selectedStyle.objectFit ?? 'cover')} options={[
+                        { value: 'cover', label: 'Fill frame', shortLabel: 'Cover' },
+                        { value: 'contain', label: 'Show all', shortLabel: 'Contain' },
+                        { value: 'fill', label: 'Stretch', shortLabel: 'Fill' },
+                        { value: 'none', label: 'Original', shortLabel: 'Original' },
+                      ]} onChange={(value) => updateStyle('objectFit', value)} columns={2} />
+                      <InspectorChoiceGroup label="Focal point" value={String(selectedStyle.objectPosition ?? 'center center')} options={[
+                        { value: 'left top', label: 'Top left', shortLabel: '↖' },
+                        { value: 'center top', label: 'Top centre', shortLabel: '↑' },
+                        { value: 'right top', label: 'Top right', shortLabel: '↗' },
+                        { value: 'left center', label: 'Centre left', shortLabel: '←' },
+                        { value: 'center center', label: 'Centre', shortLabel: '•' },
+                        { value: 'right center', label: 'Centre right', shortLabel: '→' },
+                        { value: 'left bottom', label: 'Bottom left', shortLabel: '↙' },
+                        { value: 'center bottom', label: 'Bottom centre', shortLabel: '↓' },
+                        { value: 'right bottom', label: 'Bottom right', shortLabel: '↘' },
+                      ]} onChange={(value) => updateStyle('objectPosition', value)} columns={3} />
+                      <small className="avio-native-field-help">Choose which part of the image stays visible when the frame is cropped. These settings are responsive.</small>
+                    </div>
+                  )}
                   {renderStyleField('Text colour', 'color', 'Inherit')}
                   {['Heading', 'RichText', 'Button', 'CallToAction', 'Testimonial', 'PricingTable', 'NavigationLink', 'Navigation', 'Footer', 'ContactForm', 'Accordion', 'Progress'].includes(selectedNode.type) && (
                     <InspectorChoiceGroup
