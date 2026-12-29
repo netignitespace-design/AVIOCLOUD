@@ -2354,7 +2354,10 @@ export function AvioNativeEditor({
                   <label><span>Style</span><select value={templateStyleFilter} onChange={(event) => setTemplateStyleFilter(event.target.value)} aria-label="Filter templates by style">
                     {AVIO_TEMPLATE_STYLE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                   </select></label>
-                  <button type="button" onClick={() => { setTemplateCategoryFilter('all'); setTemplateStyleFilter('all'); setTemplateSearch(''); }}>Reset filters</button>
+                  <label><span>Collection</span><select value={templateCollectionFilter} onChange={(event) => setTemplateCollectionFilter(event.target.value)} aria-label="Filter templates by collection">
+                    {AVIO_TEMPLATE_COLLECTION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select></label>
+                  <button type="button" onClick={() => { setTemplateCategoryFilter('all'); setTemplateStyleFilter('all'); setTemplateCollectionFilter('all'); setTemplateSearch(''); }}>Reset filters</button>
                 </div>
 
                 {startMode === 'page' && (
@@ -2389,7 +2392,7 @@ export function AvioNativeEditor({
                         <span>Each layout includes editable sections, content and structure. Replace the copy and images after importing.</span>
                       </div>
                       <div className="avio-native-page-layout-grid">
-                        {AVIO_PAGE_LAYOUTS.filter((layout) => (!templateSearch.trim() || (layout.name + ' ' + layout.description).toLowerCase().includes(templateSearch.trim().toLowerCase())) && matchesAvioTemplateLibraryFilters(layout.id, 'page', templateCategoryFilter, templateStyleFilter)).map((layout) => (
+                        {AVIO_PAGE_LAYOUTS.filter((layout) => (!templateSearch.trim() || (layout.name + ' ' + layout.description).toLowerCase().includes(templateSearch.trim().toLowerCase())) && matchesAvioTemplateLibraryFilters(layout.id, 'page', templateCategoryFilter, templateStyleFilter, templateCollectionFilter, templateLibraryPreferences)).map((layout) => (
                           <article key={layout.id} className="avio-native-page-layout-card">
                             <TemplateLivePreview kind="page" templateId={layout.id} label={layout.name} />
                             <div className="avio-native-template-card__copy"><strong>{layout.name}</strong><p>{layout.description}</p><small>{layout.sections.length} editable sections · {getAvioTemplateLibraryMetadata(layout.id, 'page').styleLabel}</small></div>
@@ -2397,7 +2400,7 @@ export function AvioNativeEditor({
                           </article>
                         ))}
                       </div>
-                      {AVIO_PAGE_LAYOUTS.filter((layout) => (!templateSearch.trim() || (layout.name + ' ' + layout.description).toLowerCase().includes(templateSearch.trim().toLowerCase())) && matchesAvioTemplateLibraryFilters(layout.id, 'page', templateCategoryFilter, templateStyleFilter)).length === 0 && <div className="avio-native-coming-soon">No page layouts match this search.</div>}
+                      {AVIO_PAGE_LAYOUTS.filter((layout) => (!templateSearch.trim() || (layout.name + ' ' + layout.description).toLowerCase().includes(templateSearch.trim().toLowerCase())) && matchesAvioTemplateLibraryFilters(layout.id, 'page', templateCategoryFilter, templateStyleFilter, templateCollectionFilter, templateLibraryPreferences)).length === 0 && <div className="avio-native-coming-soon">No page layouts match this search.</div>}
                     </section>
                   </>
                 )}
@@ -2408,14 +2411,14 @@ export function AvioNativeEditor({
                       <strong>Start with a complete website</strong>
                       <span>Choose a multi-page foundation with shared navigation and footer, then customise every page.</span>
                     </div>
-                    {AVIO_SITE_STARTERS.filter((starter) => !templateSearch.trim() ? matchesAvioTemplateLibraryFilters(starter.id, 'website', templateCategoryFilter, templateStyleFilter) : (starter.name + ' ' + starter.description).toLowerCase().includes(templateSearch.trim().toLowerCase()) && matchesAvioTemplateLibraryFilters(starter.id, 'website', templateCategoryFilter, templateStyleFilter)).map((starter) => (
+                    {AVIO_SITE_STARTERS.filter((starter) => !templateSearch.trim() ? matchesAvioTemplateLibraryFilters(starter.id, 'website', templateCategoryFilter, templateStyleFilter, templateCollectionFilter, templateLibraryPreferences) : (starter.name + ' ' + starter.description).toLowerCase().includes(templateSearch.trim().toLowerCase()) && matchesAvioTemplateLibraryFilters(starter.id, 'website', templateCategoryFilter, templateStyleFilter, templateCollectionFilter, templateLibraryPreferences)).map((starter) => (
                       <article key={starter.id} className="avio-native-site-starter-card">
                         <TemplateLivePreview kind="website" templateId={starter.id} label={starter.name} />
                         <div className="avio-native-template-card__copy"><strong>{starter.name}</strong><p>{starter.description}</p><small>{starter.pages.length} pages · {getAvioTemplateLibraryMetadata(starter.id, 'website').categoryLabel}</small></div>
                         <div className="avio-native-template-card__actions"><button type="button" className="avio-native-template-preview-action" onClick={() => setTemplatePreview({ kind: 'website', templateId: starter.id, title: starter.name, description: starter.description, actionLabel: 'Build website', actionType: 'website' })}>Preview</button><button type="button" disabled={!siteManifestEnabled || !onApplySiteStarter || saving || externalDirty} title={!onApplySiteStarter ? 'Site starter actions are unavailable.' : saving ? 'Wait for the current save to finish.' : externalDirty ? 'Save your current changes before applying a site starter.' : undefined} onClick={() => void onApplySiteStarter?.(starter.id)}>Build website</button></div>
                       </article>
                     ))}
-                    {AVIO_SITE_STARTERS.filter((starter) => !templateSearch.trim() ? matchesAvioTemplateLibraryFilters(starter.id, 'website', templateCategoryFilter, templateStyleFilter) : (starter.name + ' ' + starter.description).toLowerCase().includes(templateSearch.trim().toLowerCase()) && matchesAvioTemplateLibraryFilters(starter.id, 'website', templateCategoryFilter, templateStyleFilter)).length === 0 && <div className="avio-native-coming-soon">No website starters match this search.</div>}
+                    {AVIO_SITE_STARTERS.filter((starter) => !templateSearch.trim() ? matchesAvioTemplateLibraryFilters(starter.id, 'website', templateCategoryFilter, templateStyleFilter, templateCollectionFilter, templateLibraryPreferences) : (starter.name + ' ' + starter.description).toLowerCase().includes(templateSearch.trim().toLowerCase()) && matchesAvioTemplateLibraryFilters(starter.id, 'website', templateCategoryFilter, templateStyleFilter, templateCollectionFilter, templateLibraryPreferences)).length === 0 && <div className="avio-native-coming-soon">No website starters match this search.</div>}
                   </section>
                 )}
 
@@ -2457,14 +2460,14 @@ export function AvioNativeEditor({
                     )}
                     <p className="avio-native-panel-copy">{startMode === 'sections' ? 'Drag a section directly onto the canvas, or click Add section. You can edit every element after insertion.' : 'Choose a shared site-wide header or footer. It will appear across the pages that use the global site parts.'}</p>
                     <div className="avio-native-template-list">
-                      {getAvioTemplates(startMode === 'sections' ? 'section' : templateCategory).filter((template) => (!templateSearch.trim() || (template.name + ' ' + template.description).toLowerCase().includes(templateSearch.trim().toLowerCase())) && matchesAvioTemplateLibraryFilters(template.id, startMode as AvioTemplateLibraryMode, templateCategoryFilter, templateStyleFilter)).map((template) => (
+                      {getAvioTemplates(startMode === 'sections' ? 'section' : templateCategory).filter((template) => (!templateSearch.trim() || (template.name + ' ' + template.description).toLowerCase().includes(templateSearch.trim().toLowerCase())) && matchesAvioTemplateLibraryFilters(template.id, startMode as AvioTemplateLibraryMode, templateCategoryFilter, templateStyleFilter, templateCollectionFilter, templateLibraryPreferences)).map((template) => (
                         <article key={template.id} className="avio-native-template-card" draggable={template.category === 'section'} onDragStart={template.category === 'section' ? (event) => { const dragType = 'template:' + template.id; setDraggingComponentType(dragType); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', dragType); } : undefined} onDragEnd={() => setDraggingComponentType(null)}>
                           <TemplateLivePreview kind={template.category} templateId={template.id} label={template.name} />
                           <div className="avio-native-template-card__copy"><strong>{template.name}</strong><p>{template.description}</p><small>{template.category === 'section' ? 'Fully editable section' : 'Shared site-wide part'} · {getAvioTemplateLibraryMetadata(template.id, startMode as AvioTemplateLibraryMode).styleLabel}</small></div>
                           <div className="avio-native-template-card__actions"><button type="button" className="avio-native-template-preview-action" onClick={() => setTemplatePreview({ kind: template.category, templateId: template.id, title: template.name, description: template.description, actionLabel: template.category === 'section' ? 'Add section' : 'Use template', actionType: 'template' })}>Preview</button><button type="button" onClick={() => addTemplate(template.id)}>{template.category === 'section' ? 'Add section' : 'Use template'}</button></div>
                         </article>
                       ))}
-                      {getAvioTemplates(startMode === 'sections' ? 'section' : templateCategory).filter((template) => (!templateSearch.trim() || (template.name + ' ' + template.description).toLowerCase().includes(templateSearch.trim().toLowerCase())) && matchesAvioTemplateLibraryFilters(template.id, startMode as AvioTemplateLibraryMode, templateCategoryFilter, templateStyleFilter)).length === 0 && <div className="avio-native-coming-soon">No templates match these filters. Try another category or style.</div>}
+                      {getAvioTemplates(startMode === 'sections' ? 'section' : templateCategory).filter((template) => (!templateSearch.trim() || (template.name + ' ' + template.description).toLowerCase().includes(templateSearch.trim().toLowerCase())) && matchesAvioTemplateLibraryFilters(template.id, startMode as AvioTemplateLibraryMode, templateCategoryFilter, templateStyleFilter, templateCollectionFilter, templateLibraryPreferences)).length === 0 && <div className="avio-native-coming-soon">No templates match these filters. Try another category or style.</div>}
                     </div>
                   </>
                 )}
