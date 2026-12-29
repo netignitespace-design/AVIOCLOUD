@@ -2216,7 +2216,7 @@ export function AvioNativeEditor({
         </div>
         <div className="avio-native-top-actions">
           <div className="avio-native-mode-switch" role="group" aria-label="Editing mode">
-            <button type="button" className={editingMode === 'simple' ? 'is-active' : ''} aria-pressed={editingMode === 'simple'} onClick={() => { setEditingMode('simple'); if (['layers', 'site', 'accessibility', 'performance', 'history', 'settings'].includes(activePanel)) { setActivePanel('add'); setPanelOpen(true); } }}>Simple</button>
+            <button type="button" className={editingMode === 'simple' ? 'is-active' : ''} aria-pressed={editingMode === 'simple'} onClick={() => { setEditingMode('simple'); if (['site', 'accessibility', 'performance', 'history', 'settings'].includes(activePanel)) { setActivePanel('add'); setPanelOpen(true); } }}>Simple</button>
             <button type="button" className={editingMode === 'advanced' ? 'is-active' : ''} aria-pressed={editingMode === 'advanced'} onClick={() => setEditingMode('advanced')}>Advanced</button>
           </div>
           <ThemeToggle variant="portal" className="avio-native-theme-toggle" />
@@ -2287,7 +2287,7 @@ export function AvioNativeEditor({
               ['performance', <Gauge size={17} strokeWidth={1.8} />, 'Performance'],
               ['history', <History size={17} strokeWidth={1.8} />, 'History'],
               ['settings', <Settings2 size={17} strokeWidth={1.8} />, 'Settings'],
-            ] as const).filter(([id]) => editingMode === 'advanced' || !['layers', 'site', 'accessibility', 'performance', 'history', 'settings'].includes(id)).map(([id, icon, label]) => (
+            ] as const).filter(([id]) => editingMode === 'advanced' || !['site', 'accessibility', 'performance', 'history', 'settings'].includes(id)).map(([id, icon, label]) => (
               <button key={id} type="button" className={activePanel === id && !desktopPanelCollapsed ? 'is-active' : ''} onClick={() => { setActivePanel(id); setPanelOpen(true); setDesktopPanelCollapsed(false); setInspectorOpen(false); }} aria-label={label} title={label} aria-current={activePanel === id ? 'page' : undefined} disabled={Boolean(globalPartEditingKind) && ['pages', 'history', 'site', 'templates', 'settings'].includes(id)}>
                 <span className="avio-native-rail-icon">{icon}</span><span className="avio-native-rail-label">{label}</span>
               </button>
