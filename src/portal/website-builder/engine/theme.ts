@@ -208,10 +208,10 @@ export function createAvioThemeCssVariables(theme?: Partial<AvioSiteTheme> | nul
   for (const [key, value] of Object.entries(resolved.colors)) variables['--avio-color-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase())] = cssValue(value);
   for (const [key, value] of Object.entries(resolved.typography)) variables['--avio-font-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase())] = cssValue(value);
   for (const [key, value] of Object.entries(resolved.spacing)) variables['--avio-space-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase())] = cssValue(value);
-  for (const [key, value] of Object.entries(resolved.radii ?? {})) variables['--avio-radius-' + key] = cssValue(value);
-  for (const [key, value] of Object.entries(resolved.shadows ?? {})) variables['--avio-shadow-' + key] = value;
-  for (const [key, value] of Object.entries(resolved.backgrounds ?? {})) variables['--avio-background-' + key] = value;
-  for (const [key, value] of Object.entries(resolved.effects ?? {})) variables['--avio-effect-' + key] = value;
-  for (const [key, value] of Object.entries(resolved.contentWidths ?? {})) variables['--avio-width-' + key] = cssValue(value);
+  for (const [key, value] of Object.entries(resolved.radii ?? {})) variables['--avio-radius-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase())] = cssValue(value);
+  for (const [key, value] of Object.entries(resolved.shadows ?? {})) variables['--avio-shadow-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase())] = value;
+  for (const [key, value] of Object.entries(resolved.backgrounds ?? {})) variables['--avio-background-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase())] = value;
+  for (const [key, value] of Object.entries(resolved.effects ?? {})) variables['--avio-effect-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase())] = value;
+  for (const [key, value] of Object.entries(resolved.contentWidths ?? {})) variables['--avio-width-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase())] = cssValue(value);
   return variables;
 }
