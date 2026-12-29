@@ -180,7 +180,7 @@ export function validateAvioSiteTheme(value: unknown): { valid: boolean; issues:
     }
     const normalizedNames = new Set<string>();
     for (const [key, token] of Object.entries(group as Record<string, unknown>)) {
-      if (!/^[a-z][A-Za-z0-9-]{0,39}$/.test(key)) {
+      if (key.length > 40 || !/^[a-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*$/.test(key)) {
         issues.push(groupName + ' contains an invalid design token name: ' + key + '.');
       }
       const normalizedName = key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase()).toLowerCase();
