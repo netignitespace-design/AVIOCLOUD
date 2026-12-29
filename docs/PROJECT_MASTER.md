@@ -1,7 +1,7 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 3.21 — Website Studio visual-builder release and direct-canvas UX follow-up  
+**Version:** 3.22 — Website Studio template library and global design-system implementation  
 **Audit snapshot:** 29 December 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
@@ -3756,3 +3756,47 @@ No production database, customer data, Vercel project setting, DNS/provider conf
 - No database migration, production data mutation or production deployment.
 
 **Validation pending:** Exact-head Vercel preview build and available browser test execution. Keep this branch isolated until those checks and review are complete.
+
+
+## Website Studio redesign — template library and global design system (29 December 2026)
+
+**Workstream:** WEB-09 — Website Studio end-to-end experience redesign  
+**Owner decisions:** Both full-page and section libraries; balanced visual direction with optional expressive styles; full Studio experience scope.  
+**Implementation branch:** `feat/website-studio-redesign-library-system-2026-12-29`  
+**Draft PR:** https://github.com/netignitespace-design/AVIOCLOUD/pull/173  
+**Dependency chain:** PR #169 (base `main`) → PR #172 (base PR #169 branch) → PR #173 (base PR #172 branch). All three remain open drafts. Merge order must be preserved.
+
+### Implemented in this batch
+
+- Added a versioned native template envelope (`AVIO_TEMPLATE_SCHEMA_VERSION = 1`). Every existing `createAvioTemplateSubtree` call now routes through envelope validation before returning the editable native subtree.
+- Added a template-library metadata/filter contract and an audit function that validates section, header, footer, page-layout and complete website-starter compositions through the existing document/site validators.
+- Added category and style filters to the page-layout, full-website, section, header and footer libraries, with reset and empty-result behaviour.
+- Added a dedicated live-preview dialog with an explicit insert/build action. Previewing does not modify the active page or site manifest.
+- Replaced decorative section-picker wireframes with renderer-backed previews of the actual editable template.
+- Expanded the built-in section collection with Services, Products, Portfolio and Blog/Journals layouts.
+- Added Portfolio, Blog and Products page layouts.
+- Added Creative Studio and Product Brand four-page website starters.
+- Extended global site themes with validated background/gradient tokens, glass surface presets, a blur token and additional shadow/glow tokens.
+- Added `backdropFilter` to the safe native responsive style contract, document allowlist and renderer CSS-property map.
+- Added curated heading/body font pairings and site-wide background/effect token controls to Site Design. Section styling can apply global background tokens, custom CSS gradients and backdrop blur.
+- Added `scripts/test-website-studio-template-library.ts` and included it in `test:website-studio`.
+
+### Validation evidence
+
+- Live production Vercel deployment rechecked: `dpl_C3ZGr14kfCYHcFQ3cHPnC5B7rT2f`, READY, main commit `5199dc712b5a347705ef4f0f7dbe2730ab495e79`. Production aliases remain assigned. No production deployment was created by this work.
+- Live Supabase migration ledger rechecked read-only. Latest recorded migration is `20261223074641` (`restrict_project_deliverable_client_updates`). No database operation or migration was performed.
+- Full `test:website-studio` regression script passed in a preview build for code commit `7e0a1e7204a50c49e7daaa736f241514a3eaac91`. This includes the new template/theme contract test. The audit reported 18 sections, 10 headers, 10 footers, 7 page layouts and 5 complete website starters.
+- Standard production build command (`tsc --noEmit && vite build`) passed on final source head `3aa8425146fc86e1664c9c7306710e8ac64c8d36`. Vercel preview `dpl_3VpHHQQ5SFwuJ1pHfcW9VZfSbMsD` is READY at https://aviocloud-b2u42lqs9-netignitespace-designs-projects.vercel.app.
+- GitHub Actions minutes are exhausted until 1 January 2027. Playwright browser tests have not been executed for this head; the protected preview still requires an authenticated team member for manual browser acceptance.
+
+### Remaining programme work
+
+- Complete the redesigned editor workspace and responsive layout manipulation, including stronger contextual controls and hierarchy/layers workflows.
+- Expand reusable components, global headers/footers, visual effects, animation and interaction presets, icon/button libraries and component collections.
+- Improve template library UX further with dedicated saved/favourite/recent states, richer responsive preview switching and template details.
+- Complete quality/performance/accessibility checks, authenticated browser acceptance and exact-head Playwright execution when Actions minutes are available.
+- Review and test the complete stacked PR chain in dependency order.
+
+### Release boundary
+
+Source implementation and preview only. PR #173 remains draft and unmerged. No production database/schema/data, customer content, payment, email, DNS, provider setting, secret, Vercel project setting or production deployment was changed. Production release requires a separate explicit owner approval after preview review.
