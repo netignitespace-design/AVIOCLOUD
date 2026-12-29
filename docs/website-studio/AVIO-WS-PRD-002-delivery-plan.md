@@ -88,8 +88,9 @@ Status: partially implemented in PR #173; further validation and refinement plan
 Acceptance: insertions are independent unless explicitly linked; previews do not mutate the document; library removal does not delete placed instances.
 
 ### Phase 7 — Guided onboarding and finishing quality
-Status: planned.
+Status: partially implemented; quick-start now teaches direct editing and non-drag layer arrangement.
 - Improve first-run guidance and contextual explanations.
+- Include a clear Arrange layers step and explain that blocks can be reordered without drag gestures.
 - Use plain-language labels and hide advanced controls until requested.
 - Improve empty states, loading/error states, save status, accessibility and mobile panel behaviour.
 - Add practical guardrails before destructive actions.
