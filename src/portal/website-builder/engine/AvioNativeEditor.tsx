@@ -2469,7 +2469,7 @@ export function AvioNativeEditor({
                 </div>
                 <label className="avio-native-template-search">
                   <span>{startMode === 'page' ? 'Find a page layout' : startMode === 'website' ? 'Find a website starter' : startMode === 'sections' ? 'Find a section' : startMode === 'components' ? 'Find a saved block' : 'Find a header or footer'}</span>
-                  <input value={templateSearch} onChange={(event) => setTemplateSearch(event.target.value)} placeholder={startMode === 'page' ? 'Search page layouts…' : startMode === 'website' ? 'Search complete websites…' : startMode === 'sections' ? 'Search sections…' : startMode === 'components' ? 'Search your saved components…' : 'Search headers and footers…'} aria-label="Search templates" />
+                  <input value={templateSearch} onChange={(event) => setTemplateSearch(event.target.value)} placeholder={startMode === 'page' ? 'Search page layouts…' : startMode === 'website' ? 'Search complete websites…' : startMode === 'sections' ? 'Search sections…' : startMode === 'components' ? 'Search saved blocks…' : 'Search headers and footers…'} aria-label="Search templates" />
                 </label>
                 {startMode !== 'components' && (
                   <div className="avio-native-template-filters" aria-label="Filter template library">
@@ -2493,11 +2493,11 @@ export function AvioNativeEditor({
                       <span>Save an editable element or layout. Each insertion is an independent copy; edits do not sync between copies.</span>
                     </div>
                     <div className="avio-native-saved-component-create">
-                      <label className="avio-native-field"><span>Component name</span><input value={savedComponentName} onChange={(event) => setSavedComponentName(event.target.value)} placeholder="e.g. Primary feature card" aria-label="Saved component name" maxLength={80} /></label>
+                      <label className="avio-native-field"><span>Block name</span><input value={savedComponentName} onChange={(event) => setSavedComponentName(event.target.value)} placeholder="e.g. Primary feature block" aria-label="Saved block name" maxLength={80} /></label>
                       <button type="button" onClick={saveSelectedComponent} disabled={saving || globalPartEditingKind !== null || !selectedNode || selectedNode.type === 'PageRoot' || Boolean(selectedNode.meta?.locked) || !savedComponentName.trim()}>Save as block</button>
                     </div>
                     {(!selectedNode || selectedNode.type === 'PageRoot') && <small className="avio-native-field-help">Select an element on the canvas or in Layers before saving it.</small>}
-                    {globalPartEditingKind && <small className="avio-native-field-help">Finish editing the global header or footer before saving a reusable component.</small>}
+                    {globalPartEditingKind && <small className="avio-native-field-help">Finish editing the global header or footer before saving a block.</small>}
                     <div className="avio-native-saved-component-list">
                       {savedComponents.filter((item) => !templateSearch.trim() || item.name.toLowerCase().includes(templateSearch.trim().toLowerCase())).map((item) => (
                         <article key={item.id} className="avio-native-saved-component-card">
@@ -2510,8 +2510,8 @@ export function AvioNativeEditor({
                           </div>
                         </article>
                       ))}
-                      {savedComponents.length === 0 && <div className="avio-native-coming-soon">No reusable components yet. Select an element, give it a name and save it here.</div>}
-                      {savedComponents.length > 0 && savedComponents.filter((item) => !templateSearch.trim() || item.name.toLowerCase().includes(templateSearch.trim().toLowerCase())).length === 0 && <div className="avio-native-coming-soon">No saved components match this search.</div>}
+                      {savedComponents.length === 0 && <div className="avio-native-coming-soon">No saved blocks yet. Select an element, give it a name and save it here.</div>}
+                      {savedComponents.length > 0 && savedComponents.filter((item) => !templateSearch.trim() || item.name.toLowerCase().includes(templateSearch.trim().toLowerCase())).length === 0 && <div className="avio-native-coming-soon">No saved blocks match this search.</div>}
                     </div>
                   </section>
                 )}
