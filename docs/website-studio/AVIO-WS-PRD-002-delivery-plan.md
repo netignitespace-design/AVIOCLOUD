@@ -47,10 +47,11 @@ Status: audited; implementation in progress.
 Acceptance: users can find and complete the five common tasks—open a page, add a section, edit content, change layout, preview—without navigating unrelated admin areas.
 
 ### Phase 3 — Canvas and layout manipulation
-Status: partially started in PR #175 (keyboard reorder discoverability and regression coverage); broader touch/pointer work remains.
+Status: partially implemented; keyboard shortcuts and direct touch-friendly layer move controls are available, with undo/redo regression coverage. Pointer drag and canvas drop-target refinement remain.
 - Make selection boundaries, insertion positions and drop targets explicit.
 - Support safe sibling reordering and nesting with clear compatibility feedback.
 - Improve touch and keyboard alternatives to HTML drag-and-drop.
+- Provide direct up/down controls in the layer tree so reordering does not depend on drag gestures.
 - Make column/grid resizing predictable and reversible.
 - Ensure every layout action is an undoable document command.
 - Prevent invalid parent/child combinations, cycles and moves of protected roots.
