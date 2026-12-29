@@ -10,7 +10,7 @@ import { AvioPageRenderer } from './AvioPageRenderer';
 import { TemplateLivePreview, type TemplateLivePreviewKind } from './TemplateLivePreview';
 import { createAvioGlobalPartContent, createAvioTemplateSubtree, getAvioTemplates, type AvioTemplateCategory } from './templates';
 import { AVIO_PAGE_LAYOUTS, AVIO_SITE_STARTERS } from './siteStarters';
-import { AVIO_TEMPLATE_CATEGORY_OPTIONS, AVIO_TEMPLATE_STYLE_OPTIONS, matchesAvioTemplateLibraryFilters, getAvioTemplateLibraryMetadata, type AvioTemplateLibraryMode } from './templateLibrary';
+import { AVIO_TEMPLATE_CATEGORY_OPTIONS, AVIO_TEMPLATE_STYLE_OPTIONS, AVIO_TEMPLATE_COLLECTION_OPTIONS, matchesAvioTemplateLibraryFilters, getAvioTemplateLibraryMetadata, readAvioTemplateLibraryPreferences, updateAvioTemplateLibraryPreferences, type AvioTemplateLibraryMode } from './templateLibrary';
 import { createAvioGlobalPartFromTemplate, createEmptyAvioSiteManifest, validateAvioSiteManifest } from './site';
 import { createEmptyAvioPageDocument, validateAvioPageDocument } from './document';
 import type { AvioAsset, AvioNode, AvioPageDocument, AvioResponsiveStyles, AvioSiteManifest, AvioSiteTheme, AvioStyleProperty, JsonValue } from './types';
@@ -414,6 +414,7 @@ export function AvioNativeEditor({
   const theme = mergeAvioSiteTheme(siteManifest.theme);
   const savedSections = React.useMemo(() => readAvioSavedSections(siteManifest.settings), [siteManifest.settings]);
   const stylePresets = React.useMemo(() => readAvioStylePresets(siteManifest.settings), [siteManifest.settings]);
+  const templateLibraryPreferences = React.useMemo(() => readAvioTemplateLibraryPreferences(siteManifest.settings), [siteManifest.settings]);
   const historyRef = React.useRef<AvioDocumentHistory | null>(null);
   if (!historyRef.current) historyRef.current = new AvioDocumentHistory(document);
   const [selectedId, setSelectedId] = React.useState<string | null>(document.rootNodeId);
@@ -453,6 +454,7 @@ export function AvioNativeEditor({
   const [templateSearch, setTemplateSearch] = React.useState('');
   const [templateCategoryFilter, setTemplateCategoryFilter] = React.useState('all');
   const [templateStyleFilter, setTemplateStyleFilter] = React.useState('all');
+  const [templateCollectionFilter, setTemplateCollectionFilter] = React.useState('all');
   const [templatePreview, setTemplatePreview] = React.useState<TemplatePreviewState | null>(null);
   const [activeThemePreset, setActiveThemePreset] = React.useState<'custom' | 'balanced' | 'minimal' | 'bold' | 'dark' | 'warm'>('custom');
   const [inlineEdit, setInlineEdit] = React.useState<{ nodeId: string; property: string; value: string } | null>(null);
@@ -1547,6 +1549,25 @@ export function AvioNativeEditor({
     });
     setActiveThemePreset(presetId);
   };
+
+  const updateTemplateLibraryPreference = (update: { favoriteId?: string; recentId?: string }) => {
+    if (!siteManifestEnabled) return;
+    setSiteManifest((currentSite) => {
+      const next = { ...currentSite, settings: updateAvioTemplateLibraryPreferences(currentSite.settings, update) };
+      const validation = validateAvioSiteManifest(next);
+      if (!validation.valid) {
+        setSaveError(validation.issues.map((item) => item.message).join(' '));
+        return currentSite;
+      }
+      setSaveError('');
+      setAutosavePaused(false);
+      setStatus('Unsaved changes');
+      return next;
+    });
+  };
+
+  const toggleFavoriteTemplate = (templateId: string) => updateTemplateLibraryPreference({ favoriteId: templateId });
+  const recordRecentTemplate = (templateId: string) => updateTemplateLibraryPreference({ recentId: templateId });
 
   const saveSelectedSection = () => {
     if (!siteManifestEnabled || globalPartEditingKind || selectedNode?.type !== 'Section') return;
