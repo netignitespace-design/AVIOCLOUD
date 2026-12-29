@@ -393,3 +393,10 @@ This iteration is not yet marked complete: its exact-head preview build and the 
 - Playwright coverage now checks the expanded keyboard interactions and accessible value metadata.
 
 **Validation status:** Added to the existing draft PR. Exact-head TypeScript/build and browser execution are pending. No production change.
+
+
+### Drag-preview safety refinement — 29 December 2026
+
+- Section spacing drag previews now preserve and restore the section's original inline CSS value and priority before committing or cancelling. This prevents a cancelled pointer gesture from stripping an existing inline spacing value and keeps preview styling separate from the saved document command.
+- E2E selectors now target the controls by their slider role and the bottom-spacing assertions retain a direct handle reference.
+- Exact-head CI and browser regression execution remain pending; no production change.
