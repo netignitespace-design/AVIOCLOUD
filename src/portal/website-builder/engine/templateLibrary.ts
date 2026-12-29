@@ -1,6 +1,7 @@
 import { createEmptyAvioPageDocument, validateAvioPageDocument } from './document.js';
 import { avioTemplateLibrary, createAvioTemplateSubtree, type AvioTemplateCategory, type AvioTemplateDefinition } from './templates.js';
 import { AVIO_PAGE_LAYOUTS, AVIO_SITE_STARTERS, createAvioSiteStarter } from './siteStarters.js';
+import { createAvioGlobalPartFromTemplate, createEmptyAvioSiteManifest, validateAvioSiteManifest } from './site.js';
 
 export type AvioTemplateLibraryMode = 'page' | 'website' | 'sections' | 'siteParts';
 export type AvioTemplateLibraryStyle = 'balanced' | 'minimal' | 'bold' | 'dark' | 'warm';
@@ -161,7 +162,22 @@ export function validateAvioTemplateLibrary(): AvioTemplateLibraryAudit {
 
   for (const template of avioTemplateLibrary) {
     try {
-      validateComposition('template_audit_' + template.id, [template.id], 'Template ' + template.id);
+      if (template.category === 'section') {
+        validateComposition('template_audit_' + template.id, [template.id], 'Template ' + template.id);
+      } else {
+        const manifest = createEmptyAvioSiteManifest('template_audit_site', 'template_audit_page');
+        manifest.globalParts = {
+          [template.category]: createAvioGlobalPartFromTemplate(
+            template.category,
+            template.id,
+            'template_audit_' + template.id,
+            template.name,
+            createId,
+          ),
+        };
+        const result = validateAvioSiteManifest(manifest);
+        if (!result.valid) issues.push('Template ' + template.id + ': ' + result.issues.map((item) => item.path + ' ' + item.message).join('; '));
+      }
     } catch (error) {
       issues.push('Template ' + template.id + ': ' + (error instanceof Error ? error.message : 'Unable to create template.'));
     }
