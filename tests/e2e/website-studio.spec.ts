@@ -1721,7 +1721,7 @@ test('element reorder controls disable impossible moves and allow valid sibling 
   await expect(moveDown).toBeEnabled();
 });
 
-test('Add panel makes ready-made sections and the current insertion context easy to find', async ({ page }) => {
+test('Add panel focuses on elements while Library owns reusable sections', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio');
 
@@ -1729,11 +1729,14 @@ test('Add panel makes ready-made sections and the current insertion context easy
   await expect(page.getByRole('heading', { name: 'Add anything' })).toBeVisible();
   await expect(page.getByText('Current selection')).toBeVisible();
   await expect(page.getByText('Page content', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Ready-made sections' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Layout' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Section', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ready-made sections' })).toHaveCount(0);
 
-  const sectionsBefore = await page.locator('.avio-native-canvas-scroll .avio-native-section').count();
-  await page.getByRole('button', { name: 'Add section', exact: true }).first().click();
-  await expect.poll(() => page.locator('.avio-native-canvas-scroll .avio-native-section').count()).toBeGreaterThan(sectionsBefore);
+  await openStudioTool(page, 'Start & templates');
+  await page.getByRole('button', { name: 'Sections', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Your saved sections' })).toBeVisible();
+  await expect(page.locator('.avio-native-template-list .avio-native-template-card').first()).toBeVisible();
 });
 
 test('template preview switches desktop, tablet and mobile widths without inserting content', async ({ page }) => {
@@ -1847,8 +1850,9 @@ test('touch pointer dragging can reorder canvas sections without HTML drag-and-d
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio');
 
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await page.getByRole('button', { name: 'Add section', exact: true }).first().click();
+  await openStudioTool(page, 'Start & templates');
+  await page.getByRole('button', { name: 'Sections', exact: true }).click();
+  await page.locator('.avio-native-template-list').getByRole('button', { name: 'Add section', exact: true }).first().click();
   await page.getByRole('button', { name: 'Close builder panel' }).click();
 
   const sections = page.locator('.avio-native-canvas-scroll .avio-native-section');
