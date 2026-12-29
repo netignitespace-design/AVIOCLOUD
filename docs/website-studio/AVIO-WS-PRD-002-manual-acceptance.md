@@ -1,0 +1,59 @@
+# AVIO Website Studio — PRD-002 Manual Acceptance Checklist
+
+Use this checklist only against the latest approved preview deployment. Do not use production pages or real client content for destructive tests. Prefer a disposable test website.
+
+## 1. Access and workspace context
+- [ ] Sign in through the AVIO client portal and open Website Studio.
+- [ ] Confirm the selected website name and current page are visible in the editor.
+- [ ] Switch between two websites and confirm each website opens its own pages, media and saved libraries.
+- [ ] Make an unsaved edit, attempt to switch website/page, and confirm the editor protects the dirty draft.
+
+## 2. Build and arrange content
+- [ ] Add a section and at least two child elements.
+- [ ] Edit heading and rich text directly on the canvas.
+- [ ] Open Layers while still in Simple mode.
+- [ ] Reorder sibling layers with the up/down controls and with the keyboard shortcuts.
+- [ ] Confirm first/last sibling controls are disabled at their boundaries.
+- [ ] Lock a layer and confirm it cannot be moved or edited until unlocked.
+- [ ] Undo and redo each move; confirm the exact order is restored.
+- [ ] Use the existing drag-and-drop path and confirm before/after/inside drop feedback matches the final placement.
+
+## 3. Responsive editing
+- [ ] Switch between Desktop, Tablet and Mobile.
+- [ ] Change a style on Tablet and a different value on Mobile.
+- [ ] Confirm the Inspector reports explicit overrides and inherited values correctly.
+- [ ] Reset Mobile overrides and confirm the Tablet/Desktop value is inherited.
+- [ ] Undo and redo the reset; confirm both values and override counts return correctly.
+- [ ] Confirm the viewport preview does not mutate saved content just by switching devices.
+
+## 4. Design tokens
+- [ ] Add a custom colour token and apply it to an element.
+- [ ] Add a custom typography token and apply it to a heading or text element.
+- [ ] Add a custom spacing token and apply it to padding or margin.
+- [ ] Save, reload the editor and confirm the tokens and references remain.
+- [ ] Try an invalid token name and a normalized duplicate (for example, `accentHover` when `accent-hover` exists); confirm they are rejected.
+- [ ] Confirm the published/draft preview resolves the same token values as the editor.
+
+## 5. Templates and reusable components
+- [ ] Preview a full-page layout and a section before insertion; confirm previews do not change the page.
+- [ ] Save an editable element/layout as a reusable component.
+- [ ] Preview the saved component at Desktop, Tablet and Mobile widths.
+- [ ] Insert it twice and confirm each insertion has independent editable nodes.
+- [ ] Edit one inserted copy and confirm the saved library item and other copy do not change.
+- [ ] Remove the library item and confirm already inserted copies remain.
+
+## 6. Persistence and recovery
+- [ ] Make one small edit and wait for autosave to finish.
+- [ ] Leave the editor idle and confirm the save indicator does not restart repeatedly.
+- [ ] Make another edit while a save is in flight; confirm the newer edit is saved once afterward.
+- [ ] Reload after a successful save and confirm the edit remains.
+- [ ] Exercise revision conflict/local draft recovery only with the test website.
+
+## 7. Final checks
+- [ ] Check the browser console for new runtime errors.
+- [ ] Check network requests for repeated or duplicate save calls.
+- [ ] Confirm no other website's pages, media, tokens or reusable components were modified.
+- [ ] Do not publish or deploy to production during this acceptance pass.
+
+## Result
+Record each item as Pass, Fail or Blocked, with the affected website/page and any console or network evidence. Any data-isolation, autosave, undo/redo or published-output failure blocks release.
