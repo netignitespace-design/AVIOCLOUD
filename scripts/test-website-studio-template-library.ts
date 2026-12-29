@@ -53,7 +53,11 @@ for (const componentType of ['Button', 'Section', 'Container', 'Image', 'Heading
 
 const styledPage = createEmptyAvioPageDocument('template_glass_style_test', () => 'template_glass_node');
 styledPage.nodes[styledPage.rootNodeId].styles.base = { background: 'var(--avio-background-brandGradient)', backdropFilter: 'blur(18px)' };
+styledPage.nodes[styledPage.rootNodeId].meta = { motion: 'fade-up' };
 assert.equal(validateAvioPageDocument(styledPage).valid, true);
+const invalidMotionPage = structuredClone(styledPage);
+invalidMotionPage.nodes[invalidMotionPage.rootNodeId].meta = { motion: 'untrusted-animation' as never };
+assert.equal(validateAvioPageDocument(invalidMotionPage).valid, false, 'Unknown motion names must be rejected.');
 
 for (const preset of AVIO_SITE_THEME_PRESETS) {
   const applied = applyAvioSiteThemePreset(undefined, preset.id);
