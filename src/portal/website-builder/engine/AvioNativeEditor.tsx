@@ -1509,7 +1509,7 @@ export function AvioNativeEditor({
     });
   };
 
-  const updateThemeToken = (group: 'colors' | 'typography' | 'spacing' | 'radii' | 'shadows' | 'contentWidths', key: string, value: string) => {
+  const updateThemeToken = (group: 'colors' | 'typography' | 'spacing' | 'radii' | 'shadows' | 'backgrounds' | 'effects' | 'contentWidths', key: string, value: string) => {
     setSiteManifest((currentSite) => {
       const current = currentSite.theme;
       const next = {
@@ -2564,14 +2564,34 @@ export function AvioNativeEditor({
                 </div>
                 <div className="avio-native-design-group">
                   <h3>Typography</h3>
-                  <label className="avio-native-field"><span>Heading font</span><input value={theme.typography.heading ?? ''} onChange={(event) => updateThemeToken('typography', 'heading', event.target.value)} /></label>
-                  <label className="avio-native-field"><span>Body font</span><input value={theme.typography.body ?? ''} onChange={(event) => updateThemeToken('typography', 'body', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Font pairing</span><select value={(theme.typography.heading ?? '') + '|' + (theme.typography.body ?? '')} onChange={(event) => {
+                    const [heading, body] = event.target.value.split('|');
+                    if (heading && body) { updateThemeToken('typography', 'heading', heading); updateThemeToken('typography', 'body', body); }
+                  }}>
+                    <option value="Inter, ui-sans-serif, system-ui, sans-serif|Inter, ui-sans-serif, system-ui, sans-serif">Inter · clean and balanced</option>
+                    <option value="Manrope, ui-sans-serif, system-ui, sans-serif|Inter, ui-sans-serif, system-ui, sans-serif">Manrope + Inter · modern</option>
+                    <option value="Space Grotesk, ui-sans-serif, system-ui, sans-serif|Inter, ui-sans-serif, system-ui, sans-serif">Space Grotesk + Inter · contemporary</option>
+                    <option value="Playfair Display, Georgia, serif|Inter, ui-sans-serif, system-ui, sans-serif">Playfair Display + Inter · editorial</option>
+                    <option value="DM Sans, ui-sans-serif, system-ui, sans-serif|DM Sans, ui-sans-serif, system-ui, sans-serif">DM Sans · approachable</option>
+                  </select></label>
+                  <label className="avio-native-field"><span>Heading font stack</span><input value={theme.typography.heading ?? ''} onChange={(event) => updateThemeToken('typography', 'heading', event.target.value)} /></label>
+                  <label className="avio-native-field"><span>Body font stack</span><input value={theme.typography.body ?? ''} onChange={(event) => updateThemeToken('typography', 'body', event.target.value)} /></label>
                 </div>
                 <div className="avio-native-design-group">
                   <h3>Layout & spacing</h3>
                   <CssLengthControl label="Section spacing" value={String(theme.spacing.section ?? '')} onChange={(value) => updateThemeToken('spacing', 'section', value)} />
                   <CssLengthControl label="Default content width" value={String(theme.spacing.container ?? '')} onChange={(value) => updateThemeToken('spacing', 'container', value)} />
                   {Object.entries(theme.contentWidths ?? {}).map(([key, value]) => <CssLengthControl key={key} label={key[0].toUpperCase() + key.slice(1) + ' content width'} value={String(value)} onChange={(next) => updateThemeToken('contentWidths', key, next)} />)}
+                </div>
+                <div className="avio-native-design-group">
+                  <h3>Background presets</h3>
+                  {Object.entries(theme.backgrounds ?? {}).map(([key, value]) => <label className="avio-native-field" key={key}><span>{key.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase())}</span><input value={String(value)} onChange={(event) => updateThemeToken('backgrounds', key, event.target.value)} spellCheck={false} /></label>)}
+                  <small className="avio-native-field-help">Use these site-wide tokens on sections and containers. Gradient values are supported.</small>
+                </div>
+                <div className="avio-native-design-group">
+                  <h3>Glass & visual effects</h3>
+                  {Object.entries(theme.effects ?? {}).map(([key, value]) => <label className="avio-native-field" key={key}><span>{key.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase())}</span><input value={String(value)} onChange={(event) => updateThemeToken('effects', key, event.target.value)} spellCheck={false} /></label>)}
+                  <small className="avio-native-field-help">Frosted glass uses a translucent background together with a backdrop blur.</small>
                 </div>
                 <div className="avio-native-design-group">
                   <h3>Corner radius</h3>
@@ -3287,6 +3307,8 @@ export function AvioNativeEditor({
                     <ThemeTokenControl label="Use site corner radius" value={String(selectedStyle.borderRadius ?? '')} tokens={theme.radii ?? {}} variablePrefix="--avio-radius" onChange={(value) => updateStyle('borderRadius', value)} />
                     {renderStyleField('Shadow', 'boxShadow', 'e.g. 0 8px 24px rgba(0,0,0,.12)')}
                     <ThemeTokenControl label="Use site shadow" value={String(selectedStyle.boxShadow ?? '')} tokens={theme.shadows ?? {}} variablePrefix="--avio-shadow" onChange={(value) => updateStyle('boxShadow', value)} />
+                    {renderStyleField('Backdrop blur', 'backdropFilter', 'e.g. blur(18px)')}
+                    <ThemeTokenControl label="Use site glass blur" value={String(selectedStyle.backdropFilter ?? '')} tokens={theme.effects ?? {}} variablePrefix="--avio-effect" onChange={(value) => updateStyle('backdropFilter', value)} />
                     <NumericRangeControl label="Opacity (%)" min={0} max={100}
                       value={Math.round(Math.max(0, Math.min(1, Number(selectedStyle.opacity ?? 1))) * 100)}
                       onChange={(value) => updateStyle('opacity', String(value / 100))}
@@ -3300,6 +3322,7 @@ export function AvioNativeEditor({
                   {selectedNode.type === 'Section' && (
                     <>
                       <ColorControl label="Section background" value={String(selectedNode.props.background ?? 'transparent')} onChange={(value) => updateProp('background', value)} />
+                      <ThemeTokenControl label="Use site background preset" value={String(selectedStyle.background ?? '')} tokens={theme.backgrounds ?? {}} variablePrefix="--avio-background" onChange={(value) => updateStyle('background', value)} />
                       <button type="button" className="avio-native-site-part" onClick={() => { setActivePanel('assets'); setPanelOpen(true); setInspectorOpen(false); setDesktopPanelCollapsed(false); }}>Choose background image</button>
                       {String(selectedNode.props.backgroundAssetId ?? '') && (
                         <>
