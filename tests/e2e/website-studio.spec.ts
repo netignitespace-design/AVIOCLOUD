@@ -1836,3 +1836,48 @@ test('website switcher changes the active client website without mixing page con
   await expect(page.getByText('Second website content stays separate.', { exact: true })).toHaveCount(0);
 });
 
+test('touch pointer dragging can reorder canvas sections without HTML drag-and-drop', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 1,
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Add section', exact: true }).first().click();
+
+  const sections = page.locator('.avio-native-canvas-scroll .avio-native-section');
+  await expect(sections).toHaveCount(2);
+  const sourceBox = await sections.nth(0).boundingBox();
+  const targetBox = await sections.nth(1).boundingBox();
+  expect(sourceBox).not.toBeNull();
+  expect(targetBox).not.toBeNull();
+  if (!sourceBox || !targetBox) throw new Error('Expected two measurable sections');
+
+  await page.touchscreen.tap(sourceBox.x + 4, sourceBox.y + 4);
+  const dragHandle = page.getByRole('button', { name: 'Drag element' });
+  await expect(dragHandle).toBeVisible();
+  const handleBox = await dragHandle.boundingBox();
+  expect(handleBox).not.toBeNull();
+  if (!handleBox) throw new Error('Expected the selected section drag handle');
+
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ id: 1, x: handleBox.x + handleBox.width / 2, y: handleBox.y + handleBox.height / 2 }],
+  });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ id: 1, x: targetBox.x + targetBox.width / 2, y: targetBox.y + targetBox.height - 4 }],
+  });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+
+  await expect(sections.nth(0).getByText('A better space for your business.', { exact: true })).toHaveCount(0);
+  await expect(sections.nth(1).getByText('A better space for your business.', { exact: true })).toBeVisible();
+  await context.close();
+});
+
