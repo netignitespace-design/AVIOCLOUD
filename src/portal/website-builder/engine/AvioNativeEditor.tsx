@@ -3107,6 +3107,18 @@ export function AvioNativeEditor({
                   {renderStyleField('Letter spacing', 'letterSpacing', 'e.g. 0.02em')}
                   <div className="avio-native-inspector-section">
                     <h3>Spacing · {activeBreakpoint === 'base' ? 'Desktop' : activeBreakpoint === 'tablet' ? 'Tablet' : 'Mobile'}</h3>
+                    <InspectorChoiceGroup
+                      label="Quick padding preset"
+                      value={['12px', '24px', '40px'].includes(String(selectedStyle.paddingTop ?? '')) && String(selectedStyle.paddingTop ?? '') === String(selectedStyle.paddingRight ?? '') && String(selectedStyle.paddingTop ?? '') === String(selectedStyle.paddingBottom ?? '') && String(selectedStyle.paddingTop ?? '') === String(selectedStyle.paddingLeft ?? '') ? String(selectedStyle.paddingTop) : 'custom'}
+                      options={[
+                        { value: '12px', label: 'Compact', shortLabel: 'S' },
+                        { value: '24px', label: 'Comfortable', shortLabel: 'M' },
+                        { value: '40px', label: 'Spacious', shortLabel: 'L' },
+                        { value: 'custom', label: 'Custom', shortLabel: 'Custom' },
+                      ]}
+                      onChange={(value) => { if (value !== 'custom') updateStyleProperties({ paddingTop: value, paddingRight: value, paddingBottom: value, paddingLeft: value }); }}
+                      columns={4}
+                    />
                     <SpacingBoxControl
                       label="Padding"
                       values={{
@@ -3152,6 +3164,18 @@ export function AvioNativeEditor({
                         { value: 'none', label: 'None', shortLabel: 'None' },
                       ]}
                       onChange={(value) => updateStyle('borderStyle', value)}
+                    />
+                    <InspectorChoiceGroup
+                      label="Corner radius preset"
+                      value={['0px', '8px', '16px', '24px'].includes(String(selectedStyle.borderRadius ?? '')) ? String(selectedStyle.borderRadius) : 'custom'}
+                      options={[
+                        { value: '0px', label: 'Square', shortLabel: '0' },
+                        { value: '8px', label: 'Soft', shortLabel: '8' },
+                        { value: '16px', label: 'Rounded', shortLabel: '16' },
+                        { value: '24px', label: 'Pillowy', shortLabel: '24' },
+                      ]}
+                      onChange={(value) => updateStyle('borderRadius', value)}
+                      columns={4}
                     />
                     {renderStyleField('Corner radius', 'borderRadius', 'e.g. 12px')}
                     <ThemeTokenControl label="Use site corner radius" value={String(selectedStyle.borderRadius ?? '')} tokens={theme.radii ?? {}} variablePrefix="--avio-radius" onChange={(value) => updateStyle('borderRadius', value)} />
