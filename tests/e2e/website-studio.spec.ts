@@ -1226,6 +1226,8 @@ test('saves and reuses sections across pages and exposes the complete global des
   await componentCard.getByRole('button', { name: 'Preview' }).click();
   const componentPreview = page.getByRole('dialog', { name: 'Reusable hero component' });
   await expect(componentPreview).toBeVisible();
+  await expect(componentPreview).toContainText(/fresh editable copy/i);
+  await expect(componentCard).toContainText(/independent copy/i);
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-section')).toHaveCount(sectionsBeforeComponentPreview);
   await componentPreview.getByRole('button', { name: 'Keep browsing' }).click();
   await componentCard.getByRole('button', { name: 'Insert' }).click();
