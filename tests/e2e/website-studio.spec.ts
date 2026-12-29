@@ -1557,3 +1557,29 @@ test('responsive visibility and image focal-point controls save per breakpoint',
   expect(saved?.body?.data?.nodes?.[nodeId!]?.props?.caption).toBe('A workspace designed for focus');
   expect(saved?.body?.data?.nodes?.[nodeId!]?.props?.target).toBe('_blank');
 });
+
+test('sections can switch between stacked, flex and responsive grid layouts', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  const section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
+  await expect(section).toBeVisible();
+  await section.click();
+  await page.getByRole('tab', { name: 'Layout' }).click();
+
+  const layoutMode = page.getByRole('group', { name: 'Layout mode' });
+  await layoutMode.getByRole('button', { name: 'Grid layout' }).click();
+  await expect(section).toHaveCSS('display', 'grid');
+
+  const gridColumns = page.getByRole('group', { name: 'Grid columns' });
+  await gridColumns.getByRole('button', { name: 'Three columns' }).click();
+  await expect(section).toHaveCSS('grid-template-columns', /repeat\(3,/);
+
+  await page.getByRole('button', { name: 'mobile' }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gridColumns.getByRole('button', { name: 'One column' }).click();
+  await expect(section).toHaveCSS('grid-template-columns', /minmax\(0px, 1fr\)/);
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
+});
