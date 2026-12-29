@@ -35,7 +35,8 @@ Status: implemented in PR #175; Vercel preview build passed. Playwright executio
 - Verify one edit produces one write and then stays idle.
 - Verify edits during a save queue exactly one follow-up write.
 - Preserve revision-conflict handling, local recovery and explicit save failure states.
-Acceptance: typecheck/build passes; autosave and conflict Playwright scenarios pass; no repeated writes after idle. The latest successful build predates the newest custom typography/spacing and onboarding refinements.
+- Save dirty changes before leaving Website Studio; if the save fails or newer edits remain in flight, keep the editor open.
+Acceptance: typecheck/build passes; autosave, exit-save and conflict Playwright scenarios pass; no repeated writes after idle. The latest successful build predates the newest custom typography/spacing and onboarding refinements.
 
 ### Phase 2 — Workspace information architecture
 Status: audited; implementation in progress.
