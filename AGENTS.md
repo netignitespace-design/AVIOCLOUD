@@ -418,3 +418,11 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - The standard exact-head build tsc --noEmit && vite build passed. A prior preview attempt found TS2367 in the My components filter; this was fixed before the READY build.
 - New static regression and Playwright tests are committed but not executed on this exact head. GitHub Actions minutes are exhausted until 1 January 2027. Preview SSO means authenticated manual acceptance is still outstanding.
 - Do not merge PR #173, deploy production, or change database/provider/project settings without separate owner approval. No production changes were made.
+
+
+### WEB-09 wireframe workspace update — 29 December 2026
+
+- Added editor-only Wireframe mode to the top toolbar. It outlines native node boundaries and reduces visual effects/media emphasis so users can inspect page structure. It is not saved to the document and is not passed to published rendering.
+- Added a Playwright test for toggling wireframe on/off; not executed yet.
+- Preview dpl_DLYKBvFww1P12GVh7x5rJdea1bhE reached READY for code head 5616b416f5933e6a14a014d06418afdef862f274; tsc --noEmit && vite build passed.
+- Preview route: https://aviocloud-q13wnrppq-netignitespace-designs-projects.vercel.app/portal/website/studio. SSO/authenticated browser acceptance remains pending.
