@@ -439,6 +439,13 @@ export function AvioNativeEditor({
   const latestSiteManifestRef = React.useRef(siteManifest);
   latestSiteManifestRef.current = siteManifest;
   const theme = mergeAvioSiteTheme(siteManifest.theme);
+  const customThemeTokens = THEME_TOKEN_GROUPS.flatMap((group) => {
+    const values = theme[group.id] as Record<string, string | number>;
+    const defaults = DEFAULT_AVIO_SITE_THEME[group.id] as Record<string, string | number>;
+    return Object.entries(values)
+      .filter(([key]) => !Object.prototype.hasOwnProperty.call(defaults, key))
+      .map(([key, value]) => ({ group: group.id, groupLabel: group.label, key, value }));
+  });
   const savedSections = React.useMemo(() => readAvioSavedSections(siteManifest.settings), [siteManifest.settings]);
   const savedComponents = React.useMemo(() => readAvioSavedComponents(siteManifest.settings), [siteManifest.settings]);
   const stylePresets = React.useMemo(() => readAvioStylePresets(siteManifest.settings), [siteManifest.settings]);
@@ -1586,7 +1593,7 @@ export function AvioNativeEditor({
     });
   };
 
-  const updateThemeToken = (group: 'colors' | 'typography' | 'spacing' | 'radii' | 'shadows' | 'backgrounds' | 'effects' | 'contentWidths', key: string, value: string) => {
+  const updateThemeToken = (group: ThemeTokenGroup, key: string, value: string) => {
     setActiveThemePreset('custom');
     setSiteManifest((currentSite) => {
       const current = currentSite.theme;
@@ -1604,6 +1611,38 @@ export function AvioNativeEditor({
       setStatus('Unsaved changes');
       return { ...currentSite, theme: next };
     });
+  };
+
+  const addCustomThemeToken = () => {
+    const key = normalizeThemeTokenKey(newThemeTokenName);
+    const value = newThemeTokenValue.trim();
+    if (!key || !isSafeAvioThemeTokenKey(key)) {
+      setNewThemeTokenError('Enter a variable name using letters and numbers.');
+      return;
+    }
+    if (!value) {
+      setNewThemeTokenError('Enter a value for this variable.');
+      return;
+    }
+    if (newThemeTokenGroup === 'colors' && !/^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value)) {
+      setNewThemeTokenError('Use a hex colour such as #e65a25.');
+      return;
+    }
+    const tokens = theme[newThemeTokenGroup] as Record<string, string | number>;
+    if (Object.prototype.hasOwnProperty.call(tokens, key)) {
+      setNewThemeTokenError('A variable with this name already exists in that group.');
+      return;
+    }
+    const defaults = DEFAULT_AVIO_SITE_THEME[newThemeTokenGroup] as Record<string, string | number>;
+    const customCount = Object.keys(tokens).filter((tokenKey) => !Object.prototype.hasOwnProperty.call(defaults, tokenKey)).length;
+    if (customCount >= 24) {
+      setNewThemeTokenError('This variable group has reached its 24 custom-token limit.');
+      return;
+    }
+    setNewThemeTokenError('');
+    updateThemeToken(newThemeTokenGroup, key, value);
+    setNewThemeTokenName('');
+    setNewThemeTokenValue('');
   };
 
   const applyThemePreset = (presetId: 'balanced' | 'minimal' | 'bold' | 'dark' | 'warm') => {
