@@ -2955,6 +2955,28 @@ export function AvioNativeEditor({
                       onChange={(value) => updateStyle('alignSelf', value)}
                     />
                   )}
+                  {!['PageRoot', 'Section', 'Row', 'Stack', 'Grid', 'Flex'].includes(selectedNode.type) && (
+                    <InspectorChoiceGroup
+                      label="Horizontal placement"
+                      value={selectedStyle.marginLeft === 'auto' && selectedStyle.marginRight === 'auto'
+                        ? 'center'
+                        : selectedStyle.marginLeft === 'auto'
+                          ? 'end'
+                          : selectedStyle.marginRight === 'auto'
+                            ? 'start'
+                            : 'start'}
+                      options={[
+                        { value: 'start', label: 'Left', shortLabel: 'Left' },
+                        { value: 'center', label: 'Centre', shortLabel: 'Centre' },
+                        { value: 'end', label: 'Right', shortLabel: 'Right' },
+                      ]}
+                      onChange={(value) => updateStyleProperties({
+                        marginLeft: value === 'end' || value === 'center' ? 'auto' : '0px',
+                        marginRight: value === 'start' || value === 'center' ? 'auto' : '0px',
+                      })}
+                      columns={3}
+                    />
+                  )}
                   <CssLengthControl label="Width" value={String(selectedStyle.width ?? '')} placeholder="Auto or 100%" onChange={(value) => updateStyle('width', value)} />
                   <CssLengthControl label="Minimum height" value={String(selectedStyle.minHeight ?? '')} placeholder="Auto or 320px" onChange={(value) => updateStyle('minHeight', value)} />
                 </div>
