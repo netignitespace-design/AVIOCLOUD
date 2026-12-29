@@ -4515,3 +4515,29 @@ html.light .avio-native-section-template-grid > button {
   padding-top: 14px;
   border-top: 1px solid var(--avio-studio-border, rgba(148, 163, 184, .2));
 }
+
+
+[data-avio-hover="lift"] {
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+[data-avio-hover="glow"] {
+  transition: box-shadow .22s ease;
+}
+[data-avio-hover="scale"] {
+  transition: transform .2s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-avio-hover="lift"]:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--avio-shadow-elevated, 0 18px 48px rgba(15, 23, 42, .16));
+  }
+  [data-avio-hover="glow"]:hover {
+    box-shadow: var(--avio-shadow-glow, 0 0 36px rgba(59, 130, 246, .18));
+  }
+  [data-avio-hover="scale"]:hover {
+    transform: scale(1.02);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-avio-hover] { transition: none !important; }
+}
