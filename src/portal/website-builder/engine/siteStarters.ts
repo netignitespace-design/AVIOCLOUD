@@ -74,7 +74,6 @@ export const AVIO_SITE_STARTERS: readonly AvioSiteStarter[] = [
       { title: 'Home', slug: 'home', sections: ['section-hero-split', 'section-portfolio-grid', 'section-services-grid', 'section-testimonials', 'section-cta'] },
       { title: 'Work', slug: 'work', sections: ['section-hero-centred', 'section-portfolio-grid', 'section-cta'] },
       { title: 'About', slug: 'about', sections: ['section-split-content', 'section-stats', 'section-faq'] },
-      { title: 'Journal', slug: 'journal', sections: ['section-blog-grid', 'section-cta'] },
       { title: 'Contact', slug: 'contact', sections: ['section-contact-professional', 'section-faq'] },
     ],
   },
