@@ -1524,6 +1524,7 @@ test('responsive visibility and image focal-point controls save per breakpoint',
   await page.getByRole('button', { name: 'Media' }).click();
   await page.locator('.avio-native-add-groups button').filter({ hasText: /^Image/ }).click();
 
+  await page.getByLabel('Image URL').fill('https://example.com/avio-test-image.jpg');
   const image = page.locator('.avio-native-canvas-scroll .avio-native-image').last();
   await expect(image).toBeVisible();
   await page.getByRole('tab', { name: 'Style' }).click();
