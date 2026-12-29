@@ -1514,3 +1514,34 @@ test('design assistant applies balanced spacing as one undoable edit', async ({ 
   await action.click();
   await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
 });
+
+
+test('responsive visibility and image focal-point controls save per breakpoint', async ({ page }) => {
+  const { requests } = await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  await openStudioTool(page, 'Content blocks');
+  await page.getByRole('button', { name: 'Media' }).click();
+  await page.locator('.avio-native-add-groups button').filter({ hasText: /^Image/ }).click();
+
+  const image = page.locator('.avio-native-canvas-scroll .avio-native-image').last();
+  await expect(image).toBeVisible();
+  await page.getByRole('tab', { name: 'Style' }).click();
+  await expect(page.getByRole('group', { name: 'Image fit' })).toBeVisible();
+  await page.getByRole('group', { name: 'Focal point' }).getByRole('button', { name: 'Top right' }).click();
+  await expect(image).toHaveCSS('object-position', '100% 0%');
+
+  await page.getByRole('button', { name: 'mobile' }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('tab', { name: 'Layout' }).click();
+  await page.getByRole('group', { name: 'Visibility on this device' }).getByRole('button', { name: 'Hide' }).click();
+  await expect.poll(() => image.evaluate((element) => getComputedStyle(element).display)).toBe('none');
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
+  const saved = requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home).at(-1);
+  const nodeId = await image.getAttribute('data-avio-node-id');
+  expect(nodeId).toBeTruthy();
+  expect(saved?.body?.data?.nodes?.[nodeId!]?.styles?.mobile?.display).toBe('none');
+  expect(saved?.body?.data?.nodes?.[nodeId!]?.styles?.base?.objectPosition).toBe('right top');
+});
