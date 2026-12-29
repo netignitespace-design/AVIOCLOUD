@@ -8,6 +8,7 @@ import {
 import { AVIO_SITE_THEME_PRESETS, applyAvioSiteThemePreset, createAvioThemeCssVariables, validateAvioSiteTheme } from '../src/portal/website-builder/engine/theme.js';
 import { AVIO_TEMPLATE_SCHEMA_VERSION, createAvioTemplateDocument, validateAvioTemplateDocument } from '../src/portal/website-builder/engine/templates.js';
 import { createEmptyAvioPageDocument, validateAvioPageDocument } from '../src/portal/website-builder/engine/document.js';
+import { getAvioBuiltInStylePresets, validateAvioStylePreset } from '../src/portal/website-builder/engine/stylePresets.js';
 
 const audit = validateAvioTemplateLibrary();
 assert.equal(audit.valid, true, audit.issues.join('\n'));
@@ -35,6 +36,12 @@ assert.equal(getAvioTemplateLibraryMetadata('section-products-grid', 'sections')
 assert.equal(matchesAvioTemplateLibraryFilters('section-hero-dark', 'sections', 'hero', 'dark'), true);
 assert.equal(matchesAvioTemplateLibraryFilters('section-hero-dark', 'sections', 'pricing', 'dark'), false);
 assert.equal(matchesAvioTemplateLibraryFilters('section-portfolio-grid', 'sections', 'portfolio', 'balanced'), true);
+
+for (const componentType of ['Button', 'Section', 'Container', 'Image', 'Heading']) {
+  const builtIns = getAvioBuiltInStylePresets(componentType);
+  assert.ok(builtIns.length > 0, componentType + ' should have built-in style presets.');
+  for (const preset of builtIns) assert.equal(validateAvioStylePreset(preset), true, preset.name + ' must be a valid reusable style preset.');
+}
 
 const styledPage = createEmptyAvioPageDocument('template_glass_style_test', () => 'template_glass_node');
 styledPage.nodes[styledPage.rootNodeId].styles.base = { background: 'var(--avio-background-brandGradient)', backdropFilter: 'blur(18px)' };
