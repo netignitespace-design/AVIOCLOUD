@@ -2796,7 +2796,7 @@ export function AvioNativeEditor({
               {inspectorTab === 'layout' && (
                 <div className="avio-native-inspector-tab-content">
                   <p className="avio-native-panel-copy">Control how this element is sized and how its children are arranged. Values apply to the selected device.</p>
-                  {['Section', 'Container', 'Column'].includes(selectedNode.type) && (
+                  {['Section', 'Container', 'Column', 'Row'].includes(selectedNode.type) && (
                     <InspectorChoiceGroup
                       label="Layout mode"
                       value={String(selectedStyle.display ?? 'block')}
@@ -2866,7 +2866,7 @@ export function AvioNativeEditor({
                       />
                     </>
                   )}
-                  {(selectedNode.type === 'Grid' || (['Section', 'Container', 'Column'].includes(selectedNode.type) && selectedStyle.display === 'grid')) && (
+                  {(selectedNode.type === 'Grid' || (['Section', 'Container', 'Column', 'Row'].includes(selectedNode.type) && selectedStyle.display === 'grid')) && (
                     <>
                       {selectedNode.type === 'Grid' ? (
                         <label className="avio-native-field">
