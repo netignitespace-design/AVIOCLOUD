@@ -79,12 +79,12 @@ Status: partially implemented; custom brand colour tokens and token-name validat
 Acceptance: changing a global token updates all intended references; local overrides remain intact; published output receives the same resolved values.
 
 ### Phase 6 — Templates and reusable components
-Status: partially implemented in PR #173; further validation and refinement planned.
+Status: core library implemented in PR #173; copy semantics are now stated clearly in the library and preview.
 - Keep both full-page and section libraries.
 - Preserve live preview before insertion.
 - Make categories, search, favourites and recently used items useful without clutter.
 - Improve saved component editing, slots and compatibility rules.
-- Decide linked-instance behaviour only after defining safe update/conflict semantics; never imply that independent copies are linked.
+- State clearly that each insertion is an independent editable copy; do not imply linked-instance behaviour.
 Acceptance: insertions are independent unless explicitly linked; previews do not mutate the document; library removal does not delete placed instances.
 
 ### Phase 7 — Guided onboarding and finishing quality
