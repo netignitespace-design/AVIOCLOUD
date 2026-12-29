@@ -3119,12 +3119,50 @@ html.light .avio-native-canvas-scroll {
 .avio-native-section-template-preview b{display:block;width:28%;height:9px;margin-top:2px;border-radius:3px;background:#3984ff;}
 @media(max-width:640px){.avio-native-topbar{gap:6px;padding:0 9px;}.avio-native-brand-copy small{display:none;}.avio-native-topbar-center{gap:4px;}.avio-native-zoom{display:none;}.avio-native-top-actions{gap:4px;}.avio-native-save-state{display:none;}.avio-native-canvas-scroll{padding:12px 8px 36px;}.avio-native-section-picker-backdrop{padding:8px;}.avio-native-section-picker{padding:16px;max-height:92dvh;}.avio-native-section-template-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
 
+@media (max-width: 640px) {
+  .avio-native-topbar {
+    min-height: 0;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .avio-native-brand {
+    flex: 1 1 100%;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .avio-native-topbar-center {
+    flex: 1 1 100%;
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .avio-native-breadcrumb,
+  .avio-native-page-switcher {
+    display: none;
+  }
+
+  .avio-native-top-actions {
+    flex: 1 1 100%;
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+
+  .avio-native-more-menu {
+    top: 130px;
+  }
+}
+
 /* Mobile overrides for the new floating tool popovers. */
 .avio-native-inspector-toggle{display:none!important;}
 .avio-native-left-panel.is-open{transform:none!important;pointer-events:auto!important;}
 .avio-native-left-panel.is-open .avio-native-panel-content{transform:none!important;pointer-events:auto!important;}
 
-@media(max-width:640px){.avio-native-more-menu{top:98px;right:8px;}.avio-native-left-panel.is-open{width:min(360px,calc(100vw - 16px));left:8px;right:8px;}}
+@media(max-width:640px){.avio-native-more-menu{top:130px;right:8px;}.avio-native-left-panel.is-open{width:min(360px,calc(100vw - 16px));left:8px;right:8px;}}
 
 html.light .avio-immersive-portal {
   background-color: #f4f6fa;
