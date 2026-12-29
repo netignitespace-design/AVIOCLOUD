@@ -1835,3 +1835,20 @@ test('provides touch-friendly layer reorder controls that participate in undo hi
   await expect(page.getByRole('button', { name: 'Redo' })).toBeEnabled();
   await page.getByRole('button', { name: 'Redo' }).click();
 });
+
+
+test('adds a validated custom brand colour token for use in the Inspector', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+
+  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await page.getByRole('textbox', { name: 'New colour token name' }).fill('highlight-alt');
+  await page.getByRole('button', { name: 'Add colour token' }).click();
+
+  await expect(page.getByText('Highlight alt', { exact: true })).toBeVisible();
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
+  await page.getByRole('tab', { name: 'Style' }).click();
+  const tokenSelect = page.locator('.avio-native-theme-token-control select').first();
+  await expect(tokenSelect.locator('option[value="highlight-alt"]')).toHaveText(/highlight-alt/);
+});
