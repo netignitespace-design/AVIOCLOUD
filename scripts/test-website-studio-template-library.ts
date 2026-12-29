@@ -15,6 +15,7 @@ import { applyAvioCommand } from '../src/portal/website-builder/engine/commands.
 import { getAvioComponent } from '../src/portal/website-builder/engine/registry.js';
 import { AVIO_ICON_LIBRARY } from '../src/portal/website-builder/engine/iconLibrary.js';
 import { createAvioSavedSection, createAvioSavedSectionPreviewDocument } from '../src/portal/website-builder/engine/reusableSections.js';
+import { cloneAvioSavedComponent, createAvioSavedComponent, createAvioSavedComponentPreviewDocument } from '../src/portal/website-builder/engine/reusableComponents.js';
 
 const audit = validateAvioTemplateLibrary();
 assert.equal(audit.valid, true, audit.issues.join('\n'));
@@ -42,6 +43,14 @@ const savedSection = createAvioSavedSection(savedSectionPage, savedSectionSubtre
 const savedSectionPreview = createAvioSavedSectionPreviewDocument(savedSection);
 assert.equal(validateAvioPageDocument(savedSectionPreview).valid, true, 'Saved section preview must be a valid native document.');
 assert.deepEqual(savedSectionPreview.nodes[savedSectionPreview.rootNodeId].slots.content, [savedSection.rootId], 'Preview must reference the original saved subtree without mutating it.');
+
+const savedComponent = createAvioSavedComponent(savedSectionPage, savedSectionSubtree.rootId, 'Reusable feature', 'saved_component_test');
+assert.equal(savedComponent.rootType, 'Section');
+const savedComponentPreview = createAvioSavedComponentPreviewDocument(savedComponent);
+assert.equal(validateAvioPageDocument(savedComponentPreview).valid, true, 'Reusable component preview must be a valid native document.');
+const clonedComponentNodes = cloneAvioSavedComponent(savedComponent, (() => { let id = 0; return () => 'cloned_component_' + id++; })());
+assert.equal(Object.values(clonedComponentNodes)[0].type, savedComponent.rootType, 'Cloned reusable component must preserve its root element type.');
+assert.notEqual(Object.values(clonedComponentNodes)[0].id, savedComponent.rootId, 'Cloned reusable components must receive fresh node IDs.');
 
 const counts = getAvioTemplateLibraryCounts();
 assert.equal(counts.sections > 0, true);
