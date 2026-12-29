@@ -1,0 +1,155 @@
+# AVIO Website Studio 2.0 — Approved PRD and Phase 0 Audit
+
+**Document:** AVIO-WS-PRD-002  
+**Status:** Approved by product owner on 29 December 2026  
+**Implementation branch:** `feat/website-studio-2-phase0-2026-12-30`  
+**Starting point:** PR #173 head `cfac33b76bbcfa4fe4e2dc53ff709429e8b0a7e8`  
+**Release boundary:** Preview and development only. Production deployment and production data/schema changes require separate approval.
+
+## 1. Product objective
+
+Deliver a native AVIO visual website builder that allows a non-technical business owner to create and manage a professional multi-page, responsive website, while supporting advanced layout and design control without exposing unnecessary complexity to beginners.
+
+The editor must be canvas-first, predictable, recoverable, accessible, performant and safe for multiple client websites.
+
+## 2. Product principles
+
+1. Preserve the native AVIO document engine and existing customer data.
+2. Make direct canvas editing the primary interaction; panels are supporting tools.
+3. Use progressive disclosure: simple defaults, advanced controls when requested.
+4. Make layout behaviour responsive by design; do not default to fragile absolute positioning.
+5. Treat design variables, presets, linked components and saved copies as distinct concepts.
+6. Keep editing, preview, publishing, domains and DNS as separate workflows.
+7. Every structural action must be validated, undoable and recoverable.
+8. Every site, page, asset, component and design system must remain tenant-scoped.
+9. No feature is accepted based on appearance alone; browser workflows must pass.
+10. No production deployment, production database migration or customer-data mutation is included in this approval.
+
+## 3. Approved scope
+
+### P0 — Core editor quality
+- Coherent workspace: top toolbar, left workspace rail, canvas and contextual Inspector.
+- Canvas selection, inline editing, contextual actions and hierarchy breadcrumbs.
+- Reliable direct manipulation: move, reorder, nest, resize and visual drop targets.
+- Block, Flexbox and Grid layout controls.
+- Desktop, tablet and mobile editing with inheritance and overrides.
+- Save coordination, draft recovery, revision safety, undo and redo.
+- Multi-website and multi-page context clarity.
+- Accessibility and renderer parity for core workflows.
+
+### P1 — Design system and reuse
+- First-class global design variables (colour, typography, numeric, text, image and link).
+- Element and option-group presets with clear global/local override semantics.
+- Linked components with editable slots, instance overrides, detach/reattach and nested-component safeguards.
+- Saved Blocks remain independent copies.
+- Site-wide header/footer and page template assignments.
+- Template and media library improvements.
+
+### P2 — Complete website platform
+- Dynamic content types and Loop Builder.
+- Interactions and safe trigger/effect/target model.
+- Forms with secure server-side submission and tenant-safe records.
+- Expanded SEO and accessibility workflows.
+
+### P3 — Productivity
+- Command launcher.
+- Approval-based AI design/content assistance.
+- Import/export and cross-site portability.
+- Collaboration features when justified.
+
+## 4. Explicitly not in initial scope
+
+- Replacing the native AVIO engine with Divi, Puck or another builder runtime.
+- Copying every Divi module or advanced option.
+- Seven breakpoints before the three current breakpoints are proven.
+- Arbitrary CSS/JavaScript execution by clients.
+- AI applying destructive or structural changes without user approval.
+- Automatic publishing after saving.
+- Production release or production schema changes.
+
+## 5. Current implementation baseline (Phase 0)
+
+Reviewed at the PR #173 branch head.
+
+| Area | Current state | Direction |
+|---|---|---|
+| Native editor | Existing AVIO-owned document, registry, command and renderer system | Preserve |
+| Editor shell | `AvioNativeEditor.tsx` is 3,862 lines and coordinates most workspace state | Extract incrementally by responsibility |
+| Styling | `native-editor.css` is 4,884 lines | Split by workspace, canvas, panels and controls after visual inventory |
+| Document | Page document schema v1; max 1,000 nodes, depth 60, 80 KB | Preserve v1; design additive evolution only when required |
+| Site manifest | Schema v1, theme/global parts/settings, 256 KB validation cap | Preserve compatibility; avoid unbounded settings growth |
+| Layout | Block/Flex/Grid controls, column/grid pointer resize, HTML drag-and-drop | Improve interaction model and touch/keyboard coverage |
+| Responsive | Base, tablet and mobile style values | Keep three breakpoints initially; improve override UX |
+| Design system | Theme object and fixed theme/style presets | Add first-class variable references and token resolution |
+| Reuse | Saved sections and components clone independent nodes | Keep Saved Blocks; add separate linked-component model |
+| Templates | Native editable section/page/site starters and renderer-backed previews | Preserve and improve |
+| Persistence | Server-side page/site writes with expected revisions; local draft recovery | Preserve server as source of truth |
+| Tests | 43 Playwright scenarios in the Website Studio spec; unit/contract scripts exist | Run exact-head suite; expand real user-task coverage |
+
+### Verified technical findings
+
+- The active portal route renders `AvioNativeEditor` from `PortalWebsiteStudioNativeBeta.tsx`.
+- The editor uses an autosave delay of 1,500 ms, dirty-state comparison, local draft recovery, an in-flight save guard and a follow-up-save flag.
+- The parent `saveWorkspace` callback is currently declared as a regular function inside the portal component, so its identity changes on parent renders.
+- The editor's initial hydration/recovery effect depends on `pageRevision`, which changes after a successful server save. This coupling must be tested because a revision update is not necessarily a new document load.
+- The current browser suite already includes tests for one-save-idle behaviour, edits during an in-flight save, and stale revision conflicts. These tests are committed but exact-head execution has not been confirmed.
+- The current canvas and Layers reordering use HTML drag-and-drop. Pointer events are used for resize/spacing controls; no dedicated touch drag controller was found in the reviewed editor/renderer files.
+- The document style model has responsive style values but no first-class variable-reference type.
+- The reusable component model stores a bounded subtree and clones it with new IDs on insertion; it is not a linked/synchronised component system.
+- Saved components are bounded to 60 nodes each and 30 entries; site manifest settings are bounded by the manifest validator.
+- The editor currently receives a site name and page context, but not a first-class site-switcher data model. Website switching is handled by the surrounding portal route/workflow.
+- The latest known preview deployment is READY for `cfac33b76bbcfa4fe4e2dc53ff709429e8b0a7e8`. The combined GitHub status reports Vercel success. This does not establish browser acceptance.
+
+## 6. Phase 0 audit checklist
+
+Before broad refactoring, establish a repeatable baseline for:
+
+1. First-run website creation from a complete starter.
+2. Adding, selecting, editing and deleting elements.
+3. Moving elements within and between compatible containers.
+4. Resizing columns and grid tracks.
+5. Keyboard-only editing and touch interaction.
+6. Responsive overrides and reset-to-inherited behaviour.
+7. Switching pages and websites with dirty-state protection.
+8. Global header/footer behaviour.
+9. Saved-section and saved-component insertion.
+10. Save once, idle, save during in-flight edit, failure, conflict and recovery.
+11. Reload and restore a historical revision.
+12. Preview/export parity.
+13. Large document performance and memory behaviour.
+14. Accessibility and tenant isolation.
+
+Record task completion, unexpected behaviour, request count, document changes, save state, responsive output and recovery outcome.
+
+## 7. Implementation sequence and release gates
+
+1. Phase 0 — Baseline audit and defect reproduction.
+2. Phase 1 — Workspace architecture and canvas interaction model.
+3. Phase 2 — Layout manipulation and responsive editing.
+4. Phase 3 — Save coordinator and recovery reliability.
+5. Phase 4 — Design variables and preset semantics.
+6. Phase 5 — Linked components and slots.
+7. Phase 6 — Theme Builder and template assignment.
+8. Phase 7 — Dynamic content and loops.
+9. Phase 8 — Interactions and secure forms.
+10. Phase 9 — Accessibility, performance, security and release acceptance.
+
+A phase is complete only after typecheck/build, unit/contract tests, browser tests, responsive tests, accessibility checks, renderer/export parity where applicable, security/tenant-isolation review and preview acceptance.
+
+## 8. Data and release safeguards
+
+- Existing v1 documents must continue to render and edit.
+- Any future document/schema evolution must be additive, validated and migration-tested.
+- Linked components must reject cycles, invalid references and cross-site references.
+- Global variable deletion must identify usages and prevent silent breakage.
+- Save operations must be revision-aware and preserve newer local edits.
+- Local recovery is a recovery aid, not a replacement for server persistence.
+- Server-side ownership and authorization remain authoritative.
+- Client-supplied content, CSS values, URLs, embeds and form submissions must remain validated.
+- Production Supabase, Vercel project settings, DNS, secrets, payment configuration and customer data are outside this implementation approval.
+
+## 9. Acceptance definition
+
+Website Studio 2.0 is accepted only when a non-technical tester can build a multi-page website from a starter, edit content, rearrange layouts, customise global styling, adjust mobile layout, reuse content, save/reload, preview and navigate between websites without losing changes or requiring code.
+
+Advanced users must be able to perform the same tasks with finer controls without changing the underlying document or publishing workflow.
