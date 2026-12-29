@@ -469,6 +469,11 @@ export function AvioNativeEditor({
   const [historyLoading, setHistoryLoading] = React.useState(false);
   const [restoringRevision, setRestoringRevision] = React.useState<number | null>(null);
   const [autosavePaused, setAutosavePaused] = React.useState(false);
+  const [saveCycle, setSaveCycle] = React.useState(0);
+  // Prevent overlapping saves before the parent `saving` prop catches up.
+  const saveInFlightRef = React.useRef(false);
+  const externalDirtyAcknowledgedRef = React.useRef(false);
+  const followUpSaveRef = React.useRef(false);
   const [recoveryCandidate, setRecoveryCandidate] = React.useState<{
     snapshot: AvioLocalDraftSnapshot;
     evaluation: AvioDraftRecoveryEvaluation;
@@ -530,7 +535,9 @@ export function AvioNativeEditor({
   }, [document, siteManifest, onDocumentChange, globalPartEditingKind]);
 
   const currentHistory = historyRef.current!.getState();
-  const isDirty = externalDirty || JSON.stringify({ document, siteManifest }) !== savedSnapshot;
+  const editorSnapshot = JSON.stringify({ document, siteManifest });
+  if (!externalDirty) externalDirtyAcknowledgedRef.current = false;
+  const isDirty = editorSnapshot !== savedSnapshot || (externalDirty && !externalDirtyAcknowledgedRef.current);
   React.useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
   const selectedNode = selectedId ? document.nodes[selectedId] : null;
   const selectedNodeIsProtectedGlobalRoot = Boolean(globalPartEditingKind && selectedNode?.id === siteManifest.globalParts[globalPartEditingKind]?.rootId);
@@ -654,8 +661,10 @@ export function AvioNativeEditor({
   };
 
   const save = React.useCallback(async (): Promise<boolean> => {
-    if (!onSave || saving) return false;
+    if (!onSave || saving || saveInFlightRef.current) return false;
     if (!isDirty) return true;
+    saveInFlightRef.current = true;
+    setStatus('Saving…');
     setSaveError('');
     setAutosavePaused(false);
     try {
@@ -667,6 +676,7 @@ export function AvioNativeEditor({
       setSiteManifest(nextSite);
       await onSave(savedDocument, nextSite);
       setSavedSnapshot(savedSnapshot);
+      externalDirtyAcknowledgedRef.current = true;
       const latestSnapshot = JSON.stringify({
         document: latestDocumentRef.current,
         siteManifest: latestSiteManifestRef.current,
@@ -677,14 +687,22 @@ export function AvioNativeEditor({
         setStatus('All changes saved');
       } else {
         // A newer edit landed while this request was in flight. Keep its local
-        // recovery snapshot and let the autosave effect persist that newer state.
+        // recovery snapshot and schedule another save once this request finishes.
         setStatus('New changes need saving');
+        followUpSaveRef.current = true;
       }
       return true;
     } catch (error) {
       setAutosavePaused(true);
+      setStatus('Save failed');
       setSaveError(error instanceof Error ? error.message : 'Unable to save this page.');
       return false;
+    } finally {
+      saveInFlightRef.current = false;
+      if (followUpSaveRef.current) {
+        followUpSaveRef.current = false;
+        setSaveCycle((cycle) => cycle + 1);
+      }
     }
   }, [onSave, saving, isDirty, siteManifest, pages, document, clearLocalDraft]);
 
@@ -705,7 +723,7 @@ export function AvioNativeEditor({
       void save();
     }, autosaveDelayMs);
     return () => window.clearTimeout(timer);
-  }, [onSave, autosaveDelayMs, isDirty, saving, inlineEdit, globalPartEditingKind, autosavePaused, recoveryCandidate, save]);
+  }, [onSave, autosaveDelayMs, isDirty, saving, inlineEdit, globalPartEditingKind, autosavePaused, recoveryCandidate, saveCycle, save]);
 
   const restoreLocalDraft = () => {
     if (!recoveryCandidate) return;
