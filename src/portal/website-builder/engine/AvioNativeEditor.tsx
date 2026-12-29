@@ -2367,14 +2367,14 @@ export function AvioNativeEditor({
                       <strong>Start with a complete website</strong>
                       <span>Choose a multi-page foundation with shared navigation and footer, then customise every page.</span>
                     </div>
-                    {AVIO_SITE_STARTERS.filter((starter) => (!templateSearch.trim() || (starter.name + ' ' + starter.description).toLowerCase().includes(templateSearch.trim().toLowerCase())) && matchesAvioTemplateLibraryFilters(starter.id, 'website', templateCategoryFilter, templateStyleFilter)).map((starter) => (
+                    {AVIO_SITE_STARTERS.filter((starter) => !templateSearch.trim() ? matchesAvioTemplateLibraryFilters(starter.id, 'website', templateCategoryFilter, templateStyleFilter) : (starter.name + ' ' + starter.description).toLowerCase().includes(templateSearch.trim().toLowerCase()) && matchesAvioTemplateLibraryFilters(starter.id, 'website', templateCategoryFilter, templateStyleFilter)).map((starter) => (
                       <article key={starter.id} className="avio-native-site-starter-card">
                         <TemplateLivePreview kind="website" templateId={starter.id} label={starter.name} />
                         <div className="avio-native-template-card__copy"><strong>{starter.name}</strong><p>{starter.description}</p><small>{starter.pages.length} pages · {getAvioTemplateLibraryMetadata(starter.id, 'website').categoryLabel}</small></div>
                         <div className="avio-native-template-card__actions"><button type="button" className="avio-native-template-preview-action" onClick={() => setTemplatePreview({ kind: 'website', templateId: starter.id, title: starter.name, description: starter.description, actionLabel: 'Build website', actionType: 'website' })}>Preview</button><button type="button" disabled={!siteManifestEnabled || !onApplySiteStarter || saving || externalDirty} title={!onApplySiteStarter ? 'Site starter actions are unavailable.' : saving ? 'Wait for the current save to finish.' : externalDirty ? 'Save your current changes before applying a site starter.' : undefined} onClick={() => void onApplySiteStarter?.(starter.id)}>Build website</button></div>
                       </article>
                     ))}
-                    {AVIO_SITE_STARTERS.filter((starter) => (!templateSearch.trim() || (starter.name + ' ' + starter.description).toLowerCase().includes(templateSearch.trim().toLowerCase())) && matchesAvioTemplateLibraryFilters(starter.id, 'website', templateCategoryFilter, templateStyleFilter)).length === 0 && <div className="avio-native-coming-soon">No website starters match this search.</div>}
+                    {AVIO_SITE_STARTERS.filter((starter) => !templateSearch.trim() ? matchesAvioTemplateLibraryFilters(starter.id, 'website', templateCategoryFilter, templateStyleFilter) : (starter.name + ' ' + starter.description).toLowerCase().includes(templateSearch.trim().toLowerCase()) && matchesAvioTemplateLibraryFilters(starter.id, 'website', templateCategoryFilter, templateStyleFilter)).length === 0 && <div className="avio-native-coming-soon">No website starters match this search.</div>}
                   </section>
                 )}
 
