@@ -1766,8 +1766,6 @@ test('template preview switches desktop, tablet and mobile widths without insert
   await expect(dialog).toHaveCount(0);
 });
 
-});
-
 
 test('curated icon library inserts editable icons with safe style controls', async ({ page }) => {
   await installWebsiteStudioMocks(page);
