@@ -129,6 +129,9 @@ function validateNodeShape(value: unknown, key: string, path: string, issues: Av
   if (value.meta !== undefined && !isRecord(value.meta)) {
     addIssue(issues, 'invalid_node_meta', path + '.meta', 'Node metadata must be an object.');
     structurallyValid = false;
+  } else if (isRecord(value.meta) && value.meta.motion !== undefined && !['none', 'fade-in', 'fade-up', 'slide-up', 'scale-in'].includes(String(value.meta.motion))) {
+    addIssue(issues, 'invalid_node_motion', path + '.meta.motion', 'Node entrance motion must use a supported AVIO preset.');
+    structurallyValid = false;
   }
   return structurallyValid;
 }
