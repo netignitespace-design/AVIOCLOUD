@@ -67,9 +67,11 @@ Status: partially implemented; responsive override reset and visibility controls
 Acceptance: breakpoint-specific changes persist, do not leak into other breakpoints and render consistently in preview and published HTML.
 
 ### Phase 5 — Design system
-Status: planned; existing theme tokens and CSS variables are retained as the foundation.
+Status: partially implemented; custom brand colour tokens and token-name validation added on top of the existing theme/CSS-variable system.
 - Improve named colour, typography, spacing, radius, shadow, background and content-width token management.
 - Add safe token selection to relevant Inspector fields.
+- Allow clients to add named custom brand colour tokens and use them from Inspector colour controls.
+- Validate token names as well as token values before generating CSS variables.
 - Allow reusable presets to reference tokens rather than copying raw values.
 - Add clear global-vs-local scope indicators and safe global updates.
 - Validate all stored values and reject unsafe CSS.
