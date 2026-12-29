@@ -179,6 +179,7 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, mul
   const requests: Array<{ method: string; path: string; body?: any }> = [];
   let forceConflictForPageId: string | null = null;
   let failNextAssetList = false;
+  let pageSaveDelayMs = 0;
 
   await page.route('**/api/portal/**', async (route) => {
     const request = route.request();
@@ -273,6 +274,7 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, mul
     }
 
     if (pageMatch && method === 'PUT') {
+      if (pageSaveDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, pageSaveDelayMs));
       const found = pages.find((item) => item.id === pageMatch[1]);
       if (!found) return jsonResponse(route, 404, { success: false, error: 'Page not found' });
       if (forceConflictForPageId === pageMatch[1]) {
@@ -337,7 +339,7 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, mul
     return route.continue();
   });
 
-  return { requests, getSite: () => clone(site), getPages: () => clone(pages), forceNextPageSaveConflict: (pageId = ids.home) => { forceConflictForPageId = pageId; }, failNextAssetList: () => { failNextAssetList = true; } };
+  return { requests, getSite: () => clone(site), getPages: () => clone(pages), forceNextPageSaveConflict: (pageId = ids.home) => { forceConflictForPageId = pageId; }, failNextAssetList: () => { failNextAssetList = true; }, setPageSaveDelay: (milliseconds: number) => { pageSaveDelayMs = Math.max(0, milliseconds); } };
 }
 
 async function setRangeValue(locator: import('@playwright/test').Locator, value: string) {
@@ -645,6 +647,48 @@ test('media library reports load failures and supports retry without blocking pa
   await openStudioTool(page, 'Content blocks');
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-heading')).toBeVisible();
+});
+
+
+test('autosave saves a single edit once and stays idle without repeating requests', async ({ page }) => {
+  const { requests } = await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+  const heading = page.getByRole('heading', { name: 'A better space for your business.', exact: true });
+  await heading.dblclick();
+  const editor = page.locator('.avio-native-inline-editor');
+  await editor.fill('One intentional edit');
+  await editor.press('Enter');
+
+  await expect.poll(() => requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home).length).toBe(1);
+  await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
+  await page.waitForTimeout(2500);
+  expect(requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home)).toHaveLength(1);
+});
+
+test('autosave queues a second save when an edit happens during an in-flight save', async ({ page }) => {
+  const { requests, getPages, setPageSaveDelay } = await installWebsiteStudioMocks(page);
+  setPageSaveDelay(1200);
+  await page.goto('/portal/website/studio');
+
+  const firstHeading = page.getByRole('heading', { name: 'A better space for your business.', exact: true });
+  await firstHeading.dblclick();
+  let editor = page.locator('.avio-native-inline-editor');
+  await editor.fill('First edit');
+  await editor.press('Enter');
+
+  const pageSaveCount = () => requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home).length;
+  await expect.poll(pageSaveCount).toBe(1);
+  await expect(page.locator('.avio-native-save-state')).toContainText('Saving');
+
+  await page.getByRole('heading', { name: 'First edit', exact: true }).dblclick();
+  editor = page.locator('.avio-native-inline-editor');
+  await editor.fill('Second edit during save');
+  await editor.press('Enter');
+
+  await expect.poll(pageSaveCount, { timeout: 10000 }).toBe(2);
+  await expect.poll(() => getPages().find((item) => item.id === ids.home)?.draft_data?.content?.[0]?.props?.title ?? '').not.toBe('');
+  await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
+  expect(pageSaveCount()).toBe(2);
 });
 
 test('native page save keeps edits unsaved when another session wins the revision race', async ({ page }) => {
