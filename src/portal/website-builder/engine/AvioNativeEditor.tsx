@@ -1607,7 +1607,7 @@ export function AvioNativeEditor({
   };
 
   const addCustomColorToken = () => {
-    const key = customColorTokenName.trim().toLowerCase().replace(/\\s+/g, '-');
+    const key = customColorTokenName.trim().toLowerCase().replace(/\s+/g, '-');
     if (!/^[a-z][a-z0-9-]{0,39}$/.test(key)) {
       setSaveError('Use a token name starting with a letter and containing only letters, numbers or hyphens.');
       return;
@@ -1621,7 +1621,7 @@ export function AvioNativeEditor({
   };
 
   const addCustomTypographyToken = () => {
-    const key = customTypographyTokenName.trim().toLowerCase().replace(/\\s+/g, '-');
+    const key = customTypographyTokenName.trim().toLowerCase().replace(/\s+/g, '-');
     if (!/^[a-z][a-z0-9-]{0,39}$/.test(key)) {
       setSaveError('Use a typography token name starting with a letter and containing only letters, numbers or hyphens.');
       return;
@@ -1635,7 +1635,7 @@ export function AvioNativeEditor({
   };
 
   const addCustomSpacingToken = () => {
-    const key = customSpacingTokenName.trim().toLowerCase().replace(/\\s+/g, '-');
+    const key = customSpacingTokenName.trim().toLowerCase().replace(/\s+/g, '-');
     if (!/^[a-z][a-z0-9-]{0,39}$/.test(key)) {
       setSaveError('Use a spacing token name starting with a letter and containing only letters, numbers or hyphens.');
       return;
