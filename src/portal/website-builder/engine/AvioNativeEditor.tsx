@@ -285,6 +285,7 @@ function NodeTree({
   onToggleCollapsed,
   onMoveNode,
   onMoveNodeBy,
+  protectedNodeId,
   depth = 0,
 }: {
   nodeId: string;
@@ -297,6 +298,7 @@ function NodeTree({
   onToggleCollapsed: (id: string) => void;
   onMoveNode: (sourceId: string, targetId: string, position: 'inside' | 'before' | 'after') => void;
   onMoveNodeBy: (nodeId: string, direction: -1 | 1) => void;
+  protectedNodeId?: string;
   depth?: number;
 }) {
   const node = document.nodes[nodeId];
@@ -309,7 +311,7 @@ function NodeTree({
   const parentNode = Object.values(document.nodes).find((candidate) => Object.values(candidate.slots).some((ids) => ids.includes(nodeId)));
   const siblingIds = parentNode ? Object.values(parentNode.slots).find((ids) => ids.includes(nodeId)) ?? [] : [];
   const siblingIndex = siblingIds.indexOf(nodeId);
-  const canMoveLayer = node.type !== 'PageRoot' && !node.meta?.locked && siblingIndex >= 0;
+  const canMoveLayer = node.type !== 'PageRoot' && nodeId !== protectedNodeId && !node.meta?.locked && siblingIndex >= 0;
   const [dragOver, setDragOver] = React.useState(false);
   const handleLayerDrop = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -373,7 +375,7 @@ function NodeTree({
           </span>
         )}
       </div>
-      {!collapsed && childIds.map((childId) => <NodeTree key={childId} nodeId={childId} document={document} selectedId={selectedId} onSelect={onSelect} onToggleHidden={onToggleHidden} onToggleLocked={onToggleLocked} collapsedIds={collapsedIds} onToggleCollapsed={onToggleCollapsed} onMoveNode={onMoveNode} onMoveNodeBy={onMoveNodeBy} depth={depth + 1} />)}
+      {!collapsed && childIds.map((childId) => <NodeTree key={childId} nodeId={childId} document={document} selectedId={selectedId} onSelect={onSelect} onToggleHidden={onToggleHidden} onToggleLocked={onToggleLocked} collapsedIds={collapsedIds} onToggleCollapsed={onToggleCollapsed} onMoveNode={onMoveNode} onMoveNodeBy={onMoveNodeBy} protectedNodeId={protectedNodeId} depth={depth + 1} />)}
     </div>
   );
 }
@@ -2364,7 +2366,7 @@ export function AvioNativeEditor({
             )}
             {activePanel === 'layers' && (
               <div className="avio-native-layer-list">
-                <NodeTree nodeId={document.rootNodeId} document={document} selectedId={selectedId} collapsedIds={collapsedLayerIds} onToggleCollapsed={toggleLayerCollapsed} onMoveNode={handleMoveNode} onMoveNodeBy={moveNodeBy} onSelect={(nodeId) => { if (!globalPartEditingKind || nodeId !== document.rootNodeId) { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); } }} onToggleHidden={(nodeId, hidden) => commit({ type: 'set-meta', nodeId, patch: { hidden } }, hidden ? 'Hide layer' : 'Show layer')} onToggleLocked={(nodeId, locked) => commit({ type: 'set-meta', nodeId, patch: { locked } }, locked ? 'Lock layer' : 'Unlock layer')} />
+                <NodeTree nodeId={document.rootNodeId} document={document} selectedId={selectedId} collapsedIds={collapsedLayerIds} onToggleCollapsed={toggleLayerCollapsed} onMoveNode={handleMoveNode} onMoveNodeBy={moveNodeBy} protectedNodeId={globalPartEditingKind ? siteManifest.globalParts[globalPartEditingKind]?.rootId : undefined} onSelect={(nodeId) => { if (!globalPartEditingKind || nodeId !== document.rootNodeId) { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); } }} onToggleHidden={(nodeId, hidden) => commit({ type: 'set-meta', nodeId, patch: { hidden } }, hidden ? 'Hide layer' : 'Show layer')} onToggleLocked={(nodeId, locked) => commit({ type: 'set-meta', nodeId, patch: { locked } }, locked ? 'Lock layer' : 'Unlock layer')} />
               </div>
             )}
             {activePanel === 'accessibility' && (
