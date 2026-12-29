@@ -448,7 +448,22 @@ export function AvioNativeEditor({
   if (!historyRef.current) historyRef.current = new AvioDocumentHistory(document);
   const [selectedId, setSelectedId] = React.useState<string | null>(document.rootNodeId);
   const [editingMode, setEditingMode] = React.useState<'simple' | 'advanced'>('simple');
-  const [showGettingStarted, setShowGettingStarted] = React.useState(true);
+  const [showGettingStarted, setShowGettingStarted] = React.useState(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      return window.localStorage.getItem('avio-website-studio-quick-start-dismissed-v1') !== 'true';
+    } catch {
+      return true;
+    }
+  });
+  const dismissGettingStarted = () => {
+    setShowGettingStarted(false);
+    try {
+      window.localStorage.setItem('avio-website-studio-quick-start-dismissed-v1', 'true');
+    } catch {
+      // The guide can still be dismissed for this editor session if storage is unavailable.
+    }
+  };
   const initialCanvasIsEmpty = Object.values(document.nodes[document.rootNodeId]?.slots ?? {}).flat().length === 0;
   const [activePanel, setActivePanel] = React.useState<NativePanel>(initialCanvasIsEmpty ? 'templates' : 'add');
   const [panelOpen, setPanelOpen] = React.useState(false);
@@ -2332,7 +2347,7 @@ export function AvioNativeEditor({
             <button type="button" onClick={() => { setActivePanel('layers'); setPanelOpen(true); setDesktopPanelCollapsed(false); setInspectorOpen(false); }}>3. Arrange layers</button>
             <button type="button" onClick={() => { setActivePanel('pages'); setPanelOpen(true); setDesktopPanelCollapsed(false); setInspectorOpen(false); }}>4. Manage pages</button>
           </div>
-          <button type="button" className="avio-native-getting-started-dismiss" onClick={() => setShowGettingStarted(false)} aria-label="Dismiss quick start">×</button>
+          <button type="button" className="avio-native-getting-started-dismiss" onClick={dismissGettingStarted} aria-label="Dismiss quick start">×</button>
         </section>
       )}
       <div className={`avio-native-workspace ${desktopPanelCollapsed ? 'is-left-collapsed' : ''}`}>
