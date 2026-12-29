@@ -89,7 +89,7 @@ Status: core library implemented in PR #173; copy semantics are now stated clear
 Acceptance: insertions are independent unless explicitly linked; previews do not mutate the document; library removal does not delete placed instances.
 
 ### Phase 7 — Guided onboarding and finishing quality
-Status: partially implemented; quick-start now teaches direct editing and non-drag layer arrangement.
+Status: partially implemented; quick-start teaches direct editing and non-drag layer arrangement, and dismissal is persisted across editor reloads.
 - Improve first-run guidance and contextual explanations.
 - Include a clear Arrange layers step and explain that blocks can be reordered without drag gestures.
 - Remember when a user dismisses the quick-start guide so it does not reappear on every editor reload; if browser storage is unavailable, dismissal still works for the current session.
