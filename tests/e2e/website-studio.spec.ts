@@ -1671,6 +1671,7 @@ test('element reorder controls disable impossible moves and allow valid sibling 
   await expect.poll(() => sections.first().getAttribute('data-avio-node-id')).toBe(secondId);
   await expect.poll(() => sections.nth(1).getAttribute('data-avio-node-id')).toBe(firstId);
   await expect(moveDown).toBeEnabled();
+});
 
 test('Add panel makes ready-made sections and the current insertion context easy to find', async ({ page }) => {
   await installWebsiteStudioMocks(page);
@@ -1685,6 +1686,36 @@ test('Add panel makes ready-made sections and the current insertion context easy
   const sectionsBefore = await page.locator('.avio-native-canvas-scroll .avio-native-section').count();
   await page.getByRole('button', { name: 'Add section', exact: true }).first().click();
   await expect.poll(() => page.locator('.avio-native-canvas-scroll .avio-native-section').count()).toBeGreaterThan(sectionsBefore);
+});
+
+test('template preview switches desktop, tablet and mobile widths without inserting content', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+  await openStudioTool(page, 'Start & templates');
+
+  await page.locator('.avio-native-start-mode-tabs').getByRole('button', { name: 'Page', exact: true }).click();
+  const pageLayout = page.locator('.avio-native-page-layout-card').first();
+  await expect(pageLayout).toBeVisible();
+  const sectionCountBefore = await page.locator('.avio-native-canvas-scroll .avio-native-section').count();
+
+  await pageLayout.getByRole('button', { name: 'Preview' }).click();
+  const dialog = page.locator('.avio-native-template-preview-dialog');
+  await expect(dialog).toBeVisible();
+  const viewport = dialog.locator('.avio-native-template-live-preview__viewport');
+  await expect(viewport).toHaveAttribute('style', /width: 100%/);
+  await expect(viewport.locator('.avio-native-renderer')).toHaveCSS('container-type', 'inline-size');
+  await expect(viewport.locator('style').first()).toContainText('@container avio-page');
+
+  await dialog.getByRole('button', { name: 'Mobile', exact: true }).click();
+  await expect(viewport).toHaveAttribute('style', /width: 390px/);
+  await dialog.getByRole('button', { name: 'Tablet', exact: true }).click();
+  await expect(viewport).toHaveAttribute('style', /width: 768px/);
+  await dialog.getByRole('button', { name: 'Desktop', exact: true }).click();
+  await expect(viewport).toHaveAttribute('style', /width: 100%/);
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-section')).toHaveCount(sectionCountBefore);
+
+  await dialog.getByRole('button', { name: 'Keep browsing' }).click();
+  await expect(dialog).toHaveCount(0);
 });
 
 });
