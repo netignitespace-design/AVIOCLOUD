@@ -41,6 +41,11 @@ type TemplatePreviewState = { kind: TemplateLivePreviewKind; templateId: string;
 const EMPTY_ASSETS: AvioAsset[] = [];
 const EMPTY_PAGES: AvioNativePageOption[] = [];
 
+function hasThemeTokenName(tokens: Record<string, string | number>, name: string): boolean {
+  const normalize = (key: string) => key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase()).toLowerCase();
+  return Object.keys(tokens).some((existing) => normalize(existing) === normalize(name));
+}
+
 export type AvioNativePageOption = { id: string; title: string; slug: string; is_homepage?: boolean };
 export type AvioNativeRevisionOption = { id: string; revision: number; change_note?: string | null; created_at?: string; created_by?: string | null };
 
@@ -1607,7 +1612,7 @@ export function AvioNativeEditor({
       setSaveError('Use a token name starting with a letter and containing only letters, numbers or hyphens.');
       return;
     }
-    if (Object.prototype.hasOwnProperty.call(theme.colors, key)) {
+    if (hasThemeTokenName(theme.colors, key)) {
       setSaveError('A colour token with that name already exists.');
       return;
     }
@@ -1621,7 +1626,7 @@ export function AvioNativeEditor({
       setSaveError('Use a typography token name starting with a letter and containing only letters, numbers or hyphens.');
       return;
     }
-    if (Object.prototype.hasOwnProperty.call(theme.typography, key)) {
+    if (hasThemeTokenName(theme.typography, key)) {
       setSaveError('A typography token with that name already exists.');
       return;
     }
@@ -1635,7 +1640,7 @@ export function AvioNativeEditor({
       setSaveError('Use a spacing token name starting with a letter and containing only letters, numbers or hyphens.');
       return;
     }
-    if (Object.prototype.hasOwnProperty.call(theme.spacing, key)) {
+    if (hasThemeTokenName(theme.spacing, key)) {
       setSaveError('A spacing token with that name already exists.');
       return;
     }
