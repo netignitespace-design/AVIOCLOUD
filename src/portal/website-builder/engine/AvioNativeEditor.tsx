@@ -415,6 +415,8 @@ export function AvioNativeEditor({
   const historyRef = React.useRef<AvioDocumentHistory | null>(null);
   if (!historyRef.current) historyRef.current = new AvioDocumentHistory(document);
   const [selectedId, setSelectedId] = React.useState<string | null>(document.rootNodeId);
+  const [editingMode, setEditingMode] = React.useState<'simple' | 'advanced'>('simple');
+  const [showGettingStarted, setShowGettingStarted] = React.useState(true);
   const initialCanvasIsEmpty = Object.values(document.nodes[document.rootNodeId]?.slots ?? {}).flat().length === 0;
   const [activePanel, setActivePanel] = React.useState<NativePanel>(initialCanvasIsEmpty ? 'templates' : 'add');
   const [panelOpen, setPanelOpen] = React.useState(false);
@@ -1963,6 +1965,10 @@ export function AvioNativeEditor({
           </div>
         </div>
         <div className="avio-native-top-actions">
+          <div className="avio-native-mode-switch" role="group" aria-label="Editing mode">
+            <button type="button" className={editingMode === 'simple' ? 'is-active' : ''} aria-pressed={editingMode === 'simple'} onClick={() => setEditingMode('simple')}>Simple</button>
+            <button type="button" className={editingMode === 'advanced' ? 'is-active' : ''} aria-pressed={editingMode === 'advanced'} onClick={() => setEditingMode('advanced')}>Advanced</button>
+          </div>
           <ThemeToggle variant="portal" className="avio-native-theme-toggle" />
           <button type="button" className="avio-native-more-trigger" onClick={() => { setMoreMenuOpen((open) => !open); setPanelOpen(false); setInspectorOpen(false); }} aria-expanded={moreMenuOpen}>More</button>
           <button type="button" onClick={undo} disabled={!currentHistory.undoStack.length} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
@@ -1996,6 +2002,17 @@ export function AvioNativeEditor({
         </div>
       )}
       {(saveError || externalError) && <div className="avio-native-error" role="alert">{saveError || externalError}</div>}
+      {showGettingStarted && (
+        <section className="avio-native-getting-started" aria-label="Website Studio quick start">
+          <div className="avio-native-getting-started-copy"><span>QUICK START</span><strong>Build your page one step at a time</strong><small>Choose a starting point, add content, then edit directly on the page. Your changes save to this website only.</small></div>
+          <div className="avio-native-getting-started-actions">
+            <button type="button" onClick={() => { setActivePanel('templates'); setPanelOpen(true); setDesktopPanelCollapsed(false); setInspectorOpen(false); }}>1. Choose a design</button>
+            <button type="button" onClick={() => { setActivePanel('add'); setPanelOpen(true); setDesktopPanelCollapsed(false); setInspectorOpen(false); }}>2. Add content</button>
+            <button type="button" onClick={() => { setActivePanel('pages'); setPanelOpen(true); setDesktopPanelCollapsed(false); setInspectorOpen(false); }}>3. Manage pages</button>
+          </div>
+          <button type="button" className="avio-native-getting-started-dismiss" onClick={() => setShowGettingStarted(false)} aria-label="Dismiss quick start">×</button>
+        </section>
+      )}
       <div className={`avio-native-workspace ${desktopPanelCollapsed ? 'is-left-collapsed' : ''}`}>
         {(panelOpen || inspectorOpen) && (
           <div
