@@ -1541,7 +1541,7 @@ test('simple mode guides first-time editing and keeps advanced tools tucked away
   await expect(page.getByRole('button', { name: 'Layers' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Advanced' }).click();
   await expect(page.getByRole('button', { name: 'Layers' })).toBeVisible();
-  await page.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('button', { name: 'Tools' }).click();
   await expect(page.getByRole('menuitem', { name: 'Accessibility' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Simple' }).click();
@@ -1556,7 +1556,7 @@ test('design assistant applies balanced spacing as one undoable edit', async ({ 
   const section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
   await expect(section).toBeVisible();
   await section.click({ position: { x: 20, y: 20 } });
-  await page.getByRole('button', { name: 'Design assistant' }).click();
+  await openStudioTool(page, 'Design assistant');
   const action = page.getByRole('button', { name: 'Apply to selected area' });
   await expect(action).toBeVisible();
   await action.click();
