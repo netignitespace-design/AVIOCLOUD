@@ -85,12 +85,14 @@ export type AvioStyleProperties = Partial<Record<AvioStyleProperty, AvioStyleVal
 export type AvioResponsiveStyles = Partial<Record<AvioBreakpoint, AvioStyleProperties>>;
 
 export type AvioNodeMotionPreset = 'none' | 'fade-in' | 'fade-up' | 'slide-up' | 'scale-in';
+export type AvioNodeHoverPreset = 'none' | 'lift' | 'glow' | 'scale';
 
 export type AvioNodeMeta = {
   label?: string;
   locked?: boolean;
   hidden?: boolean;
   motion?: AvioNodeMotionPreset;
+  hover?: AvioNodeHoverPreset;
 };
 
 export type AvioNode = {
