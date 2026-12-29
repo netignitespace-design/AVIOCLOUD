@@ -1842,7 +1842,11 @@ test('adds a validated custom brand colour token for use in the Inspector', asyn
   await page.goto('/portal/website/studio/native-lab');
 
   await page.getByRole('button', { name: 'Design', exact: true }).click();
-  await page.getByRole('textbox', { name: 'New colour token name' }).fill('highlight-alt');
+  const tokenName = page.getByRole('textbox', { name: 'New colour token name' });
+  await tokenName.fill('bad;token');
+  await page.getByRole('button', { name: 'Add colour token' }).click();
+  await expect(page.getByText(/token name starting with a letter/i)).toBeVisible();
+  await tokenName.fill('highlight-alt');
   await page.getByRole('button', { name: 'Add colour token' }).click();
 
   await expect(page.getByText('Highlight alt', { exact: true })).toBeVisible();
@@ -1850,5 +1854,5 @@ test('adds a validated custom brand colour token for use in the Inspector', asyn
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
   await page.getByRole('tab', { name: 'Style' }).click();
   const tokenSelect = page.locator('.avio-native-theme-token-control select').first();
-  await expect(tokenSelect.locator('option[value="highlight-alt"]')).toHaveText(/highlight-alt/);
+  await expect(tokenSelect.locator('option[value="highlight-alt"]')).toHaveText(/Highlight alt/);
 });
