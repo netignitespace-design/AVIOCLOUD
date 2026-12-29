@@ -1865,3 +1865,14 @@ test('keeps the Layers workspace available in Simple mode', async ({ page }) => 
   await page.getByRole('button', { name: 'Layers', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Layers', exact: true })).toBeVisible();
 });
+
+
+test('quick start guides new users to the Layers workspace without requiring drag and drop', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+
+  const quickStart = page.getByRole('region', { name: 'Website Studio quick start' });
+  await expect(quickStart).toContainText('Use Layers to move blocks without dragging.');
+  await quickStart.getByRole('button', { name: '3. Arrange layers' }).click();
+  await expect(page.getByRole('heading', { name: 'Layers', exact: true })).toBeVisible();
+});
