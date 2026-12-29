@@ -105,6 +105,7 @@ const CSS_PROPERTY_NAMES: Record<AvioStyleProperty, string> = {
   overflow: 'overflow',
   aspectRatio: 'aspect-ratio',
   objectFit: 'object-fit',
+  objectPosition: 'object-position',
   visibility: 'visibility',
 };
 
