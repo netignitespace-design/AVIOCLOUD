@@ -16,7 +16,7 @@ import { createEmptyAvioPageDocument, validateAvioPageDocument } from './documen
 import type { AvioAsset, AvioNode, AvioPageDocument, AvioResponsiveStyles, AvioSiteManifest, AvioSiteTheme, AvioStyleProperty, JsonValue } from './types';
 import { filterAvioAssets, isAvioAssetInUse, validateAvioAsset, validateAvioAssetFile } from './assets';
 import { AVIO_SITE_THEME_PRESETS, applyAvioSiteThemePreset, mergeAvioSiteTheme, validateAvioSiteTheme } from './theme';
-import { applyAvioStylePreset, createAvioStylePreset, readAvioStylePresets } from './stylePresets';
+import { applyAvioStylePreset, createAvioStylePreset, getAvioBuiltInStylePresets, readAvioStylePresets } from './stylePresets';
 import { analyzeAvioAccessibility, analyzeAvioDesign, analyzeAvioPerformance } from './diagnostics';
 import { cloneAvioSavedSection, createAvioSavedSection, readAvioSavedSections } from './reusableSections';
 import {
@@ -1478,7 +1478,7 @@ export function AvioNativeEditor({
 
   const applyStylePreset = (presetId: string) => {
     if (!selectedNode || selectedNode.meta?.locked) return;
-    const preset = stylePresets.find((item) => item.id === presetId);
+    const preset = stylePresets.find((item) => item.id === presetId) ?? getAvioBuiltInStylePresets(selectedNode.type).find((item) => item.id === presetId);
     if (!preset || preset.componentType !== selectedNode.type) return;
     const styles = applyAvioStylePreset(preset);
     const commands: AvioCommand[] = (['base', 'tablet', 'mobile'] as const).map((breakpoint) => ({
@@ -3406,14 +3406,20 @@ export function AvioNativeEditor({
                       Save as reusable preset
                     </button>
                     <div className="avio-native-style-preset-list">
+                      {getAvioBuiltInStylePresets(selectedNode.type).map((preset) => (
+                        <div className="avio-native-style-preset-row" key={preset.id}>
+                          <button type="button" onClick={() => applyStylePreset(preset.id)} disabled={Boolean(selectedNode.meta?.locked)}>{preset.name}</button>
+                          <small>AVIO preset</small>
+                        </div>
+                      ))}
                       {stylePresets.filter((preset) => preset.componentType === selectedNode.type).map((preset) => (
                         <div className="avio-native-style-preset-row" key={preset.id}>
                           <button type="button" onClick={() => applyStylePreset(preset.id)} disabled={Boolean(selectedNode.meta?.locked)}>{preset.name}</button>
                           <button type="button" className="avio-native-style-preset-remove" onClick={() => removeStylePreset(preset.id)} aria-label={'Remove style preset ' + preset.name} title="Remove preset">×</button>
                         </div>
                       ))}
-                      {stylePresets.filter((preset) => preset.componentType === selectedNode.type).length === 0 && (
-                        <small className="avio-native-field-help">No saved presets for this element type yet.</small>
+                      {getAvioBuiltInStylePresets(selectedNode.type).length + stylePresets.filter((preset) => preset.componentType === selectedNode.type).length === 0 && (
+                        <small className="avio-native-field-help">No presets are available for this element type yet.</small>
                       )}
                     </div>
                   </div>
