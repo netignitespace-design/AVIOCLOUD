@@ -7,9 +7,10 @@ import type { AvioCommand } from './commands';
 import { getAvioComponent } from './registry';
 import { AvioSiteRenderer } from './AvioSiteRenderer';
 import { AvioPageRenderer } from './AvioPageRenderer';
-import { TemplateLivePreview } from './TemplateLivePreview';
+import { TemplateLivePreview, type TemplateLivePreviewKind } from './TemplateLivePreview';
 import { createAvioGlobalPartContent, createAvioTemplateSubtree, getAvioTemplates, type AvioTemplateCategory } from './templates';
 import { AVIO_PAGE_LAYOUTS, AVIO_SITE_STARTERS } from './siteStarters';
+import { AVIO_TEMPLATE_CATEGORY_OPTIONS, AVIO_TEMPLATE_STYLE_OPTIONS, matchesAvioTemplateLibraryFilters, getAvioTemplateLibraryMetadata, type AvioTemplateLibraryMode } from './templateLibrary';
 import { createAvioGlobalPartFromTemplate, createEmptyAvioSiteManifest, validateAvioSiteManifest } from './site';
 import { createEmptyAvioPageDocument, validateAvioPageDocument } from './document';
 import type { AvioAsset, AvioNode, AvioPageDocument, AvioResponsiveStyles, AvioSiteManifest, AvioSiteTheme, AvioStyleProperty, JsonValue } from './types';
@@ -33,6 +34,7 @@ import './native-editor.css';
 type NativePanel = 'add' | 'layers' | 'pages' | 'history' | 'site' | 'templates' | 'assets' | 'design' | 'settings' | 'accessibility' | 'assistant' | 'performance';
 type NativeViewport = 'desktop' | 'tablet' | 'mobile';
 type InspectorTab = 'content' | 'layout' | 'style' | 'advanced';
+type TemplatePreviewState = { kind: TemplateLivePreviewKind; templateId: string; title: string; description: string; actionLabel: string; actionType: 'page' | 'website' | 'template' };
 const EMPTY_ASSETS: AvioAsset[] = [];
 const EMPTY_PAGES: AvioNativePageOption[] = [];
 
@@ -449,6 +451,9 @@ export function AvioNativeEditor({
   const [templateCategory, setTemplateCategory] = React.useState<AvioTemplateCategory>('section');
   const [startMode, setStartMode] = React.useState<'page' | 'website' | 'sections' | 'siteParts'>('page');
   const [templateSearch, setTemplateSearch] = React.useState('');
+  const [templateCategoryFilter, setTemplateCategoryFilter] = React.useState('all');
+  const [templateStyleFilter, setTemplateStyleFilter] = React.useState('all');
+  const [templatePreview, setTemplatePreview] = React.useState<TemplatePreviewState | null>(null);
   const [inlineEdit, setInlineEdit] = React.useState<{ nodeId: string; property: string; value: string } | null>(null);
   const [draggingComponentType, setDraggingComponentType] = React.useState<string | null>(null);
   const [assetLibrary, setAssetLibrary] = React.useState<AvioAsset[]>(assets);
@@ -2301,6 +2306,15 @@ export function AvioNativeEditor({
                   <span>{startMode === 'page' ? 'Find a page layout' : startMode === 'website' ? 'Find a website starter' : startMode === 'sections' ? 'Find a section' : 'Find a header or footer'}</span>
                   <input value={templateSearch} onChange={(event) => setTemplateSearch(event.target.value)} placeholder={startMode === 'page' ? 'Search page layouts…' : startMode === 'website' ? 'Search complete websites…' : startMode === 'sections' ? 'Search sections…' : 'Search headers and footers…'} aria-label="Search templates" />
                 </label>
+                <div className="avio-native-template-filters" aria-label="Filter template library">
+                  <label><span>Category</span><select value={templateCategoryFilter} onChange={(event) => setTemplateCategoryFilter(event.target.value)} aria-label="Filter templates by category">
+                    {AVIO_TEMPLATE_CATEGORY_OPTIONS[startMode].map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select></label>
+                  <label><span>Style</span><select value={templateStyleFilter} onChange={(event) => setTemplateStyleFilter(event.target.value)} aria-label="Filter templates by style">
+                    {AVIO_TEMPLATE_STYLE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select></label>
+                  <button type="button" onClick={() => { setTemplateCategoryFilter('all'); setTemplateStyleFilter('all'); setTemplateSearch(''); }}>Reset filters</button>
+                </div>
 
                 {startMode === 'page' && (
                   <>
@@ -2334,15 +2348,15 @@ export function AvioNativeEditor({
                         <span>Each layout includes editable sections, content and structure. Replace the copy and images after importing.</span>
                       </div>
                       <div className="avio-native-page-layout-grid">
-                        {AVIO_PAGE_LAYOUTS.filter((layout) => !templateSearch.trim() || (layout.name + ' ' + layout.description).toLowerCase().includes(templateSearch.trim().toLowerCase())).map((layout) => (
+                        {AVIO_PAGE_LAYOUTS.filter((layout) => (!templateSearch.trim() || (layout.name + ' ' + layout.description).toLowerCase().includes(templateSearch.trim().toLowerCase())) && matchesAvioTemplateLibraryFilters(layout.id, 'page', templateCategoryFilter, templateStyleFilter)).map((layout) => (
                           <article key={layout.id} className="avio-native-page-layout-card">
                             <TemplateLivePreview kind="page" templateId={layout.id} label={layout.name} />
-                            <div className="avio-native-template-card__copy"><strong>{layout.name}</strong><p>{layout.description}</p><small>{layout.sections.length} editable sections</small></div>
-                            <button type="button" disabled={saving || Boolean(globalPartEditingKind)} onClick={() => applyPageLayout(layout.id)}>Import full page</button>
+                            <div className="avio-native-template-card__copy"><strong>{layout.name}</strong><p>{layout.description}</p><small>{layout.sections.length} editable sections · {getAvioTemplateLibraryMetadata(layout.id, 'page').styleLabel}</small></div>
+                            <div className="avio-native-template-card__actions"><button type="button" className="avio-native-template-preview-action" onClick={() => setTemplatePreview({ kind: 'page', templateId: layout.id, title: layout.name, description: layout.description, actionLabel: 'Import full page', actionType: 'page' })}>Preview</button><button type="button" disabled={saving || Boolean(globalPartEditingKind)} onClick={() => applyPageLayout(layout.id)}>Import full page</button></div>
                           </article>
                         ))}
                       </div>
-                      {AVIO_PAGE_LAYOUTS.filter((layout) => !templateSearch.trim() || (layout.name + ' ' + layout.description).toLowerCase().includes(templateSearch.trim().toLowerCase())).length === 0 && <div className="avio-native-coming-soon">No page layouts match this search.</div>}
+                      {AVIO_PAGE_LAYOUTS.filter((layout) => (!templateSearch.trim() || (layout.name + ' ' + layout.description).toLowerCase().includes(templateSearch.trim().toLowerCase())) && matchesAvioTemplateLibraryFilters(layout.id, 'page', templateCategoryFilter, templateStyleFilter)).length === 0 && <div className="avio-native-coming-soon">No page layouts match this search.</div>}
                     </section>
                   </>
                 )}
@@ -2353,14 +2367,14 @@ export function AvioNativeEditor({
                       <strong>Start with a complete website</strong>
                       <span>Choose a multi-page foundation with shared navigation and footer, then customise every page.</span>
                     </div>
-                    {AVIO_SITE_STARTERS.filter((starter) => !templateSearch.trim() || (starter.name + ' ' + starter.description).toLowerCase().includes(templateSearch.trim().toLowerCase())).map((starter) => (
+                    {AVIO_SITE_STARTERS.filter((starter) => (!templateSearch.trim() || (starter.name + ' ' + starter.description).toLowerCase().includes(templateSearch.trim().toLowerCase())) && matchesAvioTemplateLibraryFilters(starter.id, 'website', templateCategoryFilter, templateStyleFilter)).map((starter) => (
                       <article key={starter.id} className="avio-native-site-starter-card">
                         <TemplateLivePreview kind="website" templateId={starter.id} label={starter.name} />
-                        <div className="avio-native-template-card__copy"><strong>{starter.name}</strong><p>{starter.description}</p><small>Complete editable website</small></div>
-                        <button type="button" disabled={!siteManifestEnabled || !onApplySiteStarter || saving || externalDirty} title={!onApplySiteStarter ? 'Site starter actions are unavailable.' : saving ? 'Wait for the current save to finish.' : externalDirty ? 'Save your current changes before applying a site starter.' : undefined} onClick={() => void onApplySiteStarter?.(starter.id)}>Build website</button>
+                        <div className="avio-native-template-card__copy"><strong>{starter.name}</strong><p>{starter.description}</p><small>{starter.pages.length} pages · {getAvioTemplateLibraryMetadata(starter.id, 'website').categoryLabel}</small></div>
+                        <div className="avio-native-template-card__actions"><button type="button" className="avio-native-template-preview-action" onClick={() => setTemplatePreview({ kind: 'website', templateId: starter.id, title: starter.name, description: starter.description, actionLabel: 'Build website', actionType: 'website' })}>Preview</button><button type="button" disabled={!siteManifestEnabled || !onApplySiteStarter || saving || externalDirty} title={!onApplySiteStarter ? 'Site starter actions are unavailable.' : saving ? 'Wait for the current save to finish.' : externalDirty ? 'Save your current changes before applying a site starter.' : undefined} onClick={() => void onApplySiteStarter?.(starter.id)}>Build website</button></div>
                       </article>
                     ))}
-                    {AVIO_SITE_STARTERS.filter((starter) => !templateSearch.trim() || (starter.name + ' ' + starter.description).toLowerCase().includes(templateSearch.trim().toLowerCase())).length === 0 && <div className="avio-native-coming-soon">No website starters match this search.</div>}
+                    {AVIO_SITE_STARTERS.filter((starter) => (!templateSearch.trim() || (starter.name + ' ' + starter.description).toLowerCase().includes(templateSearch.trim().toLowerCase())) && matchesAvioTemplateLibraryFilters(starter.id, 'website', templateCategoryFilter, templateStyleFilter)).length === 0 && <div className="avio-native-coming-soon">No website starters match this search.</div>}
                   </section>
                 )}
 
@@ -2402,11 +2416,11 @@ export function AvioNativeEditor({
                     )}
                     <p className="avio-native-panel-copy">{startMode === 'sections' ? 'Drag a section directly onto the canvas, or click Add section. You can edit every element after insertion.' : 'Choose a shared site-wide header or footer. It will appear across the pages that use the global site parts.'}</p>
                     <div className="avio-native-template-list">
-                      {getAvioTemplates(startMode === 'sections' ? 'section' : templateCategory).filter((template) => !templateSearch.trim() || (template.name + ' ' + template.description).toLowerCase().includes(templateSearch.trim().toLowerCase())).map((template) => (
+                      {getAvioTemplates(startMode === 'sections' ? 'section' : templateCategory).filter((template) => (!templateSearch.trim() || (template.name + ' ' + template.description).toLowerCase().includes(templateSearch.trim().toLowerCase())) && matchesAvioTemplateLibraryFilters(template.id, startMode as AvioTemplateLibraryMode, templateCategoryFilter, templateStyleFilter)).map((template) => (
                         <article key={template.id} className="avio-native-template-card" draggable={template.category === 'section'} onDragStart={template.category === 'section' ? (event) => { const dragType = 'template:' + template.id; setDraggingComponentType(dragType); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', dragType); } : undefined} onDragEnd={() => setDraggingComponentType(null)}>
                           <TemplateLivePreview kind={template.category} templateId={template.id} label={template.name} />
-                          <div className="avio-native-template-card__copy"><strong>{template.name}</strong><p>{template.description}</p><small>{template.category === 'section' ? 'Drag or click to add' : 'Shared site-wide part'}</small></div>
-                          <button type="button" onClick={() => addTemplate(template.id)}>{template.category === 'section' ? 'Add section' : 'Use template'}</button>
+                          <div className="avio-native-template-card__copy"><strong>{template.name}</strong><p>{template.description}</p><small>{template.category === 'section' ? 'Fully editable section' : 'Shared site-wide part'} · {getAvioTemplateLibraryMetadata(template.id, startMode as AvioTemplateLibraryMode).styleLabel}</small></div>
+                          <div className="avio-native-template-card__actions"><button type="button" className="avio-native-template-preview-action" onClick={() => setTemplatePreview({ kind: template.category, templateId: template.id, title: template.name, description: template.description, actionLabel: template.category === 'section' ? 'Add section' : 'Use template', actionType: 'template' })}>Preview</button><button type="button" onClick={() => addTemplate(template.id)}>{template.category === 'section' ? 'Add section' : 'Use template'}</button></div>
                         </article>
                       ))}
                     </div>
@@ -3389,7 +3403,7 @@ export function AvioNativeEditor({
             <header><div><span>{globalPartEditingKind ? 'SITE BUILDER' : 'PAGE BUILDER'}</span><h2 id="avio-section-picker-title">Add a section</h2><p>{globalPartEditingKind ? 'Add a section inside the shared ' + globalPartEditingKind + '. It will appear across this website.' : 'Choose a ready-made layout or start with a blank section.'}</p></div><button type="button" onClick={() => { setSectionPickerOpen(false); setSectionInsertIndex(null); }} aria-label="Close section picker">×</button></header>
             <button type="button" className="avio-native-section-blank" onClick={insertBlankSection}><span className="avio-native-section-blank-icon">＋</span><span><strong>Blank section</strong><small>Start simple and add your own content.</small></span></button>
             <div className="avio-native-section-template-grid">
-              {getAvioTemplates('section').map((template) => <button type="button" key={template.id} onClick={() => insertSectionTemplate(template.id)}><span className="avio-native-section-template-preview" aria-hidden="true"><i/><i/><i/><b/></span><strong>{template.name}</strong><small>{template.description}</small></button>)}
+              {getAvioTemplates('section').map((template) => <article className="avio-native-section-template-card" key={template.id}><TemplateLivePreview kind="section" templateId={template.id} label={template.name} /><div><strong>{template.name}</strong><small>{template.description}</small></div><button type="button" onClick={() => insertSectionTemplate(template.id)}>Add section</button></article>)}
             </div>
           </section>
         </div>
@@ -3408,6 +3422,32 @@ export function AvioNativeEditor({
                 </button>
               ))}
             </div>
+          </section>
+        </div>
+      )}
+      {templatePreview && (
+        <div className="avio-native-template-preview-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setTemplatePreview(null); }}>
+          <section className="avio-native-template-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="avio-template-preview-title">
+            <header>
+              <div><span>LIVE TEMPLATE PREVIEW</span><h2 id="avio-template-preview-title">{templatePreview.title}</h2><p>{templatePreview.description}</p></div>
+              <button type="button" onClick={() => setTemplatePreview(null)} aria-label="Close template preview">×</button>
+            </header>
+            <div className="avio-native-template-preview-dialog__canvas">
+              <TemplateLivePreview kind={templatePreview.kind} templateId={templatePreview.templateId} label={templatePreview.title} />
+            </div>
+            <footer>
+              <span>Preview only · Nothing has been added to your website yet.</span>
+              <div>
+                <button type="button" className="avio-native-template-preview-action" onClick={() => setTemplatePreview(null)}>Keep browsing</button>
+                <button type="button" disabled={saving || (templatePreview.actionType === 'website' && (!siteManifestEnabled || !onApplySiteStarter || externalDirty))} onClick={() => {
+                  const selectedTemplate = templatePreview;
+                  if (selectedTemplate.actionType === 'page') applyPageLayout(selectedTemplate.templateId);
+                  else if (selectedTemplate.actionType === 'website') void onApplySiteStarter?.(selectedTemplate.templateId);
+                  else addTemplate(selectedTemplate.templateId);
+                  setTemplatePreview(null);
+                }}>{templatePreview.actionLabel}</button>
+              </div>
+            </footer>
           </section>
         </div>
       )}
