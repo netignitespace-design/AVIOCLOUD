@@ -1645,3 +1645,30 @@ test('selected empty columns offer direct content insertion and a full block bro
   await expect(page.getByRole('heading', { name: 'Add anything' })).toBeVisible();
   await expect(page.getByLabel('Search blocks')).toBeVisible();
 });
+
+
+test('element reorder controls disable impossible moves and allow valid sibling moves', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  await page.getByRole('button', { name: 'Add section at top' }).click();
+  await page.getByRole('button', { name: 'Blank section' }).click();
+
+  const sections = page.locator('.avio-native-canvas-scroll .avio-native-section');
+  await expect(sections).toHaveCount(2);
+  const firstId = await sections.nth(0).getAttribute('data-avio-node-id');
+  const secondId = await sections.nth(1).getAttribute('data-avio-node-id');
+  await sections.nth(0).click();
+
+  const moveUp = page.getByRole('button', { name: 'Move selected element up' });
+  const moveDown = page.getByRole('button', { name: 'Move selected element down' });
+  await expect(moveUp).toBeDisabled();
+  await expect(moveDown).toBeEnabled();
+
+  await sections.nth(1).click();
+  await expect(moveUp).toBeEnabled();
+  await moveUp.click();
+  await expect.poll(() => sections.first().getAttribute('data-avio-node-id')).toBe(secondId);
+  await expect.poll(() => sections.nth(1).getAttribute('data-avio-node-id')).toBe(firstId);
+  await expect(moveDown).toBeEnabled();
+});
