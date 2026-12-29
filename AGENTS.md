@@ -409,3 +409,12 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - Remaining: deeper workspace/layout manipulation, accessibility/performance and large-document review, authenticated browser acceptance, and exact-head regression/Playwright execution when CI capacity returns.
 - Reusable components currently insert independent copies. Do not describe them as linked/synchronised instances. Shared site-wide headers and footers remain the existing global-part mechanism.
 - Keep all changes preview-only. Obtain separate owner approval before merge/release/deployment.
+
+
+### WEB-09 validation update — 29 December 2026
+
+- Latest exact source head: 4b1dbe84789bb214652e2fef5618b3c325add0fc on feat/website-studio-redesign-library-system-2026-12-29; draft PR #173 remains open.
+- Preview deployment dpl_FbQExnn6K3K9Bumb3b7t8QGPSKx8 is READY at https://aviocloud-24icna1my-netignitespace-designs-projects.vercel.app/portal/website/studio.
+- The standard exact-head build tsc --noEmit && vite build passed. A prior preview attempt found TS2367 in the My components filter; this was fixed before the READY build.
+- New static regression and Playwright tests are committed but not executed on this exact head. GitHub Actions minutes are exhausted until 1 January 2027. Preview SSO means authenticated manual acceptance is still outstanding.
+- Do not merge PR #173, deploy production, or change database/provider/project settings without separate owner approval. No production changes were made.
