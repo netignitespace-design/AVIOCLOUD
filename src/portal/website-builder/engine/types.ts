@@ -72,6 +72,7 @@ export type AvioStyleProperty =
   | 'borderRight'
   | 'borderRadius'
   | 'boxShadow'
+  | 'backdropFilter'
   | 'overflow'
   | 'aspectRatio'
   | 'objectFit'
