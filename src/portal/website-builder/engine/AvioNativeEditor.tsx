@@ -3487,6 +3487,13 @@ export function AvioNativeEditor({
                       <option value="scale-in">Scale in</option>
                     </select></label>
                     <small className="avio-native-field-help">Runs when the page loads. Respects the visitor's reduced-motion setting.</small>
+                    <label className="avio-native-field"><span>Hover interaction</span><select value={selectedNode.meta?.hover ?? 'none'} onChange={(event) => commit({ type: 'set-meta', nodeId: selectedNode.id, patch: { hover: event.target.value as 'none' | 'lift' | 'glow' | 'scale' } }, 'Set hover interaction', selectedNode.id + ':meta:hover')} disabled={Boolean(selectedNode.meta?.locked)}>
+                      <option value="none">No hover effect</option>
+                      <option value="lift">Lift on hover</option>
+                      <option value="glow">Soft glow</option>
+                      <option value="scale">Subtle scale</option>
+                    </select></label>
+                    <small className="avio-native-field-help">Hover effects only activate on devices that support hover.</small>
                   </section>
                 </div>
               )}
