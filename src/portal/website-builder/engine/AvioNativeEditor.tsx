@@ -484,6 +484,8 @@ export function AvioNativeEditor({
   const [savedComponentPreview, setSavedComponentPreview] = React.useState<AvioSavedComponent | null>(null);
   const [templatePreviewViewport, setTemplatePreviewViewport] = React.useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [activeThemePreset, setActiveThemePreset] = React.useState<'custom' | 'balanced' | 'minimal' | 'bold' | 'dark' | 'warm'>('custom');
+  const [customColorTokenName, setCustomColorTokenName] = React.useState('');
+  const [customColorTokenValue, setCustomColorTokenValue] = React.useState('#2563eb');
   const [inlineEdit, setInlineEdit] = React.useState<{ nodeId: string; property: string; value: string } | null>(null);
   const [draggingComponentType, setDraggingComponentType] = React.useState<string | null>(null);
   const [assetLibrary, setAssetLibrary] = React.useState<AvioAsset[]>(assets);
@@ -1593,6 +1595,20 @@ export function AvioNativeEditor({
       setStatus('Unsaved changes');
       return { ...currentSite, theme: next };
     });
+  };
+
+  const addCustomColorToken = () => {
+    const key = customColorTokenName.trim().toLowerCase().replace(/\\s+/g, '-');
+    if (!/^[a-z][a-z0-9-]{0,39}$/.test(key)) {
+      setSaveError('Use a token name starting with a letter and containing only letters, numbers or hyphens.');
+      return;
+    }
+    if (Object.prototype.hasOwnProperty.call(theme.colors, key)) {
+      setSaveError('A colour token with that name already exists.');
+      return;
+    }
+    updateThemeToken('colors', key, customColorTokenValue);
+    setCustomColorTokenName('');
   };
 
   const applyThemePreset = (presetId: 'balanced' | 'minimal' | 'bold' | 'dark' | 'warm') => {
@@ -2811,6 +2827,18 @@ export function AvioNativeEditor({
                     ['border', 'Border'],
                     ['onPrimary', 'Text on primary'],
                   ] as const).map(([key, label]) => <ColorControl key={key} label={label} value={theme.colors[key] ?? ''} onChange={(value) => updateThemeToken('colors', key, value)} />)}
+                  {Object.entries(theme.colors).filter(([key]) => !(['primary', 'secondary', 'text', 'muted', 'background', 'surface', 'border', 'onPrimary'] as string[]).includes(key)).map(([key, value]) => (
+                    <ColorControl key={key} label={key.replace(/-/g, ' ').replace(/^./, (letter) => letter.toUpperCase())} value={String(value)} onChange={(next) => updateThemeToken('colors', key, next)} />
+                  ))}
+                  <div className="avio-native-custom-token">
+                    <label className="avio-native-field">
+                      <span>New colour token name</span>
+                      <input value={customColorTokenName} onChange={(event) => setCustomColorTokenName(event.target.value)} placeholder="accent-hover" maxLength={40} />
+                    </label>
+                    <ColorControl label="New colour value" value={customColorTokenValue} onChange={setCustomColorTokenValue} />
+                    <button type="button" onClick={addCustomColorToken} disabled={!customColorTokenName.trim()}>Add colour token</button>
+                    <small className="avio-native-field-help">Custom colours become available in the Inspector's site-colour selector.</small>
+                  </div>
                 </div>
                 <div className="avio-native-design-group">
                   <h3>Typography</h3>
