@@ -719,7 +719,7 @@ export function PortalWebsiteStudioNativeBeta() {
     }
   };
 
-  const saveWorkspace = async (nextDocument: AvioPageDocument, nextManifest: AvioSiteManifest) => {
+  const saveWorkspace = React.useCallback(async (nextDocument: AvioPageDocument, nextManifest: AvioSiteManifest) => {
     if (!site || !page) throw new Error('The website or page is no longer selected.');
     savingRef.current = true;
     setSaving(true);
@@ -777,7 +777,7 @@ export function PortalWebsiteStudioNativeBeta() {
       savingRef.current = false;
       setSaving(false);
     }
-  };
+  }, [site, page, manifestBaseline]);
 
   const loadPreviewPage = React.useCallback(async (pageId: string): Promise<AvioPageDocument | null> => {
     const result = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + pageId);
