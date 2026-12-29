@@ -560,6 +560,21 @@ export function AvioNativeEditor({
   const selectedNode = selectedId ? document.nodes[selectedId] : null;
   const selectedNodeIsProtectedGlobalRoot = Boolean(globalPartEditingKind && selectedNode?.id === siteManifest.globalParts[globalPartEditingKind]?.rootId);
   const selectedDefinition = selectedNode ? getAvioComponent(selectedNode.type) : undefined;
+  const selectedNodePath = React.useMemo(() => {
+    if (!selectedNode) return [];
+    const path: AvioNode[] = [];
+    const visited = new Set<string>();
+    let current: AvioNode | undefined = selectedNode;
+    while (current && !visited.has(current.id)) {
+      visited.add(current.id);
+      path.unshift(current);
+      if (current.id === document.rootNodeId) break;
+      current = Object.values(document.nodes).find((parent) =>
+        Object.values(parent.slots).some((children) => children.includes(current!.id))
+      );
+    }
+    return path;
+  }, [document.nodes, document.rootNodeId, selectedId]);
   const accessibilityDiagnostics = React.useMemo(() => analyzeAvioAccessibility(document), [document]);
   const designSuggestions = React.useMemo(() => analyzeAvioDesign(document), [document]);
   const performanceDiagnostics = React.useMemo(() => analyzeAvioPerformance(document, assetLibrary), [document, assetLibrary]);
@@ -2140,6 +2155,20 @@ export function AvioNativeEditor({
               </button>
             ))}
           </div>
+          <nav className="avio-native-breadcrumb" aria-label="Element hierarchy">
+            {selectedNodePath.map((node, index) => {
+              const label = node.type === 'PageRoot' ? 'Page' : node.meta?.label || getAvioComponent(node.type)?.label || node.type;
+              const isCurrent = index === selectedNodePath.length - 1;
+              return (
+                <React.Fragment key={node.id}>
+                  {index > 0 && <span className="avio-native-breadcrumb-separator" aria-hidden="true">›</span>}
+                  {isCurrent
+                    ? <span className="is-current" aria-current="page">{label}</span>
+                    : <button type="button" onClick={() => { setSelectedId(node.id); setInspectorOpen(true); setPanelOpen(false); }}>{label}</button>}
+                </React.Fragment>
+              );
+            })}
+          </nav>
           <div className="avio-native-zoom" role="group" aria-label="Canvas zoom">
             <button type="button" aria-label="Zoom out" onClick={() => setZoom((value) => Math.max(.5, Number((value - .1).toFixed(2))))}>−</button>
             <span>{Math.round(zoom * 100)}%</span>
