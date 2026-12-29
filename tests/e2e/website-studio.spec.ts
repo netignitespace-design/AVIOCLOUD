@@ -1779,3 +1779,18 @@ test('wireframe mode exposes page structure without changing the document', asyn
   await expect(wireframeToggle).toHaveAttribute('aria-pressed', 'false');
   await expect(canvasRenderer).not.toHaveAttribute('data-avio-wireframe', 'true');
 });
+
+
+test('element hierarchy breadcrumbs navigate back to parent elements', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Heading', exact: true }).click();
+
+  const hierarchy = page.getByRole('navigation', { name: 'Element hierarchy' });
+  await expect(hierarchy).toBeVisible();
+  await expect(hierarchy.getByText('Heading', { exact: true })).toBeVisible();
+  await hierarchy.getByRole('button', { name: 'Page', exact: true }).click();
+  await expect(hierarchy.locator('[aria-current="page"]')).toHaveText('Page');
+});
