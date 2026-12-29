@@ -1671,4 +1671,20 @@ test('element reorder controls disable impossible moves and allow valid sibling 
   await expect.poll(() => sections.first().getAttribute('data-avio-node-id')).toBe(secondId);
   await expect.poll(() => sections.nth(1).getAttribute('data-avio-node-id')).toBe(firstId);
   await expect(moveDown).toBeEnabled();
+
+test('Add panel makes ready-made sections and the current insertion context easy to find', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Add anything' })).toBeVisible();
+  await expect(page.getByText('Current selection')).toBeVisible();
+  await expect(page.getByText('Page content', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ready-made sections' })).toBeVisible();
+
+  const sectionsBefore = await page.locator('.avio-native-canvas-scroll .avio-native-section').count();
+  await page.getByRole('button', { name: 'Add section', exact: true }).first().click();
+  await expect.poll(() => page.locator('.avio-native-canvas-scroll .avio-native-section').count()).toBeGreaterThan(sectionsBefore);
+});
+
 });
