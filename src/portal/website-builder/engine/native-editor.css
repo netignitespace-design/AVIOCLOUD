@@ -4979,3 +4979,28 @@ html.light .avio-native-section-template-grid > button {
   opacity: .45;
   cursor: not-allowed;
 }
+
+
+.avio-native-brand-copy .avio-native-context-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+.avio-native-context-prefix {
+  flex: 0 0 auto;
+  color: var(--avio-studio-text-muted);
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: .08em;
+}
+.avio-native-context-value {
+  min-width: 0;
+  max-width: 112px;
+  overflow: hidden;
+  color: var(--avio-studio-text);
+  font-size: 10px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
