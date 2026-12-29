@@ -3906,3 +3906,32 @@ html.light .avio-native-section-template-grid > button {
   .avio-native-getting-started-actions { width: 100%; }
   .avio-native-getting-started-actions button { flex: 1 1 120px; }
 }
+
+
+.avio-native-block-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 12px;
+}
+.avio-native-block-categories button {
+  min-height: 29px;
+  padding: 0 10px;
+  border: 1px solid var(--avio-studio-border, rgba(148,163,184,.24));
+  border-radius: 999px;
+  background: transparent;
+  color: var(--avio-studio-muted, #94a3b8);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.avio-native-block-categories button.is-active {
+  border-color: var(--avio-studio-accent, #3984ff);
+  background: rgba(59,130,246,.14);
+  color: var(--avio-studio-text, #eaf2ff);
+}
+.avio-native-block-categories button:focus-visible {
+  outline: 2px solid var(--avio-studio-accent, #3984ff);
+  outline-offset: 2px;
+}
