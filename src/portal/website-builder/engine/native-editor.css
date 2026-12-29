@@ -4680,3 +4680,91 @@ html.light .avio-native-section-template-grid > button {
     justify-content: flex-start;
   }
 }
+
+
+/* Per-website reusable component manager. */
+.avio-native-reusable-components {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+}
+.avio-native-saved-component-create {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid var(--avio-studio-border, rgba(148, 163, 184, .22));
+  border-radius: 11px;
+  background: var(--avio-studio-panel, rgba(15, 23, 42, .42));
+}
+.avio-native-saved-component-create .avio-native-field {
+  margin: 0;
+}
+.avio-native-saved-component-create > button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--avio-studio-accent, #3984ff);
+  border-radius: 8px;
+  background: var(--avio-studio-accent, #3984ff);
+  color: #fff;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.avio-native-saved-component-create > button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.avio-native-saved-component-list {
+  display: grid;
+  gap: 9px;
+}
+.avio-native-saved-component-card {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  padding: 9px;
+  border: 1px solid var(--avio-studio-border, rgba(148, 163, 184, .22));
+  border-radius: 11px;
+  background: var(--avio-studio-panel, rgba(15, 23, 42, .42));
+}
+.avio-native-saved-component-card > .avio-native-template-live-preview {
+  width: 112px;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 7px;
+}
+.avio-native-saved-component-copy {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.avio-native-saved-component-copy strong {
+  overflow: hidden;
+  color: var(--avio-studio-text, #eaf2ff);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.avio-native-saved-component-copy small {
+  color: var(--avio-studio-muted, #94a3b8);
+  font-size: 9px;
+}
+@media (max-width: 760px) {
+  .avio-native-saved-component-card {
+    grid-template-columns: 88px minmax(0, 1fr);
+  }
+  .avio-native-saved-component-card > .avio-native-template-live-preview {
+    width: 88px;
+  }
+  .avio-native-saved-component-card > .avio-native-saved-section-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+  .avio-native-saved-component-create {
+    grid-template-columns: 1fr;
+  }
+}
