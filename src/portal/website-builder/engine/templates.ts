@@ -8,6 +8,50 @@ export type AvioTemplateSubtree = {
   nodes: Record<string, AvioNode>;
 };
 
+/** Versioned envelope for every reusable native template. */
+export const AVIO_TEMPLATE_SCHEMA_VERSION = 1 as const;
+export type AvioTemplateDocument = {
+  schemaVersion: typeof AVIO_TEMPLATE_SCHEMA_VERSION;
+  templateId: string;
+  category: AvioTemplateCategory;
+  subtree: AvioTemplateSubtree;
+};
+
+export function validateAvioTemplateDocument(value: unknown): { valid: boolean; issues: string[] } {
+  const issues: string[] = [];
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return { valid: false, issues: ['A template document must be an object.'] };
+  }
+  const document = value as Record<string, unknown>;
+  if (document.schemaVersion !== AVIO_TEMPLATE_SCHEMA_VERSION) issues.push('The template schema version is not supported.');
+  if (typeof document.templateId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(document.templateId)) issues.push('The template ID is invalid.');
+  if (!['header', 'footer', 'section'].includes(String(document.category))) issues.push('The template category is invalid.');
+  if (!document.subtree || typeof document.subtree !== 'object' || Array.isArray(document.subtree)) {
+    issues.push('A template must contain a native editable subtree.');
+  } else {
+    const subtree = document.subtree as Record<string, unknown>;
+    if (typeof subtree.rootId !== 'string' || !subtree.nodes || typeof subtree.nodes !== 'object' || Array.isArray(subtree.nodes)) {
+      issues.push('The native template subtree is incomplete.');
+    } else {
+      const nodes = subtree.nodes as Record<string, unknown>;
+      const root = nodes[subtree.rootId];
+      if (!root || typeof root !== 'object' || (root as Record<string, unknown>).id !== subtree.rootId) {
+        issues.push('The template root node is missing or invalid.');
+      } else {
+        const expectedRoot = document.category === 'header' ? 'Navigation' : document.category === 'footer' ? 'Footer' : 'Section';
+        if ((root as Record<string, unknown>).type !== expectedRoot) issues.push('The template root does not match its category.');
+      }
+      for (const [nodeId, node] of Object.entries(nodes)) {
+        if (!node || typeof node !== 'object' || (node as Record<string, unknown>).id !== nodeId) {
+          issues.push('Template node IDs must match their map keys.');
+          break;
+        }
+      }
+    }
+  }
+  return { valid: issues.length === 0, issues };
+}
+
 export type AvioTemplateDefinition = {
   id: string;
   name: string;
@@ -437,8 +481,20 @@ export function getAvioTemplates(category?: AvioTemplateCategory): readonly Avio
   return category ? avioTemplateLibrary.filter((template) => template.category === category) : avioTemplateLibrary;
 }
 
-export function createAvioTemplateSubtree(templateId: string, createId: () => string): AvioTemplateSubtree {
+export function createAvioTemplateDocument(templateId: string, createId: () => string): AvioTemplateDocument {
   const template = avioTemplateLibrary.find((item) => item.id === templateId);
   if (!template) throw new Error('Unknown AVIO template: ' + templateId);
-  return template.create(createId);
+  const document: AvioTemplateDocument = {
+    schemaVersion: AVIO_TEMPLATE_SCHEMA_VERSION,
+    templateId: template.id,
+    category: template.category,
+    subtree: template.create(createId),
+  };
+  const validation = validateAvioTemplateDocument(document);
+  if (!validation.valid) throw new Error('Invalid AVIO template ' + templateId + ': ' + validation.issues.join(' '));
+  return document;
+}
+
+export function createAvioTemplateSubtree(templateId: string, createId: () => string): AvioTemplateSubtree {
+  return createAvioTemplateDocument(templateId, createId).subtree;
 }
