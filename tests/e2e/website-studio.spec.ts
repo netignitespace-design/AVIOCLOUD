@@ -357,7 +357,7 @@ async function openStudioTool(page: Page, label: string) {
   // for every tool, but primary tools now live directly on the rail.
   const railLabel: Record<string, string> = {
     'Content blocks': 'Add',
-    'Start & templates': 'Start',
+    'Start & templates': 'Library',
     'Media library': 'Media',
     'Site design': 'Design',
     'Version history': 'History',
@@ -376,7 +376,7 @@ async function openStudioTool(page: Page, label: string) {
       return;
     }
   }
-  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: 'Tools', exact: true }).click();
   await page.getByRole('menuitem', { name: label, exact: true }).click();
 }
 
