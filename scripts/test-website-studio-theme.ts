@@ -13,9 +13,20 @@ const customTheme = {
     ...DEFAULT_AVIO_SITE_THEME.colors,
     'accent-hover': '#123456',
   },
+  typography: {
+    ...DEFAULT_AVIO_SITE_THEME.typography,
+    display: 'Manrope, sans-serif',
+  },
+  spacing: {
+    ...DEFAULT_AVIO_SITE_THEME.spacing,
+    compact: '12px',
+  },
 };
 assert.equal(validateAvioSiteTheme(customTheme).valid, true);
-assert.equal(createAvioThemeCssVariables(customTheme)['--avio-color-accent-hover'], '#123456');
+const customVariables = createAvioThemeCssVariables(customTheme);
+assert.equal(customVariables['--avio-color-accent-hover'], '#123456');
+assert.equal(customVariables['--avio-font-display'], 'Manrope, sans-serif');
+assert.equal(customVariables['--avio-space-compact'], '12px');
 
 const unsafeNameTheme = {
   ...DEFAULT_AVIO_SITE_THEME,
