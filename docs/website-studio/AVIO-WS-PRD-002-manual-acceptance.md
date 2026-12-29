@@ -33,6 +33,7 @@ Use this checklist only against the latest approved preview deployment. Do not u
 - [ ] Add a custom colour token and apply it to an element.
 - [ ] Add a custom typography token and apply it to a heading or text element.
 - [ ] Add a custom spacing token and apply it to padding or margin.
+- [ ] Add custom corner-radius, shadow, background/gradient, glass-effect and content-width tokens; confirm each appears in its matching Inspector selector.
 - [ ] Save, reload the editor and confirm the tokens and references remain.
 - [ ] Try an invalid token name and a normalized duplicate (for example, `accentHover` when `accent-hover` exists); confirm they are rejected.
 - [ ] Confirm the published/draft preview resolves the same token values as the editor.
