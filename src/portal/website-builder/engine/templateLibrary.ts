@@ -13,17 +13,26 @@ export const AVIO_TEMPLATE_CATEGORY_OPTIONS: Record<AvioTemplateLibraryMode, rea
     { value: 'about', label: 'About pages' },
     { value: 'services', label: 'Services pages' },
     { value: 'contact', label: 'Contact pages' },
+    { value: 'portfolio', label: 'Portfolio pages' },
+    { value: 'blog', label: 'Blog pages' },
+    { value: 'products', label: 'Product pages' },
   ],
   website: [
     { value: 'all', label: 'All industries' },
     { value: 'business', label: 'Business' },
     { value: 'professional', label: 'Professional services' },
     { value: 'property', label: 'Property' },
+    { value: 'creative', label: 'Creative studios' },
+    { value: 'retail', label: 'Retail & product brands' },
   ],
   sections: [
     { value: 'all', label: 'All sections' },
     { value: 'hero', label: 'Hero' },
     { value: 'features', label: 'Features' },
+    { value: 'services', label: 'Services' },
+    { value: 'products', label: 'Products' },
+    { value: 'portfolio', label: 'Portfolio' },
+    { value: 'blog', label: 'Blog & journal' },
     { value: 'about', label: 'About & content' },
     { value: 'statistics', label: 'Statistics' },
     { value: 'testimonials', label: 'Testimonials' },
@@ -61,9 +70,15 @@ const CATEGORY_LABELS: Record<string, string> = {
   about: 'About',
   services: 'Services',
   contact: 'Contact',
+  portfolio: 'Portfolio',
+  blog: 'Blog',
+  products: 'Products',
+  services: 'Services',
   business: 'Business',
   professional: 'Professional services',
   property: 'Property',
+  creative: 'Creative studio',
+  retail: 'Retail & product brand',
   hero: 'Hero',
   features: 'Features',
   statistics: 'Statistics',
@@ -84,11 +99,15 @@ export function getAvioTemplateLibraryMetadata(
   let category = 'content';
   if (mode === 'page' || id.startsWith('page-')) category = id.replace(/^page-/, '');
   else if (mode === 'website' || id.startsWith('starter-')) {
-    category = id.includes('property') ? 'property' : id.includes('professional') ? 'professional' : 'business';
+    category = id.includes('property') ? 'property' : id.includes('professional') ? 'professional' : id.includes('creative') ? 'creative' : id.includes('product') ? 'retail' : 'business';
   } else if (mode === 'siteParts' || id.startsWith('header-') || id.startsWith('footer-')) {
     category = id.startsWith('footer-') ? 'footer' : 'header';
   } else if (id.includes('hero')) category = 'hero';
   else if (id.includes('features')) category = 'features';
+  else if (id.includes('services')) category = 'services';
+  else if (id.includes('products')) category = 'products';
+  else if (id.includes('portfolio')) category = 'portfolio';
+  else if (id.includes('blog')) category = 'blog';
   else if (id.includes('stats')) category = 'statistics';
   else if (id.includes('testimonial')) category = 'testimonials';
   else if (id.includes('pricing')) category = 'pricing';
