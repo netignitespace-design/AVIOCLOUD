@@ -2542,7 +2542,7 @@ export function AvioNativeEditor({
                   <section className="avio-native-reusable-components" aria-label="My reusable components">
                     <div className="avio-native-site-starters__heading">
                       <strong>Reusable components</strong>
-                      <span>Save any editable element or layout and reuse it on other pages in this website.</span>
+                      <span>Save any editable element or layout and reuse it on other pages in this website. Every insertion is an independent copy; edits do not sync between placements.</span>
                     </div>
                     <div className="avio-native-saved-component-create">
                       <label className="avio-native-field"><span>Component name</span><input value={savedComponentName} onChange={(event) => setSavedComponentName(event.target.value)} placeholder="e.g. Primary feature card" aria-label="Saved component name" maxLength={80} /></label>
@@ -3844,7 +3844,7 @@ export function AvioNativeEditor({
         <div className="avio-native-template-preview-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSavedComponentPreview(null); }}>
           <section className="avio-native-template-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="avio-saved-component-preview-title">
             <header>
-              <div><span>MY REUSABLE COMPONENT</span><h2 id="avio-saved-component-preview-title">{savedComponentPreview.name}</h2><p>{getAvioComponent(savedComponentPreview.rootType)?.label ?? savedComponentPreview.rootType} · {Object.keys(savedComponentPreview.nodes).length} editable elements</p></div>
+              <div><span>MY REUSABLE COMPONENT</span><h2 id="avio-saved-component-preview-title">{savedComponentPreview.name}</h2><p>{getAvioComponent(savedComponentPreview.rootType)?.label ?? savedComponentPreview.rootType} · {Object.keys(savedComponentPreview.nodes).length} editable elements</p><small className="avio-native-field-help">This inserts a fresh editable copy. Changes to this placement will not update the saved component or other copies.</small></div>
               <button type="button" onClick={() => setSavedComponentPreview(null)} aria-label="Close component preview">×</button>
             </header>
             <div className="avio-native-template-preview-dialog__devices" role="group" aria-label="Component preview device size">
