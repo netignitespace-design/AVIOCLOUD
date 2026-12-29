@@ -3,6 +3,8 @@ import {
   getAvioTemplateLibraryCounts,
   getAvioTemplateLibraryMetadata,
   matchesAvioTemplateLibraryFilters,
+  readAvioTemplateLibraryPreferences,
+  updateAvioTemplateLibraryPreferences,
   validateAvioTemplateLibrary,
 } from '../src/portal/website-builder/engine/templateLibrary.js';
 import { AVIO_SITE_THEME_PRESETS, applyAvioSiteThemePreset, createAvioThemeCssVariables, validateAvioSiteTheme } from '../src/portal/website-builder/engine/theme.js';
@@ -36,6 +38,12 @@ assert.equal(getAvioTemplateLibraryMetadata('section-products-grid', 'sections')
 assert.equal(matchesAvioTemplateLibraryFilters('section-hero-dark', 'sections', 'hero', 'dark'), true);
 assert.equal(matchesAvioTemplateLibraryFilters('section-hero-dark', 'sections', 'pricing', 'dark'), false);
 assert.equal(matchesAvioTemplateLibraryFilters('section-portfolio-grid', 'sections', 'portfolio', 'balanced'), true);
+const preferences = updateAvioTemplateLibraryPreferences({}, { favoriteId: 'page-portfolio', recentId: 'section-blog-grid' });
+assert.deepEqual(readAvioTemplateLibraryPreferences(preferences).favoriteIds, ['page-portfolio']);
+assert.deepEqual(readAvioTemplateLibraryPreferences(preferences).recentIds, ['section-blog-grid']);
+assert.equal(matchesAvioTemplateLibraryFilters('page-portfolio', 'page', 'portfolio', 'balanced', 'favorites', readAvioTemplateLibraryPreferences(preferences)), true);
+assert.equal(matchesAvioTemplateLibraryFilters('page-blog', 'page', 'blog', 'balanced', 'favorites', readAvioTemplateLibraryPreferences(preferences)), false);
+
 
 for (const componentType of ['Button', 'Section', 'Container', 'Image', 'Heading']) {
   const builtIns = getAvioBuiltInStylePresets(componentType);
