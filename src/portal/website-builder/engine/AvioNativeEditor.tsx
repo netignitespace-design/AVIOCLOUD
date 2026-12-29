@@ -2164,6 +2164,19 @@ export function AvioNativeEditor({
               </select>
             </label>
           )}
+          {pages.length > 1 && currentPageId && onSelectPage && (
+            <label className="avio-native-site-switcher avio-native-page-switcher">
+              <span>Page</span>
+              <select
+                aria-label="Switch page"
+                value={currentPageId}
+                onChange={(event) => void onSelectPage(event.target.value)}
+                disabled={saving || Boolean(globalPartEditingKind)}
+              >
+                {pages.map((page) => <option key={page.id} value={page.id}>{page.title}{page.is_homepage ? ' · Home' : ''}</option>)}
+              </select>
+            </label>
+          )}
         </div>
         <div className="avio-native-topbar-center">
           <div className="avio-native-viewport-switch" role="group" aria-label="Device preview">
