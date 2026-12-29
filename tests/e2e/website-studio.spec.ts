@@ -1435,3 +1435,16 @@ test('simple mode guides first-time editing and keeps advanced tools tucked away
   await page.getByRole('button', { name: 'Dismiss quick start' }).click();
   await expect(quickStart).toHaveCount(0);
 });
+
+test('design assistant applies balanced spacing as one undoable edit', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+  const section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
+  await expect(section).toBeVisible();
+  await section.click({ position: { x: 20, y: 20 } });
+  await page.getByRole('button', { name: 'Design assistant' }).click();
+  const action = page.getByRole('button', { name: 'Apply to selected area' });
+  await expect(action).toBeVisible();
+  await action.click();
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
+});
