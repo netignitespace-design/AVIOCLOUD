@@ -5,6 +5,7 @@ import {
   matchesAvioTemplateLibraryFilters,
   validateAvioTemplateLibrary,
 } from '../src/portal/website-builder/engine/templateLibrary.js';
+import { createAvioThemeCssVariables, validateAvioSiteTheme } from '../src/portal/website-builder/engine/theme.js';
 
 const audit = validateAvioTemplateLibrary();
 assert.equal(audit.valid, true, audit.issues.join('\n'));
@@ -24,4 +25,9 @@ assert.equal(getAvioTemplateLibraryMetadata('starter-property', 'website').categ
 assert.equal(matchesAvioTemplateLibraryFilters('section-hero-dark', 'sections', 'hero', 'dark'), true);
 assert.equal(matchesAvioTemplateLibraryFilters('section-hero-dark', 'sections', 'pricing', 'dark'), false);
 
-console.log('Website Studio template library validation passed:', counts);
+const theme = createAvioThemeCssVariables();
+assert.equal(validateAvioSiteTheme({ backgrounds: { hero: 'linear-gradient(135deg, #172438, #2563eb)' }, effects: { blur: 'blur(18px)' } }).valid, true);
+assert.match(theme['--avio-background-brandGradient'], /^linear-gradient\\(/);
+assert.equal(theme['--avio-effect-glassBlur'], 'blur(18px)');
+
+console.log('Website Studio template library and global theme validation passed:', counts);
