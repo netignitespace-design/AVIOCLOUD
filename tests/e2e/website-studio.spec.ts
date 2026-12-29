@@ -1198,6 +1198,16 @@ test('saves and reuses sections across pages and exposes the complete global des
   await page.getByRole('button', { name: 'Sections' }).click();
   const savedCard = page.locator('.avio-native-saved-section-card').filter({ hasText: 'Reusable hero' });
   await expect(savedCard).toBeVisible();
+  const beforePreview = await page.locator('.avio-native-canvas-scroll .avio-native-section').count();
+  await savedCard.getByRole('button', { name: 'Preview' }).click();
+  const savedPreview = page.getByRole('dialog', { name: 'Reusable hero' });
+  await expect(savedPreview).toBeVisible();
+  const savedPreviewViewport = savedPreview.locator('.avio-native-template-live-preview__viewport');
+  await savedPreview.getByRole('button', { name: 'Mobile', exact: true }).click();
+  await expect(savedPreviewViewport).toHaveAttribute('style', /width: 390px/);
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-section')).toHaveCount(beforePreview);
+  await savedPreview.getByRole('button', { name: 'Keep browsing' }).click();
+  await expect(savedPreview).toHaveCount(0);
   const before = await page.locator('.avio-native-canvas-scroll .avio-native-section').count();
   await savedCard.getByRole('button', { name: 'Add section' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-section')).toHaveCount(before + 1);
@@ -1718,4 +1728,23 @@ test('template preview switches desktop, tablet and mobile widths without insert
   await expect(dialog).toHaveCount(0);
 });
 
+});
+
+
+test('curated icon library inserts editable icons with safe style controls', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Icons', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Icon library' })).toBeVisible();
+  await page.getByRole('button', { name: 'Email', exact: true }).click();
+
+  const iconSelect = page.getByLabel('Choose icon');
+  await expect(iconSelect).toBeVisible();
+  await expect(iconSelect).toHaveValue('mail');
+  await iconSelect.selectOption('shield-check');
+  await expect(iconSelect).toHaveValue('shield-check');
+  await expect(page.getByLabel('Icon size (px)')).toBeVisible();
+  await expect(page.getByLabel('Icon colour')).toBeVisible();
 });
