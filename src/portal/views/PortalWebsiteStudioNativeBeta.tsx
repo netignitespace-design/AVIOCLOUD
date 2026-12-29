@@ -777,7 +777,7 @@ export function PortalWebsiteStudioNativeBeta() {
       savingRef.current = false;
       setSaving(false);
     }
-  };
+  }, [site, page, manifestBaseline]);
 
   const loadPreviewPage = React.useCallback(async (pageId: string): Promise<AvioPageDocument | null> => {
     const result = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + pageId);
