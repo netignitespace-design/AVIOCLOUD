@@ -3810,7 +3810,7 @@ Source implementation and preview only. PR #173 remains draft and unmerged. No p
 
 ### Implemented in source after the initial WEB-09 batch
 
-- Added a curated 46-icon library as framework-neutral metadata plus an isolated Lucide renderer. The new native Icon component is registered in the document contract, renders through the AVIO renderer, and exposes accessible label, icon name, size, stroke width and colour controls in the inspector.
+- Added a curated 47-icon library as framework-neutral metadata plus an isolated Lucide renderer. The new native Icon component is registered in the document contract, renders through the AVIO renderer, and exposes accessible label, icon name, size, stroke width and colour controls in the inspector.
 - Added icon-library browsing in Add anything, including categories, search and click-to-insert behaviour.
 - Added saved-section live previews using the actual native page renderer, including desktop/tablet/mobile width controls. Preview is separate from insertion and does not mutate the page.
 - Added saved-section Preview, Insert and Remove actions in both the Add panel and Start/Templates library.
