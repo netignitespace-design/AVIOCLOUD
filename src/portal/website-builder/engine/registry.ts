@@ -1,5 +1,5 @@
 import type { AvioComponentDefinition, AvioComponentRegistry, JsonObject } from './types';
-import { AVIO_ICON_LIBRARY } from './iconLibrary';
+import { AVIO_ICON_LIBRARY } from './iconLibrary.js';
 
 const noSlots = {} as const;
 const anyContent = ['Section', 'Container', 'Row', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Icon', 'Button', 'CallToAction', 'Testimonial', 'Gallery', 'Accordion', 'PricingTable', 'ContactForm', 'Image', 'NavigationLink', 'Spacer', 'Divider', 'Navigation', 'Footer', 'Progress', 'VideoEmbed', 'MapEmbed'] as const;
