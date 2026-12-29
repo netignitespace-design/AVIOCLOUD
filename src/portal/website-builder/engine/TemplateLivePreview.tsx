@@ -17,6 +17,7 @@ type TemplateLivePreviewProps = {
   label: string;
   viewport?: 'desktop' | 'tablet' | 'mobile';
   document?: AvioPageDocument;
+  resolveAsset?: (assetId: string) => string | undefined;
 };
 
 function safePreviewId(value: string) {
@@ -27,7 +28,7 @@ function safePreviewId(value: string) {
  * Renders the actual AVIO document used by a template instead of a decorative
  * wireframe. Preview IDs are deterministic and isolated from customer content.
  */
-export function TemplateLivePreview({ kind, templateId, label, viewport = 'desktop', document }: TemplateLivePreviewProps) {
+export function TemplateLivePreview({ kind, templateId, label, viewport = 'desktop', document, resolveAsset }: TemplateLivePreviewProps) {
   const previewWidth = viewport === 'mobile' ? '390px' : viewport === 'tablet' ? '768px' : '100%';
   const preview = React.useMemo(() => {
     if (document) return { page: document, site: null };
@@ -79,7 +80,7 @@ export function TemplateLivePreview({ kind, templateId, label, viewport = 'deskt
         <div className="avio-native-template-live-preview__surface">
           {preview.site
             ? <AvioSiteRenderer page={preview.page} site={preview.site} />
-            : <AvioPageRenderer document={preview.page} />}
+            : <AvioPageRenderer document={preview.page} resolveAsset={resolveAsset} />}
         </div>
       </div>
     </div>
