@@ -1576,12 +1576,12 @@ test('sections expose flex and responsive grid layout controls', async ({ page }
 
   const gridColumns = page.getByRole('group', { name: 'Grid columns' });
   await gridColumns.getByRole('button', { name: 'Three columns' }).click();
-  await expect(section).toHaveCSS('grid-template-columns', /repeat\(3,/);
+  await expect.poll(() => section.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(3);
 
   await page.getByRole('button', { name: 'mobile' }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await gridColumns.getByRole('button', { name: 'One column' }).click();
-  await expect(section).toHaveCSS('grid-template-columns', /minmax\(0px, 1fr\)/);
+  await expect.poll(() => section.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(1);
 
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
