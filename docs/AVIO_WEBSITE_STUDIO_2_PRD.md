@@ -80,7 +80,7 @@ Reviewed at the PR #173 branch head.
 | Site manifest | Schema v1, theme/global parts/settings, 256 KB validation cap | Preserve compatibility; avoid unbounded settings growth |
 | Layout | Block/Flex/Grid controls, column/grid pointer resize, HTML drag-and-drop; touch/pen pointer drag added for canvas nodes | Extend direct manipulation, target feedback and keyboard/touch coverage |
 | Responsive | Base, tablet and mobile style values | Keep three breakpoints initially; improve override UX |
-| Design system | Theme object and fixed theme/style presets | Add first-class variable references and token resolution |
+| Design system | Typed site-theme token groups, CSS-variable resolver and token pickers for spacing, radii, shadows, effects and backgrounds | Complete variable management, usage tracking, and colour/typography token pickers |
 | Reuse | Saved sections and components clone independent nodes | Keep Saved Blocks; add separate linked-component model |
 | Templates | Native editable section/page/site starters and renderer-backed previews | Preserve and improve |
 | Persistence | Server-side page/site writes with expected revisions; local draft recovery | Preserve server as source of truth |
@@ -94,7 +94,7 @@ Reviewed at the PR #173 branch head.
 - The editor's initial hydration/recovery effect depends on `pageRevision`, which changes after a successful server save. This coupling must be tested because a revision update is not necessarily a new document load.
 - The current browser suite already includes tests for one-save-idle behaviour, edits during an in-flight save, and stale revision conflicts. These tests are committed but exact-head execution has not been confirmed.
 - Mouse canvas and Layers reordering retain HTML drag-and-drop. Canvas node handles now also support pointer-captured touch/pen dragging with a 6 px activation threshold, compatible drop-target calculation and cleanup on pointer cancel.
-- The document style model has responsive style values but no first-class variable-reference type.
+- The site theme is already a typed token object in the site manifest and the renderer resolves theme groups into CSS variables. Inspector token pickers currently cover spacing, radii, shadows, visual effects and background presets. Token references are stored as CSS `var(...)` strings inside responsive style values rather than as structured token-reference objects; colour and typography token pickers, custom-token management and usage tracking remain incomplete.
 - The reusable component model stores a bounded subtree and clones it with new IDs on insertion; it is not a linked/synchronised component system.
 - Saved components are bounded to 60 nodes each and 30 entries; site manifest settings are bounded by the manifest validator.
 - The editor currently receives a site name and page context, but not a first-class site-switcher data model. Website switching is handled by the surrounding portal route/workflow.
