@@ -7,6 +7,7 @@ import type { AvioNode, AvioPageDocument, AvioSiteTheme, AvioStyleProperty } fro
 import { createAvioThemeCssVariables, validateAvioSiteTheme } from './theme.js';
 import { isSafeAvioCssColor, validateAvioPageDocument } from './document.js';
 import { getAvioComponent } from './registry.js';
+import { AvioIconView } from './iconLibrary';
 
 export type AvioPageRendererProps = {
   document: AvioPageDocument;
@@ -779,6 +780,19 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const justifyContent = justify === 'between' ? 'space-between' : justify === 'around' ? 'space-around' : justify === 'center' ? 'center' : justify === 'end' ? 'flex-end' : 'flex-start';
       const styles = baseStyle(node);
       return <div {...common} className="avio-native-flex" style={{ ...styles, display: styles.display ?? 'flex', flexDirection: styles.flexDirection ?? direction as CSSProperties['flexDirection'], flexWrap: styles.flexWrap ?? (node.props.wrap === false ? 'nowrap' : 'wrap'), gap: styles.gap ?? gap as CSSProperties['gap'], alignItems: styles.alignItems ?? alignItems, justifyContent: styles.justifyContent ?? justifyContent, ...(node.meta?.hidden ? { display: 'none' } : {}) }}>{childNodes(node, document, 'items', nodeIndexes, selectedNodeId, resolveAsset, { editing, previewMode, onInlineEditChange, onInlineEditCommit, onInlineEditCancel, onInsertRowAt, onResizeColumn, onResizeGrid, onSpacingChange, protectedNodeIds }, interactive, dropTarget)}</div>;
+    }
+    case 'Icon': {
+      return (
+        <span {...common} className="avio-native-icon" style={{ ...common.style, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}>
+          <AvioIconView
+            name={stringProp(node, 'name', 'sparkles')}
+            size={numberProp(node, 'size', 28)}
+            strokeWidth={numberProp(node, 'strokeWidth', 2)}
+            color={stringProp(node, 'color', 'currentColor')}
+            ariaLabel={stringProp(node, 'ariaLabel')}
+          />
+        </span>
+      );
     }
     case 'Heading': {
       if (editing?.nodeId === node.id && editing.property === 'text') return <textarea {...common} autoFocus className="avio-native-inline-editor" value={editing.value} onChange={(event) => onInlineEditChange?.(event.target.value)} onBlur={() => onInlineEditCommit?.()} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); onInlineEditCancel?.(); } else if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); onInlineEditCommit?.(); } }} rows={2} />;
