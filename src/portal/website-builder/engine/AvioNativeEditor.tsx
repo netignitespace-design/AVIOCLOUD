@@ -456,6 +456,7 @@ export function AvioNativeEditor({
   const [templateStyleFilter, setTemplateStyleFilter] = React.useState('all');
   const [templateCollectionFilter, setTemplateCollectionFilter] = React.useState('all');
   const [templatePreview, setTemplatePreview] = React.useState<TemplatePreviewState | null>(null);
+  const [templatePreviewViewport, setTemplatePreviewViewport] = React.useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [activeThemePreset, setActiveThemePreset] = React.useState<'custom' | 'balanced' | 'minimal' | 'bold' | 'dark' | 'warm'>('custom');
   const [inlineEdit, setInlineEdit] = React.useState<{ nodeId: string; property: string; value: string } | null>(null);
   const [draggingComponentType, setDraggingComponentType] = React.useState<string | null>(null);
@@ -3537,8 +3538,14 @@ export function AvioNativeEditor({
               <div><span>LIVE TEMPLATE PREVIEW</span><h2 id="avio-template-preview-title">{templatePreview.title}</h2><p>{templatePreview.description}</p></div>
               <button type="button" onClick={() => setTemplatePreview(null)} aria-label="Close template preview">×</button>
             </header>
+            <div className="avio-native-template-preview-dialog__devices" role="group" aria-label="Template preview device size">
+              <span>Preview size</span>
+              <button type="button" className={templatePreviewViewport === 'desktop' ? 'is-active' : ''} aria-pressed={templatePreviewViewport === 'desktop'} onClick={() => setTemplatePreviewViewport('desktop')}>Desktop</button>
+              <button type="button" className={templatePreviewViewport === 'tablet' ? 'is-active' : ''} aria-pressed={templatePreviewViewport === 'tablet'} onClick={() => setTemplatePreviewViewport('tablet')}>Tablet</button>
+              <button type="button" className={templatePreviewViewport === 'mobile' ? 'is-active' : ''} aria-pressed={templatePreviewViewport === 'mobile'} onClick={() => setTemplatePreviewViewport('mobile')}>Mobile</button>
+            </div>
             <div className="avio-native-template-preview-dialog__canvas">
-              <TemplateLivePreview kind={templatePreview.kind} templateId={templatePreview.templateId} label={templatePreview.title} />
+              <TemplateLivePreview kind={templatePreview.kind} templateId={templatePreview.templateId} label={templatePreview.title} viewport={templatePreviewViewport} />
             </div>
             <footer>
               <span>Preview only · Nothing has been added to your website yet.</span>
