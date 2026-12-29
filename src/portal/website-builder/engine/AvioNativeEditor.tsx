@@ -1043,8 +1043,11 @@ export function AvioNativeEditor({
       setAssetLibrary((current) => [asset, ...current.filter((item) => item.id !== asset.id)]);
       setUploadAltText('');
       setStatus('Image uploaded to your media library');
-      // If the user was replacing an image, finish that action with the new upload.
-      if (selectedNode?.type === 'Image') selectAsset(asset);
+      // Complete the image action in the current selection context after upload.
+      // This also supports section backgrounds and gallery items, not only Image nodes.
+      if (selectedNode && ['Image', 'Section', 'Gallery'].includes(selectedNode.type)) {
+        selectAsset(asset);
+      }
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'The image could not be uploaded.');
     } finally {
