@@ -5,7 +5,7 @@ import {
   matchesAvioTemplateLibraryFilters,
   validateAvioTemplateLibrary,
 } from '../src/portal/website-builder/engine/templateLibrary.js';
-import { createAvioThemeCssVariables, validateAvioSiteTheme } from '../src/portal/website-builder/engine/theme.js';
+import { AVIO_SITE_THEME_PRESETS, applyAvioSiteThemePreset, createAvioThemeCssVariables, validateAvioSiteTheme } from '../src/portal/website-builder/engine/theme.js';
 import { AVIO_TEMPLATE_SCHEMA_VERSION, createAvioTemplateDocument, validateAvioTemplateDocument } from '../src/portal/website-builder/engine/templates.js';
 import { createEmptyAvioPageDocument, validateAvioPageDocument } from '../src/portal/website-builder/engine/document.js';
 
@@ -40,6 +40,14 @@ const styledPage = createEmptyAvioPageDocument('template_glass_style_test', () =
 styledPage.nodes[styledPage.rootNodeId].styles.base = { background: 'var(--avio-background-brandGradient)', backdropFilter: 'blur(18px)' };
 assert.equal(validateAvioPageDocument(styledPage).valid, true);
 
+for (const preset of AVIO_SITE_THEME_PRESETS) {
+  const applied = applyAvioSiteThemePreset(undefined, preset.id);
+  assert.equal(validateAvioSiteTheme(applied).valid, true, preset.name + ' theme preset must validate.');
+  assert.equal(applied.colors.primary, preset.theme.colors?.primary, preset.name + ' preset must apply its primary colour.');
+}
+
+const darkTheme = applyAvioSiteThemePreset(undefined, 'dark');
+assert.equal(darkTheme.colors.background, '#020617');
 const theme = createAvioThemeCssVariables();
 assert.equal(validateAvioSiteTheme({ backgrounds: { hero: 'linear-gradient(135deg, #172438, #2563eb)' }, effects: { blur: 'blur(18px)' } }).valid, true);
 assert.match(theme['--avio-background-brandGradient'], /^linear-gradient\(/);
