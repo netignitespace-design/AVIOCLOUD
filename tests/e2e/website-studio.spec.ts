@@ -1946,3 +1946,19 @@ test('labels the active website and page separately in the workspace header', as
   await expect(context).toContainText('SITE');
   await expect(context).toContainText('PAGE');
 });
+
+
+test('moves an element into a compatible container through the Inspector and supports undo', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
+
+  const moveInto = page.getByLabel('Move selected element into a container');
+  await expect(moveInto).toBeVisible();
+  await expect(moveInto.locator('option')).toHaveCount(2);
+  await moveInto.selectOption({ index: 1 });
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('button', { name: 'Redo' })).toBeEnabled();
+});
