@@ -426,3 +426,11 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - Added a Playwright test for toggling wireframe on/off; not executed yet.
 - Preview dpl_DLYKBvFww1P12GVh7x5rJdea1bhE reached READY for code head 5616b416f5933e6a14a014d06418afdef862f274; tsc --noEmit && vite build passed.
 - Preview route: https://aviocloud-q13wnrppq-netignitespace-designs-projects.vercel.app/portal/website/studio. SSO/authenticated browser acceptance remains pending.
+
+
+### WEB-09 hierarchy navigation follow-up — 29 December 2026
+
+- Added clickable canvas breadcrumbs from PageRoot through the selected nested element. Selecting a parent breadcrumb changes the editor selection and opens its inspector.
+- Added a Playwright regression case for breadcrumb navigation; not executed yet.
+- Preview dpl_7jhbu24CjCNC9pKRpARAqSBUdiwy reached READY for code head 0dfe31292a01c38bd1e1e39eac5e5face96ed1ab; tsc --noEmit && vite build passed. Preview route: https://aviocloud-p7dseb6xs-netignitespace-designs-projects.vercel.app/portal/website/studio.
+- Authenticated manual browser acceptance and automated browser tests remain outstanding.
