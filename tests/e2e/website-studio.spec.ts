@@ -1763,3 +1763,19 @@ test('curated icon library inserts editable icons with safe style controls', asy
   await expect(page.getByLabel('Icon size (px)')).toBeVisible();
   await expect(page.getByLabel('Icon colour')).toBeVisible();
 });
+
+
+test('wireframe mode exposes page structure without changing the document', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  const wireframeToggle = page.getByRole('button', { name: 'Wireframe' });
+  const canvasRenderer = page.locator('.avio-native-main [data-avio-renderer]');
+  await expect(wireframeToggle).toHaveAttribute('aria-pressed', 'false');
+  await wireframeToggle.click();
+  await expect(wireframeToggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(canvasRenderer).toHaveAttribute('data-avio-wireframe', 'true');
+  await wireframeToggle.click();
+  await expect(wireframeToggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(canvasRenderer).not.toHaveAttribute('data-avio-wireframe', 'true');
+});
