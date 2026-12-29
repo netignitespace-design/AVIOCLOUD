@@ -3935,3 +3935,30 @@ html.light .avio-native-section-template-grid > button {
   outline: 2px solid var(--avio-studio-accent, #3984ff);
   outline-offset: 2px;
 }
+
+
+.avio-native-assistant-action {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--avio-studio-border, rgba(148,163,184,.24));
+  border-radius: 12px;
+  background: rgba(59,130,246,.07);
+}
+.avio-native-assistant-action > div { display: grid; gap: 4px; }
+.avio-native-assistant-action strong { color: var(--avio-studio-text, #eaf2ff); font-size: 12px; }
+.avio-native-assistant-action small { color: var(--avio-studio-muted, #94a3b8); font-size: 10px; line-height: 1.5; }
+.avio-native-assistant-action button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--avio-studio-accent, #3984ff);
+  border-radius: 8px;
+  background: rgba(59,130,246,.16);
+  color: var(--avio-studio-text, #eaf2ff);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.avio-native-assistant-action button:hover { background: rgba(59,130,246,.24); }
