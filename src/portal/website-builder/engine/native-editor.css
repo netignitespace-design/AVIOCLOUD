@@ -263,6 +263,11 @@ html.light .avio-native-canvas-scroll {
   cursor: wait;
 }
 
+.avio-native-page-switcher select {
+  width: min(150px, 14vw);
+  min-width: 100px;
+}
+
 .avio-native-topbar-center {
   display: flex;
   align-items: center;
@@ -2563,6 +2568,12 @@ html.light .avio-native-canvas-scroll {
     min-width: 96px;
     max-width: 118px;
     padding-left: 6px;
+  }
+
+  .avio-native-page-switcher select {
+    width: 98px;
+    min-width: 88px;
+    max-width: 98px;
   }
 
   .avio-native-save-state {
