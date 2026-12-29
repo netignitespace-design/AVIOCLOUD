@@ -2288,7 +2288,7 @@ export function AvioNativeEditor({
                   <small>{selectedNode?.type === 'PageRoot' ? 'Sections and page content will be added to this page.' : 'Elements are inserted into this selection when possible, or alongside it.'}</small>
                   <button type="button" onClick={() => { setPanelOpen(false); setInspectorOpen(false); }}>Choose another area on the page</button>
                 </div>
-                <label className="avio-native-field avio-native-block-search"><span>Find anything</span><input value={blockSearch} onChange={(event) => setBlockSearch(event.target.value)} placeholder="Search sections, text, images, forms…" aria-label="Search blocks" /></label>
+                <label className="avio-native-field avio-native-block-search"><span>Find anything</span><input value={blockSearch} onChange={(event) => setBlockSearch(event.target.value)} placeholder="Search layout, text, images, forms…" aria-label="Search blocks" /></label>
                 <div className="avio-native-block-categories" role="group" aria-label="Block categories">
                   {([['all', 'All'], ['layout', 'Layout'], ['text', 'Text'], ['media', 'Media'], ['business', 'Business'], ['icons', 'Icons']] as const).map(([id, label]) => (
                     <button key={id} type="button" className={blockCategory === id ? 'is-active' : ''} aria-pressed={blockCategory === id} onClick={() => setBlockCategory(id)}>{label}</button>
