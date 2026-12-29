@@ -486,6 +486,10 @@ export function AvioNativeEditor({
   const [activeThemePreset, setActiveThemePreset] = React.useState<'custom' | 'balanced' | 'minimal' | 'bold' | 'dark' | 'warm'>('custom');
   const [customColorTokenName, setCustomColorTokenName] = React.useState('');
   const [customColorTokenValue, setCustomColorTokenValue] = React.useState('#2563eb');
+  const [customTypographyTokenName, setCustomTypographyTokenName] = React.useState('');
+  const [customTypographyTokenValue, setCustomTypographyTokenValue] = React.useState('Manrope, ui-sans-serif, system-ui, sans-serif');
+  const [customSpacingTokenName, setCustomSpacingTokenName] = React.useState('');
+  const [customSpacingTokenValue, setCustomSpacingTokenValue] = React.useState('32px');
   const [inlineEdit, setInlineEdit] = React.useState<{ nodeId: string; property: string; value: string } | null>(null);
   const [draggingComponentType, setDraggingComponentType] = React.useState<string | null>(null);
   const [assetLibrary, setAssetLibrary] = React.useState<AvioAsset[]>(assets);
@@ -1609,6 +1613,34 @@ export function AvioNativeEditor({
     }
     updateThemeToken('colors', key, customColorTokenValue);
     setCustomColorTokenName('');
+  };
+
+  const addCustomTypographyToken = () => {
+    const key = customTypographyTokenName.trim().toLowerCase().replace(/\\s+/g, '-');
+    if (!/^[a-z][a-z0-9-]{0,39}$/.test(key)) {
+      setSaveError('Use a typography token name starting with a letter and containing only letters, numbers or hyphens.');
+      return;
+    }
+    if (Object.prototype.hasOwnProperty.call(theme.typography, key)) {
+      setSaveError('A typography token with that name already exists.');
+      return;
+    }
+    updateThemeToken('typography', key, customTypographyTokenValue);
+    setCustomTypographyTokenName('');
+  };
+
+  const addCustomSpacingToken = () => {
+    const key = customSpacingTokenName.trim().toLowerCase().replace(/\\s+/g, '-');
+    if (!/^[a-z][a-z0-9-]{0,39}$/.test(key)) {
+      setSaveError('Use a spacing token name starting with a letter and containing only letters, numbers or hyphens.');
+      return;
+    }
+    if (Object.prototype.hasOwnProperty.call(theme.spacing, key)) {
+      setSaveError('A spacing token with that name already exists.');
+      return;
+    }
+    updateThemeToken('spacing', key, customSpacingTokenValue);
+    setCustomSpacingTokenName('');
   };
 
   const applyThemePreset = (presetId: 'balanced' | 'minimal' | 'bold' | 'dark' | 'warm') => {
@@ -2855,11 +2887,25 @@ export function AvioNativeEditor({
                   </select></label>
                   <label className="avio-native-field"><span>Heading font stack</span><input value={theme.typography.heading ?? ''} onChange={(event) => updateThemeToken('typography', 'heading', event.target.value)} /></label>
                   <label className="avio-native-field"><span>Body font stack</span><input value={theme.typography.body ?? ''} onChange={(event) => updateThemeToken('typography', 'body', event.target.value)} /></label>
+                  {Object.entries(theme.typography).filter(([key]) => !['heading', 'body'].includes(key)).map(([key, value]) => <label className="avio-native-field" key={key}><span>{key.replace(/-/g, ' ').replace(/^./, (letter) => letter.toUpperCase())} font stack</span><input value={String(value)} onChange={(event) => updateThemeToken('typography', key, event.target.value)} /></label>)}
+                  <div className="avio-native-custom-token">
+                    <label className="avio-native-field"><span>New typography token name</span><input value={customTypographyTokenName} onChange={(event) => setCustomTypographyTokenName(event.target.value)} placeholder="display" maxLength={40} /></label>
+                    <label className="avio-native-field"><span>Font stack</span><input value={customTypographyTokenValue} onChange={(event) => setCustomTypographyTokenValue(event.target.value)} placeholder="Font name, sans-serif" /></label>
+                    <button type="button" onClick={addCustomTypographyToken} disabled={!customTypographyTokenName.trim()}>Add typography token</button>
+                    <small className="avio-native-field-help">Custom font stacks become available in the Inspector's site-typography selector.</small>
+                  </div>
                 </div>
                 <div className="avio-native-design-group">
                   <h3>Layout & spacing</h3>
                   <CssLengthControl label="Section spacing" value={String(theme.spacing.section ?? '')} onChange={(value) => updateThemeToken('spacing', 'section', value)} />
                   <CssLengthControl label="Default content width" value={String(theme.spacing.container ?? '')} onChange={(value) => updateThemeToken('spacing', 'container', value)} />
+                  {Object.entries(theme.spacing).filter(([key]) => !['section', 'content', 'container'].includes(key)).map(([key, value]) => <CssLengthControl key={key} label={key.replace(/-/g, ' ').replace(/^./, (letter) => letter.toUpperCase()) + ' spacing'} value={String(value)} onChange={(next) => updateThemeToken('spacing', key, next)} />)}
+                  <div className="avio-native-custom-token">
+                    <label className="avio-native-field"><span>New spacing token name</span><input value={customSpacingTokenName} onChange={(event) => setCustomSpacingTokenName(event.target.value)} placeholder="section-tight" maxLength={40} /></label>
+                    <CssLengthControl label="Spacing value" value={customSpacingTokenValue} onChange={setCustomSpacingTokenValue} />
+                    <button type="button" onClick={addCustomSpacingToken} disabled={!customSpacingTokenName.trim()}>Add spacing token</button>
+                    <small className="avio-native-field-help">Custom spacing tokens become available in spacing controls.</small>
+                  </div>
                   {Object.entries(theme.contentWidths ?? {}).map(([key, value]) => <CssLengthControl key={key} label={key[0].toUpperCase() + key.slice(1) + ' content width'} value={String(value)} onChange={(next) => updateThemeToken('contentWidths', key, next)} />)}
                 </div>
                 <div className="avio-native-design-group">
