@@ -1876,6 +1876,15 @@ test('adds a validated custom brand colour token for use in the Inspector', asyn
   await page.getByRole('textbox', { name: 'New spacing token name' }).fill('compact');
   await page.getByRole('button', { name: 'Add spacing token' }).click();
 
+  await page.getByLabel('New design token category').selectOption('radii');
+  await page.getByLabel('New design token name').fill('card-soft');
+  await page.getByLabel('New design token value').fill('18px');
+  await page.getByRole('button', { name: 'Add custom token' }).click();
+  await page.getByLabel('New design token category').selectOption('shadows');
+  await page.getByLabel('New design token name').fill('card-lift');
+  await page.getByLabel('New design token value').fill('0 8px 24px rgba(0,0,0,.12)');
+  await page.getByRole('button', { name: 'Add custom token' }).click();
+
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByRole('tab', { name: 'Style' }).click();
   const typographySelect = page.getByLabel('Use site typography');
@@ -1883,6 +1892,10 @@ test('adds a validated custom brand colour token for use in the Inspector', asyn
   await page.getByRole('tab', { name: 'Layout' }).click();
   const spacingSelect = page.getByLabel('Padding top site spacing token');
   await expect(spacingSelect.locator('option[value="compact"]')).toHaveText(/compact/);
+  const radiusSelect = page.getByLabel('Use site corner radius');
+  await expect(radiusSelect.locator('option[value="card-soft"]')).toHaveText(/Card soft/);
+  const shadowSelect = page.getByLabel('Use site shadow');
+  await expect(shadowSelect.locator('option[value="card-lift"]')).toHaveText(/Card lift/);
 });
 
 
