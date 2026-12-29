@@ -400,3 +400,5 @@ This iteration is not yet marked complete: its exact-head preview build and the 
 - Section spacing drag previews now preserve and restore the section's original inline CSS value and priority before committing or cancelling. This prevents a cancelled pointer gesture from stripping an existing inline spacing value and keeps preview styling separate from the saved document command.
 - E2E selectors now target the controls by their slider role and the bottom-spacing assertions retain a direct handle reference.
 - Exact-head CI and browser regression execution remain pending; no production change.
+
+- Slider values are now measured from the rendered section after mount, so assistive technology receives the actual responsive spacing value before the control receives focus; keyboard and pointer changes keep the announced value synchronised.
