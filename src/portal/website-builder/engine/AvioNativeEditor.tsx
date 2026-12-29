@@ -2248,7 +2248,7 @@ export function AvioNativeEditor({
             </button>
           )}
           <span className="avio-native-mark">A</span>
-          <div className="avio-native-brand-copy"><strong>AVIO Website Studio</strong><small>{siteName} / {globalPartEditingKind ? 'Editing global ' + globalPartEditingKind : pageTitle}</small></div>
+          <div className="avio-native-brand-copy"><strong>AVIO Website Studio</strong><small className="avio-native-context-label" aria-label={'Website: ' + siteName + '; Page: ' + (globalPartEditingKind ? 'Editing global ' + globalPartEditingKind : pageTitle)} title={siteName + ' / ' + (globalPartEditingKind ? 'Editing global ' + globalPartEditingKind : pageTitle)}><span className="avio-native-context-prefix">SITE</span><span className="avio-native-context-value">{siteName}</span><span className="avio-native-context-prefix">PAGE</span><span className="avio-native-context-value">{globalPartEditingKind ? 'Editing global ' + globalPartEditingKind : pageTitle}</span></small></div>
         </div>
         <div className="avio-native-topbar-center">
           <div className="avio-native-viewport-switch" role="group" aria-label="Device preview">
