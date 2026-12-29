@@ -39,6 +39,18 @@ const unsafeNameValidation = validateAvioSiteTheme(unsafeNameTheme);
 assert.equal(unsafeNameValidation.valid, false);
 assert.ok(unsafeNameValidation.issues.some((issue) => issue.includes('invalid design token name')));
 
+const collidingNamesTheme = {
+  ...DEFAULT_AVIO_SITE_THEME,
+  colors: {
+    ...DEFAULT_AVIO_SITE_THEME.colors,
+    accentHover: '#123456',
+    'accent-hover': '#654321',
+  },
+};
+const collisionValidation = validateAvioSiteTheme(collidingNamesTheme);
+assert.equal(collisionValidation.valid, false);
+assert.ok(collisionValidation.issues.some((issue) => issue.includes('duplicate CSS design token names')));
+
 const unsafeValueTheme = {
   ...DEFAULT_AVIO_SITE_THEME,
   colors: {
