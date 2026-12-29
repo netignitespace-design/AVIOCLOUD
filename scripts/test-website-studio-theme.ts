@@ -6,6 +6,10 @@ import {
 } from '../src/portal/website-builder/engine/theme';
 
 assert.equal(validateAvioSiteTheme(DEFAULT_AVIO_SITE_THEME).valid, true);
+const defaultVariables = createAvioThemeCssVariables(DEFAULT_AVIO_SITE_THEME);
+assert.equal(defaultVariables['--avio-background-brand-gradient'], DEFAULT_AVIO_SITE_THEME.backgrounds?.brandGradient);
+assert.equal(defaultVariables['--avio-background-dark-glass-surface'], DEFAULT_AVIO_SITE_THEME.backgrounds?.darkGlassSurface);
+assert.equal(defaultVariables['--avio-effect-glass-blur'], DEFAULT_AVIO_SITE_THEME.effects?.glassBlur);
 
 const customTheme = {
   ...DEFAULT_AVIO_SITE_THEME,
