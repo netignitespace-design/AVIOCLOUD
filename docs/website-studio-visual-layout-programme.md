@@ -370,3 +370,35 @@ The current iteration introduces the following workflow changes:
 7. Save, reload, undo/redo, multi-site isolation and responsive layouts remain intact.
 
 This iteration is not yet marked complete: its exact-head preview build and the amended browser regression suite must be checked before it is offered for owner review. Production remains unchanged until separately authorized.
+
+
+## Direct section spacing controls — 29 December 2026
+
+- Added canvas-native top and bottom spacing handles to editable Sections. Handles appear on hover, selection and keyboard focus, with touch-friendly hit targets and reduced-motion support.
+- Pointer dragging previews spacing locally and commits one document style command at release; keyboard arrows adjust in 4px increments.
+- Values are clamped to 0–480px and pointer movement accounts for canvas zoom. Changes target the active responsive breakpoint and use the existing undo/autosave path.
+- The controls are rendered only in interactive editor mode; published output remains free of editor-only controls.
+- Existing document schema and responsive style validation are retained; no database migration is required.
+- Regression coverage includes nested-container propagation, global header/footer editing, responsive save/reload, and undo/redo expectations.
+- Protected header/footer nodes in the composed page canvas do not expose spacing handles; handles become available inside the dedicated global-part editor.
+
+**Validation status:** Source-level renderer assertions and Playwright interaction coverage added. Exact-head preview build and execution of the browser suite remain release gates. No production deployment or database mutation.
+
+
+## Accessibility refinement — section spacing keyboard controls
+
+- Section spacing handles now expose slider semantics with an explicit vertical orientation, 0–480px range, and a pixel value announcement.
+- Keyboard adjustments support Arrow keys (4px), Shift+Arrow (16px), PageUp/PageDown (32px), Home (0px) and End (480px).
+- Focus initializes the announced value from the rendered section spacing; the control clears its transient value on blur.
+- Playwright coverage now checks the expanded keyboard interactions and accessible value metadata.
+
+**Validation status:** Added to the existing draft PR. Exact-head TypeScript/build and browser execution are pending. No production change.
+
+
+### Drag-preview safety refinement — 29 December 2026
+
+- Section spacing drag previews now preserve and restore the section's original inline CSS value and priority before committing or cancelling. This prevents a cancelled pointer gesture from stripping an existing inline spacing value and keeps preview styling separate from the saved document command.
+- E2E selectors now target the controls by their slider role and the bottom-spacing assertions retain a direct handle reference.
+- Exact-head CI and browser regression execution remain pending; no production change.
+
+- Slider values are now measured from the rendered section after mount, so assistive technology receives the actual responsive spacing value before the control receives focus; keyboard and pointer changes keep the announced value synchronised.

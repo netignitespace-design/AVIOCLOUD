@@ -415,6 +415,8 @@ export function AvioNativeEditor({
   const historyRef = React.useRef<AvioDocumentHistory | null>(null);
   if (!historyRef.current) historyRef.current = new AvioDocumentHistory(document);
   const [selectedId, setSelectedId] = React.useState<string | null>(document.rootNodeId);
+  const [editingMode, setEditingMode] = React.useState<'simple' | 'advanced'>('simple');
+  const [showGettingStarted, setShowGettingStarted] = React.useState(true);
   const initialCanvasIsEmpty = Object.values(document.nodes[document.rootNodeId]?.slots ?? {}).flat().length === 0;
   const [activePanel, setActivePanel] = React.useState<NativePanel>(initialCanvasIsEmpty ? 'templates' : 'add');
   const [panelOpen, setPanelOpen] = React.useState(false);
@@ -428,6 +430,7 @@ export function AvioNativeEditor({
   const [moreMenuOpen, setMoreMenuOpen] = React.useState(false);
   const [collapsedLayerIds, setCollapsedLayerIds] = React.useState<Set<string>>(() => new Set());
   const [blockSearch, setBlockSearch] = React.useState('');
+  const [blockCategory, setBlockCategory] = React.useState<'all' | 'layout' | 'text' | 'media' | 'business'>('all');
   const [savedSectionName, setSavedSectionName] = React.useState('');
   const [stylePresetName, setStylePresetName] = React.useState('');
   const [viewport, setViewport] = React.useState<NativeViewport>('desktop');
@@ -1556,6 +1559,19 @@ export function AvioNativeEditor({
     });
   };
 
+  const updateNodeStyle = (nodeId: string, property: AvioStyleProperty, value: string) => {
+    const target = document.nodes[nodeId];
+    if (!target || target.meta?.locked) return;
+    const styles = { ...(target.styles[activeBreakpoint] ?? {}) };
+    if (value === '') delete styles[property];
+    else styles[property] = value;
+    commit(
+      { type: 'set-styles', nodeId, breakpoint: activeBreakpoint, styles },
+      'Change ' + property,
+      nodeId + ':style:' + property,
+    );
+  };
+
   const updateStyleProperties = (updates: Partial<Record<AvioStyleProperty, string>>) => {
     if (!selectedNode || selectedNode.meta?.locked) return;
     const styles = { ...(selectedNode.styles[activeBreakpoint] ?? {}) };
@@ -1568,6 +1584,21 @@ export function AvioNativeEditor({
       'Update element layout and style',
       selectedNode.id + ':styles:group',
     );
+  };
+
+  const applyBalancedSpacing = () => {
+    if (!selectedNode || selectedNode.meta?.locked || !['Section', 'Container'].includes(selectedNode.type)) return;
+    const current = selectedNode.styles[activeBreakpoint] ?? {};
+    const balancedValue = (value: string | number | undefined) => {
+      const raw = typeof value === 'number' ? String(value) : value;
+      const match = raw?.trim().match(/^([0-9]+(?:\.[0-9]+)?)px$/);
+      const currentPixels = match ? Number(match[1]) : 0;
+      return Math.min(160, Math.max(48, currentPixels)) + 'px';
+    };
+    updateStyleProperties({
+      paddingTop: balancedValue(current.paddingTop),
+      paddingBottom: balancedValue(current.paddingBottom),
+    });
   };
 
   const updateStyle = (property: AvioStyleProperty, value: string) => {
@@ -1950,6 +1981,10 @@ export function AvioNativeEditor({
           </div>
         </div>
         <div className="avio-native-top-actions">
+          <div className="avio-native-mode-switch" role="group" aria-label="Editing mode">
+            <button type="button" className={editingMode === 'simple' ? 'is-active' : ''} aria-pressed={editingMode === 'simple'} onClick={() => { setEditingMode('simple'); if (['layers', 'site', 'accessibility', 'performance', 'history', 'settings'].includes(activePanel)) { setActivePanel('add'); setPanelOpen(true); } }}>Simple</button>
+            <button type="button" className={editingMode === 'advanced' ? 'is-active' : ''} aria-pressed={editingMode === 'advanced'} onClick={() => setEditingMode('advanced')}>Advanced</button>
+          </div>
           <ThemeToggle variant="portal" className="avio-native-theme-toggle" />
           <button type="button" className="avio-native-more-trigger" onClick={() => { setMoreMenuOpen((open) => !open); setPanelOpen(false); setInspectorOpen(false); }} aria-expanded={moreMenuOpen}>More</button>
           <button type="button" onClick={undo} disabled={!currentHistory.undoStack.length} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
@@ -1965,8 +2000,8 @@ export function AvioNativeEditor({
       {moreMenuOpen && (
         <div className="avio-native-more-menu" role="menu" aria-label="Website tools">
           {([
-            ['pages', 'Pages'], ['templates', 'Start & templates'], ['add', 'Content blocks'], ['layers', 'Layers'], ['site', 'Site parts'], ['assets', 'Media library'], ['design', 'Site design'], ['accessibility', 'Accessibility'], ['assistant', 'Design assistant'], ['performance', 'Performance'], ['history', 'Version history'], ['settings', 'Website settings'],
-          ] as const).map(([panel, label]) => <button key={panel} type="button" role="menuitem" onClick={() => { setActivePanel(panel); setPanelOpen(true); setDesktopPanelCollapsed(false); setMoreMenuOpen(false); }}>{label}</button>)}
+            ['pages', 'Pages'], ['templates', 'Start & templates'], ['add', 'Add anything'], ['layers', 'Layers'], ['site', 'Site parts'], ['assets', 'Media library'], ['design', 'Site design'], ['accessibility', 'Accessibility'], ['assistant', 'Design assistant'], ['performance', 'Performance'], ['history', 'Version history'], ['settings', 'Website settings'],
+          ] as const).filter(([panel]) => editingMode === 'advanced' || !['layers', 'site', 'accessibility', 'performance', 'history', 'settings'].includes(panel)).map(([panel, label]) => <button key={panel} type="button" role="menuitem" onClick={() => { setActivePanel(panel); setPanelOpen(true); setDesktopPanelCollapsed(false); setMoreMenuOpen(false); }}>{label}</button>)}
         </div>
       )}
       {recoveryCandidate && (
@@ -1983,6 +2018,17 @@ export function AvioNativeEditor({
         </div>
       )}
       {(saveError || externalError) && <div className="avio-native-error" role="alert">{saveError || externalError}</div>}
+      {showGettingStarted && (
+        <section className="avio-native-getting-started" aria-label="Website Studio quick start">
+          <div className="avio-native-getting-started-copy"><span>QUICK START</span><strong>Build your page one step at a time</strong><small>Choose a starting point, add content, then edit directly on the page. Your changes save to this website only.</small></div>
+          <div className="avio-native-getting-started-actions">
+            <button type="button" onClick={() => { setActivePanel('templates'); setPanelOpen(true); setDesktopPanelCollapsed(false); setInspectorOpen(false); }}>1. Choose a design</button>
+            <button type="button" onClick={() => { setActivePanel('add'); setPanelOpen(true); setDesktopPanelCollapsed(false); setInspectorOpen(false); }}>2. Add content</button>
+            <button type="button" onClick={() => { setActivePanel('pages'); setPanelOpen(true); setDesktopPanelCollapsed(false); setInspectorOpen(false); }}>3. Manage pages</button>
+          </div>
+          <button type="button" className="avio-native-getting-started-dismiss" onClick={() => setShowGettingStarted(false)} aria-label="Dismiss quick start">×</button>
+        </section>
+      )}
       <div className={`avio-native-workspace ${desktopPanelCollapsed ? 'is-left-collapsed' : ''}`}>
         {(panelOpen || inspectorOpen) && (
           <div
@@ -1996,7 +2042,7 @@ export function AvioNativeEditor({
             {([
               ['templates', <Sparkles size={17} strokeWidth={1.8} />, 'Start'],
               ['pages', <FileText size={17} strokeWidth={1.8} />, 'Pages'],
-              ['add', <Blocks size={17} strokeWidth={1.8} />, 'Blocks'],
+              ['add', <Blocks size={17} strokeWidth={1.8} />, 'Add'],
               ['layers', <Layers3 size={17} strokeWidth={1.8} />, 'Layers'],
               ['site', <PanelsTopLeft size={17} strokeWidth={1.8} />, 'Site parts'],
               ['assets', <Images size={17} strokeWidth={1.8} />, 'Media'],
@@ -2006,23 +2052,40 @@ export function AvioNativeEditor({
               ['performance', <Gauge size={17} strokeWidth={1.8} />, 'Performance'],
               ['history', <History size={17} strokeWidth={1.8} />, 'History'],
               ['settings', <Settings2 size={17} strokeWidth={1.8} />, 'Settings'],
-            ] as const).map(([id, icon, label]) => (
+            ] as const).filter(([id]) => editingMode === 'advanced' || !['layers', 'site', 'accessibility', 'performance', 'history', 'settings'].includes(id)).map(([id, icon, label]) => (
               <button key={id} type="button" className={activePanel === id && !desktopPanelCollapsed ? 'is-active' : ''} onClick={() => { setActivePanel(id); setPanelOpen(true); setDesktopPanelCollapsed(false); setInspectorOpen(false); }} aria-label={label} title={label} aria-current={activePanel === id ? 'page' : undefined} disabled={Boolean(globalPartEditingKind) && ['pages', 'history', 'site', 'templates', 'settings'].includes(id)}>
                 <span className="avio-native-rail-icon">{icon}</span><span className="avio-native-rail-label">{label}</span>
               </button>
             ))}
           </nav>
           <div className="avio-native-panel-content">
-            <div className="avio-native-panel-heading"><span>WORKSPACE</span><h2>{activePanel === 'site' ? 'Site parts' : activePanel === 'settings' ? 'Site settings' : activePanel === 'templates' ? 'Start here' : activePanel === 'add' ? 'Blocks' : activePanel === 'assets' ? 'Media' : activePanel === 'assistant' ? 'Design assistant' : activePanel[0].toUpperCase() + activePanel.slice(1)}</h2><button type="button" className="avio-native-panel-close" onClick={() => { setPanelOpen(false); setDesktopPanelCollapsed(true); }} aria-label="Close builder panel">×</button></div>
+            <div className="avio-native-panel-heading"><span>WORKSPACE</span><h2>{activePanel === 'site' ? 'Site parts' : activePanel === 'settings' ? 'Site settings' : activePanel === 'templates' ? 'Start here' : activePanel === 'add' ? 'Add anything' : activePanel === 'assets' ? 'Media' : activePanel === 'assistant' ? 'Design assistant' : activePanel[0].toUpperCase() + activePanel.slice(1)}</h2><button type="button" className="avio-native-panel-close" onClick={() => { setPanelOpen(false); setDesktopPanelCollapsed(true); }} aria-label="Close builder panel">×</button></div>
             {activePanel === 'add' && (
               <>
-                <p className="avio-native-panel-copy">Drag a block onto the canvas, or select a suitable area and click + to insert it.</p>
-                <label className="avio-native-field avio-native-block-search"><span>Find a block</span><input value={blockSearch} onChange={(event) => setBlockSearch(event.target.value)} placeholder="Search headings, buttons, images…" aria-label="Search blocks" /></label>
+                <p className="avio-native-panel-copy">Choose what you want to add. Click to insert it into the selected area, or drag it onto the page.</p>
+                <label className="avio-native-field avio-native-block-search"><span>Find anything</span><input value={blockSearch} onChange={(event) => setBlockSearch(event.target.value)} placeholder="Search sections, text, images, forms…" aria-label="Search blocks" /></label>
+                <div className="avio-native-block-categories" role="group" aria-label="Block categories">
+                  {([['all', 'All'], ['layout', 'Layout'], ['text', 'Text'], ['media', 'Media'], ['business', 'Business']] as const).map(([id, label]) => (
+                    <button key={id} type="button" className={blockCategory === id ? 'is-active' : ''} aria-pressed={blockCategory === id} onClick={() => setBlockCategory(id)}>{label}</button>
+                  ))}
+                </div>
                 <div className="avio-native-add-groups">
-                  <h3>Structure</h3>
-                  {['Section', 'Container', 'Row', 'Column', 'Stack', 'Grid', 'Flex', 'Spacer', 'Divider'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
-                  <h3>Content</h3>
-                  {['Heading', 'RichText', 'Button', 'CallToAction', 'Testimonial', 'Gallery', 'Accordion', 'PricingTable', 'ContactForm', 'Image', 'Progress', 'VideoEmbed', 'MapEmbed'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
+                  {(blockCategory === 'all' || blockCategory === 'layout') && <>
+                    <h3>Layout</h3>
+                    {['Section', 'Container', 'Row', 'Column', 'Stack', 'Grid', 'Flex', 'Spacer', 'Divider'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
+                  </>}
+                  {(blockCategory === 'all' || blockCategory === 'text') && <>
+                    <h3>Text & actions</h3>
+                    {['Heading', 'RichText', 'Button', 'Testimonial', 'Accordion', 'Progress'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
+                  </>}
+                  {(blockCategory === 'all' || blockCategory === 'media') && <>
+                    <h3>Media</h3>
+                    {['Image', 'Gallery', 'VideoEmbed', 'MapEmbed'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
+                  </>}
+                  {(blockCategory === 'all' || blockCategory === 'business') && <>
+                    <h3>Business</h3>
+                    {['CallToAction', 'PricingTable', 'ContactForm'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}
+                  </>}
                   {globalPartEditingKind && <><h3>Site</h3>{['NavigationLink'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={() => setDraggingComponentType(null)} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}</>}
                 </div>
               </>
@@ -2042,7 +2105,13 @@ export function AvioNativeEditor({
             )}
             {activePanel === 'assistant' && (
               <div className="avio-native-diagnostics-panel">
-                <p className="avio-native-panel-copy">Design suggestions are based on the current page structure. They are optional; nothing changes unless you choose to edit the page.</p>
+                <p className="avio-native-panel-copy">Review suggestions, then choose a specific improvement. Changes are limited to the selected element and remain undoable.</p>
+                {selectedNode && ['Section', 'Container'].includes(selectedNode.type) && !selectedNode.meta?.locked && (
+                  <div className="avio-native-assistant-action">
+                    <div><strong>Balance spacing</strong><small>Set a comfortable minimum top and bottom padding on the selected area. Existing larger pixel values are preserved up to 160px.</small></div>
+                    <button type="button" onClick={applyBalancedSpacing}>Apply to selected area</button>
+                  </div>
+                )}
                 {designSuggestions.map((issue) => <article key={issue.id} className={`avio-native-diagnostic-card is-${issue.severity}`}><div><span>suggestion</span><strong>{issue.title}</strong></div><p>{issue.message}</p><button type="button" onClick={() => reviewDiagnostic(issue.nodeId)}>Review</button></article>)}
                 {designSuggestions.length === 0 && <div className="avio-native-coming-soon"><strong>No suggestions right now</strong><p>Your current page structure passes these basic design checks.</p></div>}
                 <small className="avio-native-diagnostics-footnote">This first version uses transparent, rule-based checks. It does not silently rewrite content or claim to be an AI design review.</small>
@@ -2515,7 +2584,7 @@ export function AvioNativeEditor({
         <main className="avio-native-main">
           <div className={`avio-native-canvas-scroll avio-native-canvas-scroll--${viewport}`}>
             <div className="avio-native-canvas-frame" style={{ width: viewportWidth, transform: `scale(${zoom})`, transformOrigin: 'top center' }}>
-              {globalPartEditingKind ? <AvioPageRenderer document={document} theme={theme} interactive selectedNodeId={selectedId} protectedNodeIds={[siteManifest.globalParts[globalPartEditingKind]?.rootId ?? '']} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onDeleteNode={removeNode} onDuplicateNode={duplicateNode} onMoveNodeBy={moveNodeBy} onResizeColumn={resizeColumnPair} onResizeGrid={resizeGridTracks} onInsertRowAt={openLayoutPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onRequestAdd={openAddPanelForNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} /> : <AvioSiteRenderer page={document} site={siteManifest} interactive selectedNodeId={selectedId} onSelectNode={(nodeId, globalKind) => { if (globalKind) { enterGlobalPartEdit(globalKind); return; } setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onDeleteNode={removeNode} onDuplicateNode={duplicateNode} onMoveNodeBy={moveNodeBy} onResizeColumn={resizeColumnPair} onResizeGrid={resizeGridTracks} onInsertSectionAt={openSectionPicker} onInsertRowAt={openLayoutPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onRequestAdd={openAddPanelForNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} />}
+              {globalPartEditingKind ? <AvioPageRenderer document={document} theme={theme} interactive selectedNodeId={selectedId} protectedNodeIds={[siteManifest.globalParts[globalPartEditingKind]?.rootId ?? '']} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onDeleteNode={removeNode} onDuplicateNode={duplicateNode} onMoveNodeBy={moveNodeBy} onResizeColumn={resizeColumnPair} onSpacingChange={(nodeId, property, value) => updateNodeStyle(nodeId, property, value)} onResizeGrid={resizeGridTracks} onInsertRowAt={openLayoutPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onRequestAdd={openAddPanelForNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} /> : <AvioSiteRenderer page={document} site={siteManifest} interactive selectedNodeId={selectedId} onSelectNode={(nodeId, globalKind) => { if (globalKind) { enterGlobalPartEdit(globalKind); return; } setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onDeleteNode={removeNode} onDuplicateNode={duplicateNode} onMoveNodeBy={moveNodeBy} onResizeColumn={resizeColumnPair} onResizeGrid={resizeGridTracks} onInsertSectionAt={openSectionPicker} onInsertRowAt={openLayoutPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onRequestAdd={openAddPanelForNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} />}
             </div>
           </div>
         </main>

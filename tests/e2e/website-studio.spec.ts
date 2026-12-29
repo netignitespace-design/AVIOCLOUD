@@ -1181,6 +1181,12 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   const headerSection = page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section').first();
   await expect(headerSection).toHaveCount(1);
   await headerSection.hover({ position: { x: 4, y: 4 } });
+  const headerSpacingHandle = page.getByRole('slider', { name: 'Section top spacing' }).first();
+  await expect(headerSpacingHandle).toBeVisible();
+  const headerSpacingBefore = await headerSection.evaluate((element) => getComputedStyle(element).paddingTop);
+  await headerSpacingHandle.focus();
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(() => headerSection.evaluate((element) => getComputedStyle(element).paddingTop)).not.toBe(headerSpacingBefore);
   await page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Delete element' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section')).toHaveCount(0);
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation__brand')).toHaveCount(0);
@@ -1198,6 +1204,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation-link').first()).toHaveText('Start');
   await page.getByRole('button', { name: 'Done editing header' }).click();
   await expect(page.getByText('Northstar Demo / Editing global header')).toBeVisible();
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section-spacing-handle')).toHaveCount(0);
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation-link').first()).toHaveAttribute('href', '/start');
 
   // Global site parts use the same nested layout tree and insertion commands as pages.
@@ -1237,6 +1244,14 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await openStudioTool(page, 'Content blocks');
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Section' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-section')).toHaveCount(1);
+  const footerSection = page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-section').first();
+  await footerSection.hover();
+  const footerSpacingHandle = page.getByRole('slider', { name: 'Section bottom spacing' }).first();
+  await expect(footerSpacingHandle).toBeVisible();
+  const footerSpacingBefore = await footerSection.evaluate((element) => getComputedStyle(element).paddingBottom);
+  await footerSpacingHandle.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(() => footerSection.evaluate((element) => getComputedStyle(element).paddingBottom)).not.toBe(footerSpacingBefore);
   await openStudioTool(page, 'Content blocks');
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer')).toContainText('Your heading');
@@ -1317,4 +1332,119 @@ test('builds a complete multi-page native website from a starter pack', async ({
   expect(createdPages.every((item) => item.draft_data && typeof item.draft_data === 'object' && 'schemaVersion' in item.draft_data)).toBeTruthy();
   expect(getSite().manifest.globalParts.header?.enabled).toBe(true);
   expect(getSite().manifest.globalParts.footer?.enabled).toBe(true);
+});
+
+test('section spacing handles support direct pointer and keyboard adjustments', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+  const section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
+  await expect(section).toBeVisible();
+  await section.hover();
+  const topHandle = page.getByRole('slider', { name: 'Section top spacing' }).first();
+  await expect(topHandle).toBeVisible();
+  const beforeDrag = await section.evaluate((element) => getComputedStyle(element).paddingTop);
+  await expect.poll(() => topHandle.getAttribute('aria-valuenow')).toBe(String(Number.parseFloat(beforeDrag)));
+  const bounds = await topHandle.boundingBox();
+  if (!bounds) throw new Error('Top spacing handle is missing its canvas position.');
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2 - 20, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => section.evaluate((element) => getComputedStyle(element).paddingTop)).not.toBe(beforeDrag);
+  const afterDrag = await section.evaluate((element) => getComputedStyle(element).paddingTop);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => section.evaluate((element) => getComputedStyle(element).paddingTop)).toBe(beforeDrag);
+  await page.getByRole('button', { name: 'Redo' }).click();
+  await expect.poll(() => section.evaluate((element) => getComputedStyle(element).paddingTop)).toBe(afterDrag);
+  await topHandle.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(() => section.evaluate((element) => getComputedStyle(element).paddingTop)).not.toBe(afterDrag);
+  const bottomHandle = page.getByRole('slider', { name: 'Section bottom spacing' }).first();
+  await bottomHandle.focus();
+  const beforeBottom = await section.evaluate((element) => getComputedStyle(element).paddingBottom);
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(() => section.evaluate((element) => getComputedStyle(element).paddingBottom)).not.toBe(beforeBottom);
+  const afterArrow = Number.parseFloat(await section.evaluate((element) => getComputedStyle(element).paddingBottom));
+  await page.keyboard.press('Shift+ArrowUp');
+  await expect.poll(() => section.evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingBottom))).toBe(afterArrow + 16);
+  await page.keyboard.press('PageUp');
+  await expect.poll(() => section.evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingBottom))).toBe(afterArrow + 48);
+  await page.keyboard.press('Home');
+  await expect.poll(() => section.evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingBottom))).toBe(0);
+  await page.keyboard.press('End');
+  await expect.poll(() => section.evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingBottom))).toBe(480);
+  await expect(bottomHandle).toHaveAttribute('aria-valuemax', '480');
+  await expect(bottomHandle).toHaveAttribute('aria-valuetext', '480 pixels');
+});
+
+test('section spacing saves and reloads the selected responsive breakpoint', async ({ page }) => {
+  const { requests } = await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+  let section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
+  await expect(section).toBeVisible();
+  const sectionId = await section.getAttribute('data-avio-node-id');
+  if (!sectionId) throw new Error('The section node ID is missing.');
+
+  await page.getByRole('button', { name: 'mobile' }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const initial = Number.parseFloat(await section.evaluate((element) => getComputedStyle(element).paddingTop));
+  const topHandle = page.getByRole('slider', { name: 'Section top spacing' }).first();
+  await topHandle.focus();
+  await page.keyboard.press('ArrowUp');
+  const expected = initial + 4;
+  await expect.poll(() => section.evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingTop))).toBe(expected);
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
+  const pageSaves = requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home);
+  const saved = pageSaves[pageSaves.length - 1];
+  expect(saved?.body?.data?.nodes?.[sectionId]?.styles?.mobile?.paddingTop).toBe(expected + 'px');
+
+  await page.reload();
+  section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
+  await expect(section).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole('button', { name: 'mobile' }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => section.evaluate((element) => getComputedStyle(element).paddingTop)).toBe(expected + 'px');
+});
+
+test('simple mode guides first-time editing and keeps advanced tools tucked away', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  const quickStart = page.getByRole('region', { name: 'Website Studio quick start' });
+  await expect(quickStart).toBeVisible();
+  await expect(quickStart.getByText('Build your page one step at a time')).toBeVisible();
+
+  await page.getByRole('button', { name: '2. Add content' }).click();
+  await expect(page.getByRole('heading', { name: 'Add anything' })).toBeVisible();
+  await page.getByRole('button', { name: 'Business' }).click();
+  await expect(page.getByRole('button', { name: /Contact form/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Heading/i })).toHaveCount(0);
+  await page.getByRole('button', { name: 'All' }).click();
+
+  await expect(page.getByRole('button', { name: 'Layers' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Advanced' }).click();
+  await expect(page.getByRole('button', { name: 'Layers' })).toBeVisible();
+  await page.getByRole('button', { name: 'More' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Accessibility' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Simple' }).click();
+  await expect(page.getByRole('button', { name: 'Layers' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Dismiss quick start' }).click();
+  await expect(quickStart).toHaveCount(0);
+});
+
+test('design assistant applies balanced spacing as one undoable edit', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+  const section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
+  await expect(section).toBeVisible();
+  await section.click({ position: { x: 20, y: 20 } });
+  await page.getByRole('button', { name: 'Design assistant' }).click();
+  const action = page.getByRole('button', { name: 'Apply to selected area' });
+  await expect(action).toBeVisible();
+  await action.click();
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
 });

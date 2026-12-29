@@ -3745,3 +3745,14 @@ These follow-up changes are source-only and are not yet approved for production.
 Acceptance must include selection without accidental drag, Edit text, Add element insertion into the intended compatible container, intentional movement with the grip, Layers-based movement, undo/redo, save/reload, responsive breakpoints and multi-site isolation. The user should review the preview before any separate production release decision.
 
 No production database, customer data, Vercel project setting, DNS/provider configuration, payment, customer email or secret was changed in this follow-up.
+
+
+## Website Studio follow-up — direct section spacing (29 December 2026)
+
+- Carried section spacing work forward on the current production baseline rather than merging stale PR #161.
+- Added top/bottom spacing handles to editable Sections, pointer drag previews, responsive breakpoint commits, keyboard adjustment, and touch-friendly styling.
+- Changes use the existing validated style model, command history and autosave path. Published output does not render editor handles.
+- Added static renderer assertions and Playwright pointer/keyboard coverage. Coverage also includes nested-container propagation, global header/footer editing, responsive save/reload, and undo/redo expectations. Protected global-part sections keep handles hidden in the composed page editor and expose them only in dedicated header/footer edit mode.
+- No database migration, production data mutation or production deployment.
+
+**Validation pending:** Exact-head Vercel preview build and available browser test execution. Keep this branch isolated until those checks and review are complete.

@@ -133,6 +133,63 @@ const privateAssetMarkup = renderToStaticMarkup(React.createElement(AvioPageRend
 assert.ok(privateAssetMarkup.includes('src="https://fresh.example/signed-image"'), 'The editor must render the freshly signed private asset URL.');
 assert.ok(!privateAssetMarkup.includes('expired.example'), 'An expired stored preview URL must never override a fresh private asset URL.');
 assert.ok(markup.includes('data-avio-node-id="button"'));
+
+const sectionSpacingDocument = {
+  ...document,
+  nodes: {
+    ...document.nodes,
+    section: {
+      ...section,
+      styles: { base: { paddingTop: '104px', paddingBottom: '56px' }, mobile: { paddingTop: '64px' } },
+    },
+  },
+};
+assert.equal(validateAvioPageDocument(sectionSpacingDocument).valid, true, 'Independent section top/bottom spacing must be accepted by the document validator.');
+const sectionSpacingMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, {
+  document: sectionSpacingDocument,
+  interactive: true,
+  onSpacingChange: () => undefined,
+}));
+assert.ok(sectionSpacingMarkup.includes('padding-top:104px'), 'Section top spacing must render from its document style.');
+assert.ok(sectionSpacingMarkup.includes('padding-bottom:56px'), 'Section bottom spacing must render from its document style.');
+assert.ok(sectionSpacingMarkup.includes('padding-top:64px'), 'Mobile section spacing overrides must render at the mobile breakpoint.');
+assert.ok(sectionSpacingMarkup.includes('avio-native-section-spacing-handle--top'), 'Interactive sections must expose a top spacing handle.');
+assert.ok(sectionSpacingMarkup.includes('avio-native-section-spacing-handle--bottom'), 'Interactive sections must expose a bottom spacing handle.');
+
+const nestedSection = node('Section', 'nested-section');
+const nestedContainer = node('Container', 'nested-container');
+nestedContainer.slots.content = ['nested-section'];
+const nestedSpacingDocument = {
+  ...document,
+  nodes: {
+    ...document.nodes,
+    section: {
+      ...section,
+      slots: { ...section.slots, content: [...section.slots.content, 'nested-container'] },
+    },
+    'nested-container': nestedContainer,
+    'nested-section': nestedSection,
+  },
+};
+assert.equal(validateAvioPageDocument(nestedSpacingDocument).valid, true, 'Nested section spacing coverage must use a valid, fully reachable document tree.');
+const nestedSpacingMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, {
+  document: nestedSpacingDocument,
+  interactive: true,
+  onSpacingChange: () => undefined,
+}));
+assert.ok(nestedSpacingMarkup.includes('avio-native-section-spacing-handle--top'), 'Spacing handles must propagate through nested containers to nested sections.');
+
+const publishedSectionSpacingMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, { document: sectionSpacingDocument }));
+assert.ok(!publishedSectionSpacingMarkup.includes('avio-native-section-spacing-handle'), 'Published output must not expose editor spacing handles.');
+const protectedSectionSpacingMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, {
+  document: sectionSpacingDocument,
+  interactive: true,
+  protectedNodeIds: ['section'],
+  onSpacingChange: () => undefined,
+}));
+assert.ok(!protectedSectionSpacingMarkup.includes('avio-native-section-spacing-handle'), 'Protected global-part sections must not expose spacing handles in the composed page editor.');
+
+
 const ctaNode = node('CallToAction', 'cta', { title: 'Make the next move', description: 'A clear action helps visitors know what to do.', buttonLabel: 'Contact us', buttonUrl: '#contact' });
 const testimonialNode = node('Testimonial', 'testimonial', { quote: 'The process was clear and the result was excellent.', author: 'Alex Morgan', role: 'Founder', company: 'Example Co.' });
 const contentModuleDocument = {
