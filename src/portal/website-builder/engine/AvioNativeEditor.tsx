@@ -19,7 +19,8 @@ import { AVIO_SITE_THEME_PRESETS, applyAvioSiteThemePreset, mergeAvioSiteTheme, 
 import { applyAvioStylePreset, createAvioStylePreset, getAvioBuiltInStylePresets, readAvioStylePresets } from './stylePresets';
 import { analyzeAvioAccessibility, analyzeAvioDesign, analyzeAvioPerformance } from './diagnostics';
 import { cloneAvioSavedSection, createAvioSavedSection, createAvioSavedSectionPreviewDocument, readAvioSavedSections, type AvioSavedSection } from './reusableSections';
-import { AVIO_ICON_LIBRARY, AvioIconView } from './iconLibrary';
+import { AVIO_ICON_LIBRARY } from './iconLibrary';
+import { AvioIconView } from './IconView';
 import {
   buildAvioDraftStorageKey,
   evaluateAvioLocalDraftRecovery,
