@@ -4818,3 +4818,66 @@ html.light .avio-native-section-template-grid > button {
   outline: 2px solid var(--avio-studio-accent, #3984ff);
   outline-offset: 2px;
 }
+
+
+/* Breadcrumbs keep nested layout navigation close to the canvas controls. */
+.avio-native-breadcrumb {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: min(34vw, 420px);
+  overflow-x: auto;
+  padding: 2px 4px;
+  scrollbar-width: thin;
+  white-space: nowrap;
+}
+.avio-native-breadcrumb > button,
+.avio-native-breadcrumb > span.is-current {
+  flex: 0 0 auto;
+  max-width: 140px;
+  overflow: hidden;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--avio-studio-muted, #94a3b8);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.avio-native-breadcrumb > button {
+  cursor: pointer;
+}
+.avio-native-breadcrumb > button:hover {
+  background: var(--avio-studio-accent-soft, rgba(59, 130, 246, .12));
+  color: var(--avio-studio-accent-text, #60a5fa);
+}
+.avio-native-breadcrumb > button:focus-visible {
+  outline: 2px solid var(--avio-studio-accent, #3984ff);
+  outline-offset: 1px;
+}
+.avio-native-breadcrumb > span.is-current {
+  background: var(--avio-studio-panel, rgba(15, 23, 42, .55));
+  color: var(--avio-studio-text, #eaf2ff);
+}
+.avio-native-breadcrumb-separator {
+  flex: 0 0 auto;
+  color: var(--avio-studio-muted, #64748b);
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  .avio-native-breadcrumb {
+    max-width: 28vw;
+    gap: 2px;
+  }
+  .avio-native-breadcrumb > button,
+  .avio-native-breadcrumb > span.is-current {
+    max-width: 82px;
+    padding-inline: 4px;
+    font-size: 9px;
+  }
+}
