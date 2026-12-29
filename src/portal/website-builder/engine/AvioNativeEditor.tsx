@@ -1797,6 +1797,15 @@ export function AvioNativeEditor({
   };
 
   const selectedDescendants = selectedNode ? getDescendantIds(selectedNode.id) : new Set<string>();
+  const selectedSiblingContext = selectedNode && selectedNode.id !== document.rootNodeId
+    ? (() => {
+        const parent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(selectedNode.id)));
+        const slot = parent && Object.values(parent.slots).find((ids) => ids.includes(selectedNode.id));
+        const index = slot?.indexOf(selectedNode.id) ?? -1;
+        return { index, count: slot?.length ?? 0 };
+      })()
+    : { index: -1, count: 0 };
+
   const moveTargetOptions = selectedNode && selectedNode.id !== document.rootNodeId
     ? Object.values(document.nodes)
       .filter((candidate) => candidate.id !== selectedNode.id && !candidate.meta?.locked && !selectedDescendants.has(candidate.id) && !(globalPartEditingKind && candidate.id === document.rootNodeId))
@@ -2636,8 +2645,8 @@ export function AvioNativeEditor({
                 ))}
               </nav>
               <div className="avio-native-inspector-actions">
-                <button type="button" onClick={() => moveSelected(-1)} disabled={selectedNode.id === document.rootNodeId || selectedNodeIsProtectedGlobalRoot || selectedNode.meta?.locked} title="Move up (Alt+ArrowUp)">Move up</button>
-                <button type="button" onClick={() => moveSelected(1)} disabled={selectedNode.id === document.rootNodeId || selectedNodeIsProtectedGlobalRoot || selectedNode.meta?.locked} title="Move down (Alt+ArrowDown)">Move down</button>
+                <button type="button" onClick={() => moveSelected(-1)} disabled={selectedNode.id === document.rootNodeId || selectedNodeIsProtectedGlobalRoot || selectedNode.meta?.locked || selectedSiblingContext.index <= 0} title="Move up (Alt+ArrowUp)" aria-label="Move selected element up">Move up</button>
+                <button type="button" onClick={() => moveSelected(1)} disabled={selectedNode.id === document.rootNodeId || selectedNodeIsProtectedGlobalRoot || selectedNode.meta?.locked || selectedSiblingContext.index < 0 || selectedSiblingContext.index >= selectedSiblingContext.count - 1} title="Move down (Alt+ArrowDown)" aria-label="Move selected element down">Move down</button>
               </div>
               {moveTargetOptions.length > 0 && (
                 <label className="avio-native-field">
