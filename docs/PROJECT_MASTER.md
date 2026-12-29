@@ -3785,8 +3785,8 @@ No production database, customer data, Vercel project setting, DNS/provider conf
 
 - Live production Vercel deployment rechecked: `dpl_C3ZGr14kfCYHcFQ3cHPnC5B7rT2f`, READY, main commit `5199dc712b5a347705ef4f0f7dbe2730ab495e79`. Production aliases remain assigned. No production deployment was created by this work.
 - Live Supabase migration ledger rechecked read-only. Latest recorded migration is `20261223074641` (`restrict_project_deliverable_client_updates`). No database operation or migration was performed.
-- Full `test:website-studio` regression script passed in a preview build for code commit `7e0a1e7204a50c49e7daaa736f241514a3eaac91`. This includes the new template/theme contract test. The audit reported 18 sections, 10 headers, 10 footers, 7 page layouts and 5 complete website starters.
-- Standard production build command (`tsc --noEmit && vite build`) passed on final source head `6ad43ec89490a7f3265e543e28b97ac1788a5b6f`. Vercel preview `dpl_3bKJ2rZ94UtACKS7iFoGtX7GYi2c` is READY at https://aviocloud-h60nend3g-netignitespace-designs-projects.vercel.app.
+- Full `test:website-studio` regression script passed in a preview build for code commit `8b62ee8c796b8ed35c6a0ab9e1b9be3f65525615`. This includes the template/theme contract test, all five global design presets, built-in element style presets and persisted favourite/recent filters. The audit reported 18 sections, 10 headers, 10 footers, 7 page layouts and 5 complete website starters.
+- Standard production build command (`tsc --noEmit && vite build`) passed on final source head `f37f3c126c47d3034375936ea9dd744a21f9e917`. Vercel preview `dpl_CKghzE4EaLF96eGjnvApE5pgpd1k` is READY at https://aviocloud-frxfyq87o-netignitespace-designs-projects.vercel.app.
 - GitHub Actions minutes are exhausted until 1 January 2027. Playwright browser tests have not been executed for this head; the protected preview still requires an authenticated team member for manual browser acceptance.
 
 ### Remaining programme work
