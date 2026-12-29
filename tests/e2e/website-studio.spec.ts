@@ -1856,3 +1856,12 @@ test('adds a validated custom brand colour token for use in the Inspector', asyn
   const tokenSelect = page.locator('.avio-native-theme-token-control select').first();
   await expect(tokenSelect.locator('option[value="highlight-alt"]')).toHaveText(/Highlight alt/);
 });
+
+
+test('keeps the Layers workspace available in Simple mode', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+  await expect(page.getByRole('button', { name: 'Simple', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Layers', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Layers', exact: true })).toBeVisible();
+});
