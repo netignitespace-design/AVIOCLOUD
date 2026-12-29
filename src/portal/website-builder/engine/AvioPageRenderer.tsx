@@ -553,7 +553,7 @@ function SectionSpacingHandle({ nodeId, edge, onCommit }: {
     const section = event.currentTarget.closest<HTMLElement>('[data-avio-node-id]');
     if (!section) return;
     const current = readValue(section);
-    const increase = edge === 'top' ? event.key === 'ArrowUp' : event.key === 'ArrowDown';
+    const increase = event.key === 'ArrowUp';
     let next: number | null = null;
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
       const step = event.shiftKey ? 16 : 4;
