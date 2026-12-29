@@ -15,7 +15,7 @@ import { createAvioGlobalPartFromTemplate, createEmptyAvioSiteManifest, validate
 import { createEmptyAvioPageDocument, validateAvioPageDocument } from './document';
 import type { AvioAsset, AvioNode, AvioPageDocument, AvioResponsiveStyles, AvioSiteManifest, AvioSiteTheme, AvioStyleProperty, JsonValue } from './types';
 import { filterAvioAssets, isAvioAssetInUse, validateAvioAsset, validateAvioAssetFile } from './assets';
-import { validateAvioSiteTheme } from './theme';
+import { mergeAvioSiteTheme, validateAvioSiteTheme } from './theme';
 import { applyAvioStylePreset, createAvioStylePreset, readAvioStylePresets } from './stylePresets';
 import { analyzeAvioAccessibility, analyzeAvioDesign, analyzeAvioPerformance } from './diagnostics';
 import { cloneAvioSavedSection, createAvioSavedSection, readAvioSavedSections } from './reusableSections';
@@ -411,7 +411,7 @@ export function AvioNativeEditor({
   latestDocumentRef.current = document;
   const latestSiteManifestRef = React.useRef(siteManifest);
   latestSiteManifestRef.current = siteManifest;
-  const theme = siteManifest.theme;
+  const theme = mergeAvioSiteTheme(siteManifest.theme);
   const savedSections = React.useMemo(() => readAvioSavedSections(siteManifest.settings), [siteManifest.settings]);
   const stylePresets = React.useMemo(() => readAvioStylePresets(siteManifest.settings), [siteManifest.settings]);
   const historyRef = React.useRef<AvioDocumentHistory | null>(null);
