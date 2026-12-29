@@ -1159,9 +1159,65 @@ export function AvioPageRenderer({
   }, [theme, document.settings?.linkColor]);
   const nodeIndexes = React.useMemo(() => new Map(Object.keys(document.nodes).map((id, index) => [id, index])), [document.nodes]);
   const draggingNodeRef = React.useRef<string | null>(null);
+  const pointerNodeDragRef = React.useRef<{ nodeId: string; pointerId: number; startX: number; startY: number; active: boolean } | null>(null);
   const canvasRef = React.useRef<HTMLDivElement>(null);
   const [dropTarget, setDropTarget] = React.useState<{ nodeId: string; position: 'inside' | 'before' | 'after'; axis?: 'horizontal' | 'vertical' } | null>(null);
+  const [pointerDragActive, setPointerDragActive] = React.useState(false);
   const [toolbarTarget, setToolbarTarget] = React.useState<{ nodeId: string; top: number; left: number } | null>(null);
+
+  const getPointerDropTarget = (sourceId: string, clientX: number, clientY: number) => {
+    const targetElement = window.document.elementFromPoint(clientX, clientY)?.closest<HTMLElement>('[data-avio-node-id]');
+    const targetId = targetElement?.dataset.avioNodeId;
+    const sourceType = document.nodes[sourceId]?.type;
+    const targetNode = targetId ? document.nodes[targetId] : undefined;
+    if (!targetId || targetId === sourceId || !sourceType || !targetNode || !targetElement) return null;
+    const targetDefinition = getAvioComponent(targetNode.type);
+    const acceptsInside = targetDefinition && Object.values(targetDefinition.slots).some((slot) => slot.accepts.includes(sourceType));
+    const parentElement = targetElement.parentElement?.closest<HTMLElement>('[data-avio-node-id]');
+    const parentDisplay = parentElement ? window.getComputedStyle(parentElement) : undefined;
+    const axis: 'horizontal' | 'vertical' = parentDisplay?.display === 'grid'
+      || parentDisplay?.display === 'flex' && parentDisplay.flexDirection.startsWith('row')
+      ? 'horizontal'
+      : 'vertical';
+    const rect = targetElement.getBoundingClientRect();
+    const ratio = axis === 'horizontal'
+      ? (rect.width > 0 ? (clientX - rect.left) / rect.width : 0.5)
+      : (rect.height > 0 ? (clientY - rect.top) / rect.height : 0.5);
+    const position = acceptsInside && ratio > 0.2 && ratio < 0.8 ? 'inside' : ratio < 0.5 ? 'before' : 'after';
+    return { nodeId: targetId, position, axis };
+  };
+
+  const handleNodePointerDown = (event: React.PointerEvent<HTMLButtonElement>, nodeId: string, locked: boolean) => {
+    if (event.pointerType === 'mouse' || locked || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    pointerNodeDragRef.current = { nodeId, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, active: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const handleNodePointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = pointerNodeDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (!drag.active && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6) return;
+    drag.active = true;
+    setPointerDragActive(true);
+    setDropTarget(getPointerDropTarget(drag.nodeId, event.clientX, event.clientY));
+  };
+
+  const finishNodePointerDrag = (event: React.PointerEvent<HTMLButtonElement>, commitMove: boolean) => {
+    const drag = pointerNodeDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (commitMove && drag.active) {
+      const target = getPointerDropTarget(drag.nodeId, event.clientX, event.clientY);
+      if (target) onMoveNode?.(drag.nodeId, target.nodeId, target.position);
+    }
+    pointerNodeDragRef.current = null;
+    setPointerDragActive(false);
+    setDropTarget(null);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    event.preventDefault();
+    event.stopPropagation();
+  };
   const handleCanvasMouseMove = (event: React.MouseEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement | null;
     if (target?.closest('.avio-native-node-toolbar')) return;
@@ -1210,7 +1266,7 @@ export function AvioPageRenderer({
       <style>{`.avio-native-canvas--interactive [data-avio-node-id]{cursor:default;transition:outline-color 120ms ease;}.avio-native-canvas--interactive [data-avio-node-id]:hover:not(:has([data-avio-node-id]:hover)){outline:1px dashed rgba(34,119,255,.65);outline-offset:2px;}.avio-native-canvas--interactive [data-avio-inline-prop]{cursor:text;user-select:text;}avio-native-canvas--interactive [data-avio-drop-position=\"before\"]{box-shadow:inset 0 3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"after\"]{box-shadow:inset 0 -3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"inside\"]{outline:2px solid #2878ff!important;outline-offset:-2px;}.avio-native-canvas--interactive [data-avio-selected=\"true\"]{outline:2px solid #2878ff;outline-offset:2px;}.avio-native-inline-editor{box-sizing:border-box;width:100%;max-width:100%;min-height:2.5em;border:1px solid #2878ff!important;border-radius:4px;background:#fff;color:#172438;padding:8px;font:inherit;resize:vertical;outline:none;}.avio-native-page-root a:not(.avio-native-button){color:var(--avio-color-link,inherit);}.avio-native-page-root .avio-native-navigation a,.avio-native-page-root .avio-native-footer a{color:inherit;text-decoration:none;}@media (max-width:767px){.avio-native-grid:not([data-avio-mobile-grid=\"true\"]),.avio-native-grid-layout:not([data-avio-mobile-grid=\"true\"]){grid-template-columns:minmax(0,1fr)!important;}}\n@media(max-width:767px){.avio-native-row:not([data-avio-mobile-direction="custom"]){flex-direction:column!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column:not([data-avio-mobile-width="custom"]){flex:1 1 auto!important;width:100%!important;max-width:100%!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}.avio-native-row[data-avio-mobile-direction="custom"]>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}}\n@container avio-page (max-width:767px){.avio-native-grid:not([data-avio-mobile-grid="true"]),.avio-native-grid-layout:not([data-avio-mobile-grid="true"]){grid-template-columns:minmax(0,1fr)!important;}.avio-native-row:not([data-avio-mobile-direction="custom"]){flex-direction:column!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column:not([data-avio-mobile-width="custom"]){flex:1 1 auto!important;width:100%!important;max-width:100%!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}.avio-native-row[data-avio-mobile-direction="custom"]>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}}\n${responsiveStyles}`}</style>
       <div
         ref={canvasRef}
-        className={interactive ? 'avio-native-canvas avio-native-canvas--interactive' : 'avio-native-canvas'}
+        className={['avio-native-canvas', interactive ? 'avio-native-canvas--interactive' : '', pointerDragActive ? 'is-pointer-dragging' : ''].filter(Boolean).join(' ')}
         onMouseMove={interactive ? handleCanvasMouseMove : undefined}
         onMouseLeave={interactive ? () => setToolbarTarget(null) : undefined}
         onClick={interactive ? (event) => {
@@ -1343,6 +1399,10 @@ export function AvioPageRenderer({
                 draggable={!locked}
                 data-avio-drag-node-id={targetNode.id}
                 disabled={locked}
+                onPointerDown={(event) => handleNodePointerDown(event, targetNode.id, locked)}
+                onPointerMove={handleNodePointerMove}
+                onPointerUp={(event) => finishNodePointerDrag(event, true)}
+                onPointerCancel={(event) => finishNodePointerDrag(event, false)}
               ><GripVertical size={14} /></button>}
               {inlineProperty && typeof inlineValue === 'string' && <button
                 type="button"
