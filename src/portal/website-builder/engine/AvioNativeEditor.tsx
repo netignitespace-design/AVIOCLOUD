@@ -3477,6 +3477,17 @@ export function AvioNativeEditor({
                     {renderStyleField('Object fit', 'objectFit', 'cover or contain')}
                     {renderStyleField('Border sides', 'borderTop', '1px solid #e2e8f0')}
                   </details>
+                  <section className="avio-native-inspector-section avio-native-motion-controls">
+                    <h3>Entrance animation</h3>
+                    <label className="avio-native-field"><span>Motion preset</span><select value={selectedNode.meta?.motion ?? 'none'} onChange={(event) => commit({ type: 'set-meta', nodeId: selectedNode.id, patch: { motion: event.target.value as 'none' | 'fade-in' | 'fade-up' | 'slide-up' | 'scale-in' } }, 'Set entrance animation', selectedNode.id + ':meta:motion')} disabled={Boolean(selectedNode.meta?.locked)}>
+                      <option value="none">No animation</option>
+                      <option value="fade-in">Fade in</option>
+                      <option value="fade-up">Fade up</option>
+                      <option value="slide-up">Slide up</option>
+                      <option value="scale-in">Scale in</option>
+                    </select></label>
+                    <small className="avio-native-field-help">Runs when the page loads. Respects the visitor's reduced-motion setting.</small>
+                  </section>
                 </div>
               )}
               <label className="avio-native-lock"><input type="checkbox" checked={Boolean(selectedNode.meta?.locked)} onChange={(event) => commit({ type: 'set-meta', nodeId: selectedNode.id, patch: { locked: event.target.checked } }, 'Lock layer')} />Lock element</label>
