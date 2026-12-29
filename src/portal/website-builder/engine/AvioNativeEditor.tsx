@@ -1586,6 +1586,20 @@ export function AvioNativeEditor({
     );
   };
 
+  const applyBalancedSpacing = () => {
+    if (!selectedNode || selectedNode.meta?.locked || !['Section', 'Container'].includes(selectedNode.type)) return;
+    const current = selectedNode.styles[activeBreakpoint] ?? {};
+    const balancedValue = (value: string | undefined) => {
+      const match = value?.trim().match(/^([0-9]+(?:\.[0-9]+)?)px$/);
+      const currentPixels = match ? Number(match[1]) : 0;
+      return Math.min(160, Math.max(48, currentPixels)) + 'px';
+    };
+    updateStyleProperties({
+      paddingTop: balancedValue(current.paddingTop),
+      paddingBottom: balancedValue(current.paddingBottom),
+    });
+  };
+
   const updateStyle = (property: AvioStyleProperty, value: string) => {
     updateStyleProperties({ [property]: value });
   };
@@ -2090,7 +2104,13 @@ export function AvioNativeEditor({
             )}
             {activePanel === 'assistant' && (
               <div className="avio-native-diagnostics-panel">
-                <p className="avio-native-panel-copy">Design suggestions are based on the current page structure. They are optional; nothing changes unless you choose to edit the page.</p>
+                <p className="avio-native-panel-copy">Review suggestions, then choose a specific improvement. Changes are limited to the selected element and remain undoable.</p>
+                {selectedNode && ['Section', 'Container'].includes(selectedNode.type) && !selectedNode.meta?.locked && (
+                  <div className="avio-native-assistant-action">
+                    <div><strong>Balance spacing</strong><small>Set a comfortable minimum top and bottom padding on the selected area. Existing larger pixel values are preserved up to 160px.</small></div>
+                    <button type="button" onClick={applyBalancedSpacing}>Apply to selected area</button>
+                  </div>
+                )}
                 {designSuggestions.map((issue) => <article key={issue.id} className={`avio-native-diagnostic-card is-${issue.severity}`}><div><span>suggestion</span><strong>{issue.title}</strong></div><p>{issue.message}</p><button type="button" onClick={() => reviewDiagnostic(issue.nodeId)}>Review</button></article>)}
                 {designSuggestions.length === 0 && <div className="avio-native-coming-soon"><strong>No suggestions right now</strong><p>Your current page structure passes these basic design checks.</p></div>}
                 <small className="avio-native-diagnostics-footnote">This first version uses transparent, rule-based checks. It does not silently rewrite content or claim to be an AI design review.</small>
