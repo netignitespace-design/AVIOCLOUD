@@ -686,7 +686,7 @@ test('autosave queues a second save when an edit happens during an in-flight sav
   await editor.press('Enter');
 
   await expect.poll(pageSaveCount, { timeout: 10000 }).toBe(2);
-  await expect.poll(() => getPages().find((item) => item.id === ids.home)?.draft_data?.content?.[0]?.props?.title ?? '').not.toBe('');
+  await expect.poll(() => JSON.stringify(getPages().find((item) => item.id === ids.home)?.draft_data ?? {})).toContain('Second edit during save');
   await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
   expect(pageSaveCount()).toBe(2);
 });
