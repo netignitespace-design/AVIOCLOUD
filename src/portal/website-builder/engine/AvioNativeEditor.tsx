@@ -2255,11 +2255,12 @@ export function AvioNativeEditor({
       {(saveError || externalError) && <div className="avio-native-error" role="alert">{saveError || externalError}</div>}
       {showGettingStarted && (
         <section className="avio-native-getting-started" aria-label="Website Studio quick start">
-          <div className="avio-native-getting-started-copy"><span>QUICK START</span><strong>Build your page one step at a time</strong><small>Choose a starting point, add content, then edit directly on the page. Your changes save to this website only.</small></div>
+          <div className="avio-native-getting-started-copy"><span>QUICK START</span><strong>Build your page one step at a time</strong><small>Choose a starting point, add content, then edit directly on the page. Use Layers to move blocks without dragging. Your changes save to this website only.</small></div>
           <div className="avio-native-getting-started-actions">
             <button type="button" onClick={() => { setActivePanel('templates'); setPanelOpen(true); setDesktopPanelCollapsed(false); setInspectorOpen(false); }}>1. Choose a design</button>
             <button type="button" onClick={() => { setActivePanel('add'); setPanelOpen(true); setDesktopPanelCollapsed(false); setInspectorOpen(false); }}>2. Add content</button>
-            <button type="button" onClick={() => { setActivePanel('pages'); setPanelOpen(true); setDesktopPanelCollapsed(false); setInspectorOpen(false); }}>3. Manage pages</button>
+            <button type="button" onClick={() => { setActivePanel('layers'); setPanelOpen(true); setDesktopPanelCollapsed(false); setInspectorOpen(false); }}>3. Arrange layers</button>
+            <button type="button" onClick={() => { setActivePanel('pages'); setPanelOpen(true); setDesktopPanelCollapsed(false); setInspectorOpen(false); }}>4. Manage pages</button>
           </div>
           <button type="button" className="avio-native-getting-started-dismiss" onClick={() => setShowGettingStarted(false)} aria-label="Dismiss quick start">×</button>
         </section>
