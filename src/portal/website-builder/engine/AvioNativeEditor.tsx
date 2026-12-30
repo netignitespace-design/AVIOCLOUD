@@ -3415,6 +3415,22 @@ export function AvioNativeEditor({
                       columns={3}
                     />
                   )}
+                  {!['PageRoot', 'Section', 'Row', 'Stack', 'Grid', 'Flex'].includes(selectedNode.type) && (
+                    <div className="avio-native-inspector-section">
+                      <h3>Order in parent</h3>
+                      <small className="avio-native-field-help">Lower numbers appear first inside Flex or Grid layouts. This setting is saved separately for each device.</small>
+                      <NumericRangeControl
+                        label="Order"
+                        min={-10}
+                        max={10}
+                        value={Math.min(10, Math.max(-10, Number.parseInt(String(selectedStyle.order ?? '0'), 10) || 0))}
+                        onChange={(value) => updateStyle('order', String(value))}
+                      />
+                      {activeBreakpoint !== 'base' && (selectedNode.styles[activeBreakpoint]?.order !== undefined
+                        ? <button type="button" className="avio-native-reset-style" onClick={() => resetStyle('order')} aria-label="Reset Order to inherited">Reset</button>
+                        : <span className="avio-native-inherited-style">Inherited from {activeBreakpoint === 'mobile' && selectedNode.styles.tablet?.order !== undefined ? 'Tablet' : 'Desktop'}</span>)}
+                    </div>
+                  )}
                   {(selectedNode.type === 'Row' || selectedNode.type === 'Stack' || selectedNode.type === 'Flex' || ['Section', 'Container', 'Column'].includes(selectedNode.type) && selectedStyle.display === 'flex') && (
                     <>
                       <InspectorChoiceGroup
