@@ -1211,7 +1211,7 @@ export function AvioPageRenderer({
 
     // A node cannot be moved into or beside one of its own descendants.
     if (sourceId) {
-      const pending = [...Object.values(sourceNode.slots).flat()];
+      const pending = [...Object.values(sourceNode?.slots ?? {}).flat()];
       const visited = new Set<string>();
       while (pending.length) {
         const childId = pending.pop()!;
