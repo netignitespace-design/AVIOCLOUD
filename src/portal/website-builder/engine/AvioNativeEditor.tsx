@@ -2419,7 +2419,7 @@ export function AvioNativeEditor({
         <div id="avio-native-more-menu" className="avio-native-more-menu" role="menu" aria-label="Website tools">
           {([
             ['pages', 'Pages'], ['templates', 'Start & templates'], ['add', 'Add anything'], ['layers', 'Layers'], ['site', 'Site parts'], ['assets', 'Media library'], ['design', 'Site design'], ['accessibility', 'Accessibility'], ['assistant', 'Design assistant'], ['performance', 'Performance'], ['history', 'Version history'], ['settings', 'Website settings'],
-          ] as const).filter(([panel]) => editingMode === 'advanced' || !['layers', 'site', 'accessibility', 'performance', 'history', 'settings'].includes(panel)).map(([panel, label]) => <button key={panel} type="button" role="menuitem" onClick={() => { setActivePanel(panel); setPanelOpen(true); setDesktopPanelCollapsed(false); setMoreMenuOpen(false); }}>{label}</button>)}
+          ] as const).filter(([panel]) => editingMode === 'advanced' || !['site', 'accessibility', 'performance', 'history', 'settings'].includes(panel)).map(([panel, label]) => <button key={panel} type="button" role="menuitem" onClick={() => { setActivePanel(panel); setPanelOpen(true); setDesktopPanelCollapsed(false); setMoreMenuOpen(false); }}>{label}</button>)}
         </div>
       )}
       {recoveryCandidate && (
