@@ -67,6 +67,7 @@ Status: partially implemented; breakpoint inheritance, per-property reset, devic
 - Treat desktop, tablet and mobile as explicit editing contexts.
 - Show which values are inherited and which are overridden at each breakpoint.
 - Make visibility, order, spacing, typography, grid/flex and image focal point controls consistent, including an undoable per-device item-order value for Flex/Grid children.
+- Show the item-order control only when the selected element's parent is a Flex or Grid layout.
 - Show the number of explicit overrides for the selected element directly in the Desktop/Tablet/Mobile switcher and Inspector; allow all overrides for that device to be reset in one undoable command.
 - Provide accurate viewport previews without mutating saved content.
 Acceptance: breakpoint-specific changes persist, do not leak into other breakpoints and render consistently in preview and published HTML.
