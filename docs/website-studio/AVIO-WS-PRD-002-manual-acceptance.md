@@ -15,6 +15,7 @@ Use this checklist only against the latest approved preview deployment. Do not u
 - [ ] Add a section and at least two child elements.
 - [ ] Edit heading and rich text directly on the canvas.
 - [ ] Open Layers while still in Simple mode.
+- [ ] Confirm Layers is also available from the More menu while Simple mode is active.
 - [ ] Reorder sibling layers with the up/down controls and with the keyboard shortcuts.
 - [ ] Use the Inspector's Move into selector to move an element into a compatible container; confirm incompatible containers are not offered and undo restores the original structure.
 - [ ] When multiple containers share the same type/name, confirm Move into options show their hierarchy and sibling position so each destination can be identified.
