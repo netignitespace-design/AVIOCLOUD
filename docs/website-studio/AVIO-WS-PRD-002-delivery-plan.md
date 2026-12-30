@@ -52,6 +52,7 @@ Acceptance: users can find and complete the five common tasks—open a page, add
 Status: partially implemented; keyboard shortcuts and direct touch-friendly layer move controls are available, with 36px controls on coarse-pointer devices and undo/redo regression coverage. Canvas drop handling now uses one shared placement decision for preview and release, validates destination-slot compatibility, rejects locked destinations and locked ancestor containers, prevents descendant cycles, and treats the page root as an inside-only drop target. The TypeScript/Vite build passed on preview commit `ffee7469bace05e349e615f2c04795fabd13a439`; Playwright execution and manual canvas/responsive acceptance remain outstanding.
 - Make selection boundaries, insertion positions and drop targets explicit.
 - Support safe sibling reordering and nesting with clear compatibility feedback.
+- Use full, shortened hierarchy paths with sibling numbers in the Move into selector so repeated Section/Row/Column containers can be distinguished.
 - Use the same validated drop intent for drag-over preview and final drop so users never see a valid-looking target that the document engine will reject.
 - Improve touch and keyboard alternatives to HTML drag-and-drop.
 - Use touch-sized 36px collapse, visibility, lock and move targets on coarse-pointer devices.
