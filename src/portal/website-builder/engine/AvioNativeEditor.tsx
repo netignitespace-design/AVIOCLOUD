@@ -2114,10 +2114,22 @@ export function AvioNativeEditor({
     return false;
   }
   const selectedNodeEffectivelyLocked = Boolean(selectedNode && (selectedNode.meta?.locked || selectedNodeIsProtectedGlobalRoot || hasLockedAncestor(selectedNode.id)));
-  const selectedSiblingContext = selectedNode && selectedNode.id !== document.rootNodeId
+  const selectedParentNode = selectedNode && selectedNode.id !== document.rootNodeId
+    ? Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(selectedNode.id)))
+    : undefined;
+  const selectedParentStyle = selectedParentNode ? {
+    ...(selectedParentNode.styles.base ?? {}),
+    ...(activeBreakpoint === 'mobile' ? (selectedParentNode.styles.tablet ?? {}) : {}),
+    ...(activeBreakpoint !== 'base' ? (selectedParentNode.styles[activeBreakpoint] ?? {}) : {}),
+  } : {};
+  const selectedParentSupportsOrder = Boolean(selectedParentNode && (
+    ['Row', 'Stack', 'Flex', 'Grid'].includes(selectedParentNode.type)
+    || selectedParentStyle.display === 'flex'
+    || selectedParentStyle.display === 'grid'
+  ));
+  const selectedSiblingContext = selectedNode && selectedParentNode
     ? (() => {
-        const parent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(selectedNode.id)));
-        const slot = parent && Object.values(parent.slots).find((ids) => ids.includes(selectedNode.id));
+        const slot = Object.values(selectedParentNode.slots).find((ids) => ids.includes(selectedNode.id));
         const index = slot?.indexOf(selectedNode.id) ?? -1;
         return { index, count: slot?.length ?? 0 };
       })()
@@ -3415,7 +3427,7 @@ export function AvioNativeEditor({
                       columns={3}
                     />
                   )}
-                  {!['PageRoot', 'Section', 'Row', 'Stack', 'Grid', 'Flex'].includes(selectedNode.type) && (
+                  {selectedParentSupportsOrder && (
                     <div className="avio-native-inspector-section">
                       <h3>Order in parent</h3>
                       <small className="avio-native-field-help">Lower numbers appear first inside Flex or Grid layouts. This setting is saved separately for each device.</small>
