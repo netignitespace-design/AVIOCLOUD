@@ -2196,6 +2196,9 @@ export function AvioNativeEditor({
       </div>
     );
   };
+  const breakpointOverrideCount = (breakpoint: 'tablet' | 'mobile') => selectedNode
+    ? Object.keys(selectedNode.styles[breakpoint] ?? {}).length
+    : 0;
   const viewportWidth = viewport === 'desktop' ? 1280 : viewport === 'tablet' ? 768 : 390;
 
   const openPreview = () => {
@@ -2286,17 +2289,22 @@ export function AvioNativeEditor({
         </div>
         <div className="avio-native-topbar-center">
           <div className="avio-native-viewport-switch" role="group" aria-label="Device preview">
-            {(['desktop', 'tablet', 'mobile'] as const).map((item) => (
-              <button
-                key={item}
-                type="button"
-                className={viewport === item ? 'is-active' : ''}
-                aria-pressed={viewport === item}
-                onClick={() => { setViewport(item); setActiveBreakpoint(item === 'desktop' ? 'base' : item); }}
-              >
-                {item}
-              </button>
-            ))}
+            {(['desktop', 'tablet', 'mobile'] as const).map((item) => {
+              const overrideCount = item === 'desktop' ? 0 : breakpointOverrideCount(item);
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  className={viewport === item ? 'is-active' : ''}
+                  aria-pressed={viewport === item}
+                  title={overrideCount ? item + ' preview · ' + overrideCount + ' custom overrides' : item + ' preview'}
+                  onClick={() => { setViewport(item); setActiveBreakpoint(item === 'desktop' ? 'base' : item); }}
+                >
+                  {item}
+                  {overrideCount > 0 && <span className="avio-native-breakpoint-count" aria-hidden="true">{overrideCount}</span>}
+                </button>
+              );
+            })}
           </div>
           <nav className="avio-native-breadcrumb" aria-label="Element hierarchy">
             {selectedNodePath.map((node, index) => {
