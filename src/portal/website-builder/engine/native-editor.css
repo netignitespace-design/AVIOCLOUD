@@ -3818,6 +3818,23 @@ html.light .avio-native-section-template-grid > button {
   }
 }
 
+@media (pointer: coarse) {
+  .avio-native-column-resize {
+    width: 36px;
+    height: 56px;
+    right: -18px;
+  }
+  .avio-native-grid-resize {
+    width: 36px;
+    height: 56px;
+  }
+  .avio-native-section-spacing-handle {
+    min-height: 36px;
+    padding-inline: 12px;
+    font-size: 11px;
+  }
+}
+
 
 /* Horizontal layouts use left/right insertion indicators; vertical layouts use top/bottom. */
 .avio-native-canvas--interactive [data-avio-drop-axis="horizontal"][data-avio-drop-position="before"] {
