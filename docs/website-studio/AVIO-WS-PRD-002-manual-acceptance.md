@@ -20,6 +20,9 @@ Use this checklist only against the latest approved preview deployment. Do not u
 - [ ] Lock a layer and confirm it cannot be moved or edited until unlocked.
 - [ ] Undo and redo each move; confirm the exact order is restored.
 - [ ] Use the existing drag-and-drop path and confirm before/after/inside drop feedback matches the final placement.
+- [ ] Drag a content block toward an incompatible edge of a column; confirm no valid drop marker appears and the document does not change.
+- [ ] Drag a content block into the centre of a compatible column and confirm it is inserted.
+- [ ] Drag a section to the top and bottom edges of the page canvas; confirm both insert inside the page root.
 
 ## 3. Responsive editing
 - [ ] Switch between Desktop, Tablet and Mobile.
