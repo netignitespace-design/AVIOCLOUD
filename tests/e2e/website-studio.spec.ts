@@ -613,6 +613,21 @@ test('canvas text can be edited from the contextual toolbar and nodes drag only 
   await expect(page.getByRole('heading', { name: 'Edit directly from the canvas', exact: true })).toBeVisible();
 });
 
+test('selected canvas element keeps its contextual toolbar available when the pointer leaves the canvas', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+  const heading = page.getByRole('heading', { name: 'A better space for your business.', exact: true });
+  await expect(heading).toBeVisible();
+  await heading.click();
+
+  const toolbar = page.locator('.avio-native-node-toolbar');
+  await expect(toolbar).toBeVisible();
+  await expect(toolbar).toHaveAttribute('aria-label', 'Heading controls');
+  await page.locator('.avio-native-inspector').hover();
+  await expect(toolbar).toBeVisible();
+  await expect(toolbar.getByRole('button', { name: 'Edit element' })).toBeEnabled();
+});
+
 test('contextual add action opens Blocks with the canvas element as its insertion context', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio');
