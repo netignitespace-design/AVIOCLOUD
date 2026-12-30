@@ -44,6 +44,7 @@ Status: core workspace structure is in place; current website/page context is no
 - Consolidate Add, Layers, Pages and Library into predictable, collapsible navigation.
 - Keep Layers available in Simple mode because arranging and reordering content is a core everyday task, not an advanced-only feature.
 - Keep the Inspector contextual to the selected node, with Content, Design/Layout and Advanced progressively disclosed.
+- In the Add panel, show the selected element's full page-to-element hierarchy and explain whether new blocks will be inserted inside it or immediately after it.
 - Keep preview, responsive viewport, undo/redo, save status and publish actions in a stable top toolbar.
 - Support multiple websites without losing the current site's identity or dirty-state protection.
 Acceptance: users can find and complete the five common tasks—open a page, add a section, edit content, change layout, preview—without navigating unrelated admin areas.
