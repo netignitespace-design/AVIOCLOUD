@@ -294,6 +294,7 @@ function NodeTree({
   siblingIndex = -1,
   siblingCount = 0,
   depth = 0,
+  ancestorLocked = false,
 }: {
   nodeId: string;
   document: AvioPageDocument;
@@ -309,6 +310,7 @@ function NodeTree({
   siblingIndex?: number;
   siblingCount?: number;
   depth?: number;
+  ancestorLocked?: boolean;
 }) {
   const node = document.nodes[nodeId];
   if (!node) return null;
@@ -318,19 +320,7 @@ function NodeTree({
   const hasChildren = childIds.length > 0;
   const collapsed = collapsedIds.has(nodeId);
   const layerName = node.meta?.label || definition?.label || node.type;
-  const hasLockedAncestor = (candidateId: string) => {
-    let currentId = candidateId;
-    const visited = new Set<string>();
-    while (currentId !== document.rootNodeId && !visited.has(currentId)) {
-      visited.add(currentId);
-      const parent = Object.values(document.nodes).find((item) => Object.values(item.slots).some((ids) => ids.includes(currentId)));
-      if (!parent) return false;
-      if (parent.meta?.locked) return true;
-      currentId = parent.id;
-    }
-    return false;
-  };
-  const lockedAncestor = hasLockedAncestor(nodeId);
+  const lockedAncestor = ancestorLocked;
   const effectivelyLocked = Boolean(node.meta?.locked || lockedAncestor);
   const canMoveLayer = node.type !== 'PageRoot' && nodeId !== protectedNodeId && !effectivelyLocked && siblingCount > 1 && siblingIndex >= 0;
   const [dragOver, setDragOver] = React.useState(false);
@@ -341,7 +331,7 @@ function NodeTree({
     const sourceId = event.dataTransfer.getData('application/x-avio-node-id');
     if (!sourceId || sourceId === nodeId || effectivelyLocked || nodeId === protectedNodeId) return;
     const source = document.nodes[sourceId];
-    if (!source || source.meta?.locked || hasLockedAncestor(sourceId)) return;
+    if (!source || source.meta?.locked) return;
     const acceptsSource = Object.values(definition?.slots ?? {}).some((slot) => slot.accepts.includes(source.type));
     const rect = event.currentTarget.getBoundingClientRect();
     const relativeY = rect.height > 0 ? (event.clientY - rect.top) / rect.height : 0.5;
@@ -401,7 +391,7 @@ function NodeTree({
           </span>
         )}
       </div>
-      {!collapsed && childEntries.map(({ childId, index, count }) => <NodeTree key={childId} nodeId={childId} document={document} selectedId={selectedId} onSelect={onSelect} onToggleHidden={onToggleHidden} onToggleLocked={onToggleLocked} collapsedIds={collapsedIds} onToggleCollapsed={onToggleCollapsed} onMoveNode={onMoveNode} onMoveNodeBy={onMoveNodeBy} protectedNodeId={protectedNodeId} siblingIndex={index} siblingCount={count} depth={depth + 1} />)}
+      {!collapsed && childEntries.map(({ childId, index, count }) => <NodeTree key={childId} nodeId={childId} document={document} selectedId={selectedId} onSelect={onSelect} onToggleHidden={onToggleHidden} onToggleLocked={onToggleLocked} collapsedIds={collapsedIds} onToggleCollapsed={onToggleCollapsed} onMoveNode={onMoveNode} onMoveNodeBy={onMoveNodeBy} protectedNodeId={protectedNodeId} siblingIndex={index} siblingCount={count} depth={depth + 1} ancestorLocked={effectivelyLocked} />)}
     </div>
   );
 }
