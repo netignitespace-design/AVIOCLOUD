@@ -28,6 +28,7 @@ Use this checklist only against the latest approved preview deployment. Do not u
 ## 3. Responsive editing
 - [ ] Switch between Desktop, Tablet and Mobile.
 - [ ] Change a style on Tablet and a different value on Mobile.
+- [ ] Change a Flex/Grid child's order on Mobile; confirm Desktop and Tablet order remain unchanged and the mobile override count updates.
 - [ ] Confirm the Inspector reports explicit overrides and inherited values correctly.
 - [ ] Confirm the Desktop/Tablet/Mobile switcher shows the selected element's override count and removes the count when device overrides are reset.
 - [ ] Reset Mobile overrides and confirm the Tablet/Desktop value is inherited.
