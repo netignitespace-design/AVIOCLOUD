@@ -18,6 +18,7 @@ Use this checklist only against the latest approved preview deployment. Do not u
 - [ ] At a narrow/mobile viewport, use touch to tap the layer move controls and confirm the targets are easy to hit.
 - [ ] Confirm first/last sibling controls are disabled at their boundaries.
 - [ ] Lock a layer and confirm it cannot be moved or edited until unlocked.
+- [ ] Lock a container and confirm its descendants cannot be reordered or moved into/out of it until the container is unlocked.
 - [ ] Undo and redo each move; confirm the exact order is restored.
 - [ ] Use the existing drag-and-drop path and confirm before/after/inside drop feedback matches the final placement.
 - [ ] Drag a content block toward an incompatible edge of a column; confirm no valid drop marker appears and the document does not change.
