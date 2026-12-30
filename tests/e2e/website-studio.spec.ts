@@ -1132,6 +1132,31 @@ test('adds a content block by dragging it from Blocks onto a compatible canvas s
   await expect(page.locator('.avio-native-layer-row')).toHaveCount(initialLayerCount + 1);
 });
 
+test('canvas drag only previews compatible insertion positions', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+  await page.locator('.avio-native-canvas-scroll .avio-native-section').first().click();
+
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: /^Row/ }).click();
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: /^Column/ }).click();
+
+  const column = page.locator('.avio-native-canvas-scroll .avio-native-column').last();
+  const box = await column.boundingBox();
+  expect(box).not.toBeNull();
+  const headingBlock = page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).first();
+  const initialHeadingCount = await page.locator('.avio-native-canvas-scroll [data-avio-node-type="Heading"]').count();
+
+  await headingBlock.dragTo(column, {
+    targetPosition: { x: 2, y: Math.max(4, Math.floor((box?.height ?? 20) / 2)) },
+  });
+  await expect(page.locator('.avio-native-canvas-scroll [data-avio-node-type="Heading"]')).toHaveCount(initialHeadingCount);
+
+  await headingBlock.dragTo(column);
+  await expect(page.locator('.avio-native-canvas-scroll [data-avio-node-type="Heading"]')).toHaveCount(initialHeadingCount + 1);
+});
+
 test('reorders sections by dragging them in the collapsible Layers navigator', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
