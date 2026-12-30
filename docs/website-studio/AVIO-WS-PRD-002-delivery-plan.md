@@ -39,7 +39,7 @@ Status: implemented in PR #175; Vercel preview build passed. Playwright executio
 Acceptance: typecheck/build passes; autosave, exit-save and conflict Playwright scenarios pass; no repeated writes after idle. The latest successful build predates the newest custom typography/spacing and onboarding refinements.
 
 ### Phase 2 — Workspace information architecture
-Status: core workspace structure is in place; current website/page context is now explicitly labelled and Layers remains available in Simple mode.
+Status: core workspace structure is in place; current website/page context is now explicitly labelled and Layers remains available in Simple mode from both the main rail and More menu. The More menu also dismisses on Escape, editing-mode changes and tool selection.
 - Keep the canvas central and make the active website/page context unambiguous with separate SITE and PAGE labels in the top bar.
 - Consolidate Add, Layers, Pages and Library into predictable, collapsible navigation.
 - Keep Layers available in Simple mode because arranging and reordering content is a core everyday task, not an advanced-only feature.
