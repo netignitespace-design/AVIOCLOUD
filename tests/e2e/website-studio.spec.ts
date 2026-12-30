@@ -2083,6 +2083,7 @@ test('moves an element into a compatible container through the Inspector and sup
 
   const moveInto = page.getByLabel('Move selected element into a container');
   await expect(moveInto).toBeVisible();
+  await expect(page.getByRole('spinbutton', { name: 'Order' })).toHaveCount(0);
   expect(await moveInto.locator('option').count()).toBeGreaterThan(1);
   await moveInto.selectOption({ index: 1 });
   await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
