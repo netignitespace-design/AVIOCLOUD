@@ -1866,18 +1866,23 @@ test('resets all responsive overrides for the active device without changing inh
   await page.getByRole('button', { name: 'mobile' }).click();
   await fontSize.fill('24px');
 
+  const mobileDevice = page.getByRole('button', { name: 'mobile' });
   await expect(page.getByText('1 custom override on mobile.')).toBeVisible();
+  await expect(mobileDevice.locator('.avio-native-breakpoint-count')).toHaveText('1');
   await page.getByRole('button', { name: 'Reset device overrides' }).click();
 
   await expect(fontSize).toHaveValue('40px');
   await expect(page.getByText('0 custom overrides on mobile.')).toBeVisible();
+  await expect(mobileDevice.locator('.avio-native-breakpoint-count')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(fontSize).toHaveValue('24px');
   await expect(page.getByText('1 custom override on mobile.')).toBeVisible();
+  await expect(mobileDevice.locator('.avio-native-breakpoint-count')).toHaveText('1');
   await page.getByRole('button', { name: 'Redo' }).click();
   await expect(fontSize).toHaveValue('40px');
   await expect(page.getByText('0 custom overrides on mobile.')).toBeVisible();
+  await expect(mobileDevice.locator('.avio-native-breakpoint-count')).toHaveCount(0);
 });
 
 
