@@ -1691,6 +1691,10 @@ test('responsive visibility and image focal-point controls save per breakpoint',
   await expect(page.locator('.avio-native-image-figure figcaption')).toHaveText('A workspace designed for focus');
   await expect(image.locator('xpath=..')).toHaveAttribute('target', '_blank');
   await expect(image.locator('xpath=..')).toHaveAttribute('rel', 'noopener noreferrer');
+  await image.click();
+  const toolbar = page.locator('.avio-native-node-toolbar');
+  await expect(toolbar).toBeVisible();
+  await expect(toolbar).toHaveAttribute('aria-label', 'Image controls');
   await page.getByRole('tab', { name: 'Style' }).click();
   await expect(page.getByRole('group', { name: 'Image fit' })).toBeVisible();
   await page.getByRole('group', { name: 'Focal point' }).getByRole('button', { name: 'Top right' }).click();
@@ -1701,7 +1705,10 @@ test('responsive visibility and image focal-point controls save per breakpoint',
   await page.getByRole('tab', { name: 'Layout' }).click();
   await page.getByRole('group', { name: 'Visibility on this device' }).getByRole('button', { name: 'Hide' }).click();
   await expect.poll(() => image.evaluate((element) => getComputedStyle(element).display)).toBe('none');
+  await expect(toolbar).toBeHidden();
   await expect(page.getByRole('button', { name: 'mobile' }).locator('.avio-native-breakpoint-count')).toHaveText('1');
+  await page.getByRole('button', { name: 'desktop' }).click();
+  await expect(toolbar).toBeVisible();
 
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
