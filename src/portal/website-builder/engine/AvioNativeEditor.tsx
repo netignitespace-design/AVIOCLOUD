@@ -2090,6 +2090,19 @@ export function AvioNativeEditor({
   };
 
   const selectedDescendants = selectedNode ? getDescendantIds(selectedNode.id) : new Set<string>();
+  const hasLockedAncestor = (nodeId: string) => {
+    let currentId = nodeId;
+    const visited = new Set<string>();
+    while (currentId !== document.rootNodeId && !visited.has(currentId)) {
+      visited.add(currentId);
+      const parent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(currentId)));
+      if (!parent) return false;
+      if (parent.meta?.locked) return true;
+      currentId = parent.id;
+    }
+    return false;
+  };
+  const selectedNodeEffectivelyLocked = Boolean(selectedNode && (selectedNode.meta?.locked || selectedNodeIsProtectedGlobalRoot || hasLockedAncestor(selectedNode.id)));
   const selectedSiblingContext = selectedNode && selectedNode.id !== document.rootNodeId
     ? (() => {
         const parent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(selectedNode.id)));
@@ -2099,9 +2112,9 @@ export function AvioNativeEditor({
       })()
     : { index: -1, count: 0 };
 
-  const moveTargetOptions = selectedNode && selectedNode.id !== document.rootNodeId
+  const moveTargetOptions = selectedNode && selectedNode.id !== document.rootNodeId && !selectedNodeEffectivelyLocked
     ? Object.values(document.nodes)
-      .filter((candidate) => candidate.id !== selectedNode.id && !candidate.meta?.locked && !selectedDescendants.has(candidate.id) && !(globalPartEditingKind && candidate.id === document.rootNodeId))
+      .filter((candidate) => candidate.id !== selectedNode.id && !candidate.meta?.locked && !hasLockedAncestor(candidate.id) && !selectedDescendants.has(candidate.id) && !(globalPartEditingKind && candidate.id === document.rootNodeId))
       .flatMap((candidate) => {
         const definition = getAvioComponent(candidate.type);
         return definition ? Object.entries(definition.slots)
@@ -2114,10 +2127,14 @@ export function AvioNativeEditor({
     : [];
 
   const moveSelectedTo = (value: string) => {
-    if (!selectedNode || !value) return;
+    if (!selectedNode || selectedNodeEffectivelyLocked || !value) return;
     const [parentId, slot] = value.split('::');
     const parent = document.nodes[parentId];
-    if (!parent || (globalPartEditingKind && parent.id === document.rootNodeId) || !Object.prototype.hasOwnProperty.call(parent.slots, slot)) return;
+    const parentSlot = parent ? getAvioComponent(parent.type)?.slots[slot] : undefined;
+    if (!parent || parent.meta?.locked || hasLockedAncestor(parent.id)
+      || (globalPartEditingKind && parent.id === document.rootNodeId)
+      || !parentSlot?.accepts.includes(selectedNode.type)
+      || !Object.prototype.hasOwnProperty.call(parent.slots, slot)) return;
     const sourceParent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(selectedNode.id)));
     const sourceSlot = sourceParent && Object.entries(sourceParent.slots).find(([, ids]) => ids.includes(selectedNode.id))?.[0];
     const sameSlot = sourceParent?.id === parentId && sourceSlot === slot;
@@ -3175,7 +3192,7 @@ export function AvioNativeEditor({
               {moveTargetOptions.length > 0 && (
                 <label className="avio-native-field">
                   <span>Move into</span>
-                  <select aria-label="Move selected element into a container" defaultValue="" onChange={(event) => { moveSelectedTo(event.target.value); event.target.value = ''; }} disabled={selectedNode.meta?.locked}>
+                  <select aria-label="Move selected element into a container" defaultValue="" onChange={(event) => { moveSelectedTo(event.target.value); event.target.value = ''; }} disabled={selectedNodeEffectivelyLocked}>
                     <option value="">Choose a container…</option>
                     {moveTargetOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                   </select>
