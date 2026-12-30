@@ -2484,8 +2484,12 @@ export function AvioNativeEditor({
                 <p className="avio-native-panel-copy">Choose a ready-made section or add individual elements. New content is placed inside the selected area when supported.</p>
                 <div className="avio-native-add-context">
                   <span>Current selection</span>
-                  <strong>{selectedNode?.type === 'PageRoot' ? 'Page content' : selectedNode?.meta?.label || (selectedNode ? getAvioComponent(selectedNode.type)?.label : '') || 'No element selected'}</strong>
-                  <small>{selectedNode?.type === 'PageRoot' ? 'Sections and page content will be added to this page.' : 'Elements are inserted into this selection when possible, or alongside it.'}</small>
+                  <strong>{selectedNode?.type === 'PageRoot'
+                    ? 'Page content'
+                    : selectedNodePath.map((node) => node.type === 'PageRoot' ? 'Page' : node.meta?.label || getAvioComponent(node.type)?.label || node.type).join(' › ') || 'No element selected'}</strong>
+                  <small>{selectedNode?.type === 'PageRoot'
+                    ? 'Sections and page content will be added to this page.'
+                    : 'New blocks go inside this element when supported; otherwise they are placed immediately after it.'}</small>
                   <button type="button" onClick={() => { setPanelOpen(false); setInspectorOpen(false); }}>Choose another area on the page</button>
                 </div>
                 <label className="avio-native-field avio-native-block-search"><span>Find anything</span><input value={blockSearch} onChange={(event) => setBlockSearch(event.target.value)} placeholder="Search sections, text, images, forms…" aria-label="Search blocks" /></label>
