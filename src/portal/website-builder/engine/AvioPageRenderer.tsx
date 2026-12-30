@@ -1182,8 +1182,13 @@ export function AvioPageRenderer({
       setToolbarTarget(null);
       return;
     }
-    const canvasRect = canvas.getBoundingClientRect();
+    const elementStyle = window.getComputedStyle(element);
     const nodeRect = element.getBoundingClientRect();
+    if (elementStyle.display === 'none' || elementStyle.visibility === 'hidden' || nodeRect.width <= 0 || nodeRect.height <= 0) {
+      setToolbarTarget(null);
+      return;
+    }
+    const canvasRect = canvas.getBoundingClientRect();
     const scaleX = canvas.offsetWidth > 0 ? canvasRect.width / canvas.offsetWidth : 1;
     const scaleY = canvas.offsetHeight > 0 ? canvasRect.height / canvas.offsetHeight : 1;
     const left = Math.min(Math.max(4, (nodeRect.left - canvasRect.left) / (scaleX || 1)), Math.max(4, canvas.offsetWidth - 300));
@@ -1208,10 +1213,13 @@ export function AvioPageRenderer({
     if (canvas) observer?.observe(canvas);
     if (selectedElement) observer?.observe(selectedElement);
     window.addEventListener('resize', updatePosition);
+    // Capture scroll events from the editor's nested preview/viewport containers.
+    window.addEventListener('scroll', updatePosition, true);
     return () => {
       window.cancelAnimationFrame(frame);
       observer?.disconnect();
       window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
     };
   }, [interactive, selectedNodeId, positionToolbarForNode]);
   const handleCanvasMouseMove = (event: React.MouseEvent<HTMLDivElement>) => {
