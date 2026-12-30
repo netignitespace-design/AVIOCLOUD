@@ -1605,6 +1605,7 @@ test('section spacing saves and reloads the selected responsive breakpoint', asy
   await page.setViewportSize({ width: 390, height: 844 });
   const initial = Number.parseFloat(await section.evaluate((element) => getComputedStyle(element).paddingTop));
   const topHandle = page.getByRole('slider', { name: 'Section top spacing' }).first();
+  await expect(topHandle).toHaveAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown Shift+ArrowUp Shift+ArrowDown PageUp PageDown Home End');
   await topHandle.focus();
   await page.keyboard.press('ArrowUp');
   const expected = initial + 4;
