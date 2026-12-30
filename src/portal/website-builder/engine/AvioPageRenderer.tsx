@@ -1174,7 +1174,7 @@ export function AvioPageRenderer({
     const nodeRect = element.getBoundingClientRect();
     const scaleX = canvas.offsetWidth > 0 ? canvasRect.width / canvas.offsetWidth : 1;
     const scaleY = canvas.offsetHeight > 0 ? canvasRect.height / canvas.offsetHeight : 1;
-    const left = Math.min(Math.max(4, (nodeRect.left - canvasRect.left) / (scaleX || 1)), Math.max(4, canvas.offsetWidth - 176));
+    const left = Math.min(Math.max(4, (nodeRect.left - canvasRect.left) / (scaleX || 1)), Math.max(4, canvas.offsetWidth - 300));
     const preferredTop = (nodeRect.top - canvasRect.top) / (scaleY || 1) - 38;
     const belowTop = (nodeRect.bottom - canvasRect.top) / (scaleY || 1) + 8;
     const top = preferredTop >= 4 ? preferredTop : Math.min(Math.max(4, canvas.offsetHeight - 38), belowTop);
