@@ -646,8 +646,12 @@ test('selected contextual toolbar stays anchored while the editor scrolls', asyn
     if (!selected) return false;
     const toolbarRect = element.getBoundingClientRect();
     const selectedRect = selected.getBoundingClientRect();
-    const above = Math.abs(toolbarRect.top - selectedRect.top + 38) < 12;
-    const below = Math.abs(toolbarRect.top - selectedRect.bottom - 8) < 12;
+    const canvas = element.closest('.avio-native-canvas');
+    if (!canvas) return false;
+    const canvasRect = canvas.getBoundingClientRect();
+    const scaleY = canvas.offsetHeight > 0 ? canvasRect.height / canvas.offsetHeight : 1;
+    const above = Math.abs(toolbarRect.top - selectedRect.top + 38 * scaleY) < 12;
+    const below = Math.abs(toolbarRect.top - selectedRect.bottom - 8 * scaleY) < 12;
     return above || below;
   })).toBe(true);
   });
