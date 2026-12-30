@@ -1005,6 +1005,7 @@ export function AvioNativeEditor({
       if (event.key === 'Escape') {
         if (previewOpen) setPreviewOpen(false);
         else if (inlineEditRef.current) cancelInlineEdit();
+        else if (moreMenuOpen) setMoreMenuOpen(false);
         else if (panelOpen || inspectorOpen) {
           setPanelOpen(false);
           setInspectorOpen(false);
@@ -2398,12 +2399,12 @@ export function AvioNativeEditor({
         </div>
         <div className="avio-native-top-actions">
           <div className="avio-native-mode-switch" role="group" aria-label="Editing mode">
-            <button type="button" className={editingMode === 'simple' ? 'is-active' : ''} aria-pressed={editingMode === 'simple'} onClick={() => { setEditingMode('simple'); if (['site', 'accessibility', 'performance', 'history', 'settings'].includes(activePanel)) { setActivePanel('add'); setPanelOpen(true); } }}>Simple</button>
-            <button type="button" className={editingMode === 'advanced' ? 'is-active' : ''} aria-pressed={editingMode === 'advanced'} onClick={() => setEditingMode('advanced')}>Advanced</button>
+            <button type="button" className={editingMode === 'simple' ? 'is-active' : ''} aria-pressed={editingMode === 'simple'} onClick={() => { setEditingMode('simple'); setMoreMenuOpen(false); if (['site', 'accessibility', 'performance', 'history', 'settings'].includes(activePanel)) { setActivePanel('add'); setPanelOpen(true); } }}>Simple</button>
+            <button type="button" className={editingMode === 'advanced' ? 'is-active' : ''} aria-pressed={editingMode === 'advanced'} onClick={() => { setEditingMode('advanced'); setMoreMenuOpen(false); }}>Advanced</button>
           </div>
           <ThemeToggle variant="portal" className="avio-native-theme-toggle" />
           <button type="button" className={'avio-native-wireframe-toggle ' + (wireframeMode ? 'is-active' : '')} onClick={() => setWireframeMode((value) => !value)} aria-pressed={wireframeMode} title="Show page structure without visual styling"><Layers3 size={14} /><span>Wireframe</span></button>
-          <button type="button" className="avio-native-more-trigger" onClick={() => { setMoreMenuOpen((open) => !open); setPanelOpen(false); setInspectorOpen(false); }} aria-expanded={moreMenuOpen}>More</button>
+          <button type="button" className="avio-native-more-trigger" onClick={() => { setMoreMenuOpen((open) => !open); setPanelOpen(false); setInspectorOpen(false); }} aria-expanded={moreMenuOpen} aria-controls="avio-native-more-menu">More</button>
           <button type="button" onClick={undo} disabled={!currentHistory.undoStack.length} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
           <button type="button" onClick={redo} disabled={!currentHistory.redoStack.length} aria-label="Redo" title="Redo (Ctrl+Y)">↷</button>
           <button type="button" className="avio-native-inspector-toggle" onClick={() => { setInspectorOpen((open) => !open); setPanelOpen(false); }} aria-expanded={inspectorOpen} aria-label="Inspector">Inspector</button>
@@ -2415,7 +2416,7 @@ export function AvioNativeEditor({
         </div>
       </header>
       {moreMenuOpen && (
-        <div className="avio-native-more-menu" role="menu" aria-label="Website tools">
+        <div id="avio-native-more-menu" className="avio-native-more-menu" role="menu" aria-label="Website tools">
           {([
             ['pages', 'Pages'], ['templates', 'Start & templates'], ['add', 'Add anything'], ['layers', 'Layers'], ['site', 'Site parts'], ['assets', 'Media library'], ['design', 'Site design'], ['accessibility', 'Accessibility'], ['assistant', 'Design assistant'], ['performance', 'Performance'], ['history', 'Version history'], ['settings', 'Website settings'],
           ] as const).filter(([panel]) => editingMode === 'advanced' || !['layers', 'site', 'accessibility', 'performance', 'history', 'settings'].includes(panel)).map(([panel, label]) => <button key={panel} type="button" role="menuitem" onClick={() => { setActivePanel(panel); setPanelOpen(true); setDesktopPanelCollapsed(false); setMoreMenuOpen(false); }}>{label}</button>)}
@@ -2471,7 +2472,7 @@ export function AvioNativeEditor({
               ['history', <History size={17} strokeWidth={1.8} />, 'History'],
               ['settings', <Settings2 size={17} strokeWidth={1.8} />, 'Settings'],
             ] as const).filter(([id]) => editingMode === 'advanced' || !['site', 'accessibility', 'performance', 'history', 'settings'].includes(id)).map(([id, icon, label]) => (
-              <button key={id} type="button" className={activePanel === id && !desktopPanelCollapsed ? 'is-active' : ''} onClick={() => { setActivePanel(id); setPanelOpen(true); setDesktopPanelCollapsed(false); setInspectorOpen(false); }} aria-label={label} title={label} aria-current={activePanel === id ? 'page' : undefined} disabled={Boolean(globalPartEditingKind) && ['pages', 'history', 'site', 'templates', 'settings'].includes(id)}>
+              <button key={id} type="button" className={activePanel === id && !desktopPanelCollapsed ? 'is-active' : ''} onClick={() => { setActivePanel(id); setPanelOpen(true); setDesktopPanelCollapsed(false); setInspectorOpen(false); setMoreMenuOpen(false); }} aria-label={label} title={label} aria-current={activePanel === id ? 'page' : undefined} disabled={Boolean(globalPartEditingKind) && ['pages', 'history', 'site', 'templates', 'settings'].includes(id)}>
                 <span className="avio-native-rail-icon">{icon}</span><span className="avio-native-rail-label">{label}</span>
               </button>
             ))}
