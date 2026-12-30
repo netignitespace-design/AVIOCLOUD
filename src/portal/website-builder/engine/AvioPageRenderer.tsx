@@ -1188,8 +1188,19 @@ export function AvioPageRenderer({
       setToolbarTarget(null);
       return;
     }
-    const frame = window.requestAnimationFrame(() => positionToolbarForNode(selectedNodeId));
-    return () => window.cancelAnimationFrame(frame);
+    const updatePosition = () => positionToolbarForNode(selectedNodeId);
+    const frame = window.requestAnimationFrame(updatePosition);
+    const canvas = canvasRef.current;
+    const selectedElement = canvas?.querySelector<HTMLElement>(`[data-avio-node-id="${CSS.escape(selectedNodeId)}"]`);
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updatePosition) : null;
+    if (canvas) observer?.observe(canvas);
+    if (selectedElement) observer?.observe(selectedElement);
+    window.addEventListener('resize', updatePosition);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+      window.removeEventListener('resize', updatePosition);
+    };
   }, [interactive, selectedNodeId, positionToolbarForNode]);
   const handleCanvasMouseMove = (event: React.MouseEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement | null;
