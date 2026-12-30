@@ -947,7 +947,7 @@ export function AvioNativeEditor({
 
   const moveNodeBy = (nodeId: string, direction: -1 | 1) => {
     const target = document.nodes[nodeId];
-    if (!target || target.id === document.rootNodeId || target.meta?.locked
+    if (!target || target.id === document.rootNodeId || target.meta?.locked || hasLockedAncestor(nodeId)
       || (globalPartEditingKind && target.id === siteManifest.globalParts[globalPartEditingKind]?.rootId)) return;
     const parent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(nodeId)));
     const slot = parent && Object.entries(parent.slots).find(([, ids]) => ids.includes(nodeId))?.[0];
@@ -2062,7 +2062,9 @@ export function AvioNativeEditor({
     const source = document.nodes[sourceId];
     const target = document.nodes[targetId];
     const protectedGlobalRootId = globalPartEditingKind ? siteManifest.globalParts[globalPartEditingKind]?.rootId : undefined;
-    if (!source || !target || sourceId === targetId || sourceId === protectedGlobalRootId) return;
+    if (!source || !target || sourceId === targetId || sourceId === protectedGlobalRootId
+      || source.meta?.locked || target.meta?.locked && position === 'inside'
+      || hasLockedAncestor(sourceId) || hasLockedAncestor(targetId)) return;
     // The temporary PageRoot exists only to satisfy the page-document engine.
     // Never allow a global part's root to be moved outside that wrapper.
     if (globalPartEditingKind && targetId === document.rootNodeId) return;
@@ -2109,7 +2111,7 @@ export function AvioNativeEditor({
   };
 
   const selectedDescendants = selectedNode ? getDescendantIds(selectedNode.id) : new Set<string>();
-  const hasLockedAncestor = (nodeId: string) => {
+  function hasLockedAncestor(nodeId: string): boolean {
     let currentId = nodeId;
     const visited = new Set<string>();
     while (currentId !== document.rootNodeId && !visited.has(currentId)) {
@@ -2120,7 +2122,7 @@ export function AvioNativeEditor({
       currentId = parent.id;
     }
     return false;
-  };
+  }
   const selectedNodeEffectivelyLocked = Boolean(selectedNode && (selectedNode.meta?.locked || selectedNodeIsProtectedGlobalRoot || hasLockedAncestor(selectedNode.id)));
   const selectedSiblingContext = selectedNode && selectedNode.id !== document.rootNodeId
     ? (() => {
@@ -3205,8 +3207,8 @@ export function AvioNativeEditor({
                 ))}
               </nav>
               <div className="avio-native-inspector-actions">
-                <button type="button" onClick={() => moveSelected(-1)} disabled={selectedNode.id === document.rootNodeId || selectedNodeIsProtectedGlobalRoot || selectedNode.meta?.locked || selectedSiblingContext.index <= 0} title="Move up (Alt+ArrowUp)" aria-label="Move selected element up">Move up</button>
-                <button type="button" onClick={() => moveSelected(1)} disabled={selectedNode.id === document.rootNodeId || selectedNodeIsProtectedGlobalRoot || selectedNode.meta?.locked || selectedSiblingContext.index < 0 || selectedSiblingContext.index >= selectedSiblingContext.count - 1} title="Move down (Alt+ArrowDown)" aria-label="Move selected element down">Move down</button>
+                <button type="button" onClick={() => moveSelected(-1)} disabled={selectedNode.id === document.rootNodeId || selectedNodeEffectivelyLocked || selectedSiblingContext.index <= 0} title="Move up (Alt+ArrowUp)" aria-label="Move selected element up">Move up</button>
+                <button type="button" onClick={() => moveSelected(1)} disabled={selectedNode.id === document.rootNodeId || selectedNodeEffectivelyLocked || selectedSiblingContext.index < 0 || selectedSiblingContext.index >= selectedSiblingContext.count - 1} title="Move down (Alt+ArrowDown)" aria-label="Move selected element down">Move down</button>
               </div>
               {moveTargetOptions.length > 0 && (
                 <label className="avio-native-field">
