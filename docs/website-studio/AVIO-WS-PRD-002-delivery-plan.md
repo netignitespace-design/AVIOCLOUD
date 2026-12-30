@@ -49,7 +49,7 @@ Status: core workspace structure is in place; current website/page context is no
 Acceptance: users can find and complete the five common tasks—open a page, add a section, edit content, change layout, preview—without navigating unrelated admin areas.
 
 ### Phase 3 — Canvas and layout manipulation
-Status: partially implemented; keyboard shortcuts and direct touch-friendly layer move controls are available, with undo/redo regression coverage. Canvas drop handling now uses one shared placement decision for preview and release, validates destination-slot compatibility, rejects locked destinations and locked ancestor containers, prevents descendant cycles, and treats the page root as an inside-only drop target. The TypeScript/Vite build passed on preview commit `c3051310f6fe2d593e624c0fb24555a90bc4d784`; Playwright execution and manual canvas acceptance remain outstanding.
+Status: partially implemented; keyboard shortcuts and direct touch-friendly layer move controls are available, with undo/redo regression coverage. Canvas drop handling now uses one shared placement decision for preview and release, validates destination-slot compatibility, rejects locked destinations and locked ancestor containers, prevents descendant cycles, and treats the page root as an inside-only drop target. The TypeScript/Vite build passed on preview commit `94048adb6ca55a483caa0cdf0d3ff122b3275f72`; Playwright execution and manual canvas acceptance remain outstanding.
 - Make selection boundaries, insertion positions and drop targets explicit.
 - Support safe sibling reordering and nesting with clear compatibility feedback.
 - Use the same validated drop intent for drag-over preview and final drop so users never see a valid-looking target that the document engine will reject.
@@ -102,7 +102,7 @@ Status: partially implemented; quick-start teaches direct editing and non-drag l
 Acceptance: a first-time user can build and preview a multi-section page without needing technical support.
 
 ### Phase 8 — Release validation
-Status: partially unblocked. A fresh Vercel preview build now passes TypeScript and Vite at commit `c3051310f6fe2d593e624c0fb24555a90bc4d784`, and the preview route returns HTTP 200. GitHub Actions still fails before a runner starts (runner ID 0, no job steps or logs); Playwright has not executed against this head.
+Status: partially unblocked. A fresh Vercel preview build now passes TypeScript and Vite at commit `94048adb6ca55a483caa0cdf0d3ff122b3275f72`, and the preview route returns HTTP 200. GitHub Actions still fails before a runner starts (runner ID 0, no job steps or logs); Playwright has not executed against this head.
 - Run unit, contract, renderer, export, website-builder and Playwright suites.
 - Add targeted theme-token tests for valid custom colour/typography/spacing tokens, unsafe token names, normalized-name collisions and unsafe token values.
 - Expand CI pull-request triggers to stacked feature branches and include the theme-token regression script in the full test command.
