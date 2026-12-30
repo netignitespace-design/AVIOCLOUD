@@ -1228,7 +1228,7 @@ export function AvioPageRenderer({
     const parent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(targetId)));
     const targetSlot = parent && Object.entries(parent.slots).find(([, ids]) => ids.includes(targetId))?.[0];
     const parentDefinition = parent ? getAvioComponent(parent.type) : undefined;
-    const acceptsBeside = Boolean(parent && targetSlot && parentDefinition?.slots[targetSlot]?.accepts.includes(sourceType));
+    const acceptsBeside = Boolean(parent && targetSlot && !parent.meta?.locked && parentDefinition?.slots[targetSlot]?.accepts.includes(sourceType));
     if (!acceptsInside && !acceptsBeside) return null;
 
     const forcedInside = Boolean(protectedNodeIds?.includes(targetId));
