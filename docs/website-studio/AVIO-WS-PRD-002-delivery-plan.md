@@ -57,7 +57,7 @@ Status: partially implemented; keyboard shortcuts and direct touch-friendly laye
 - Use full, shortened hierarchy paths with sibling numbers in the Move into selector so repeated Section/Row/Column containers can be distinguished.
 - Use the same validated drop intent for drag-over preview and final drop so users never see a valid-looking target that the document engine will reject.
 - Improve touch and keyboard alternatives to HTML drag-and-drop.
-- Use touch-sized 36px collapse, visibility, lock and move targets on coarse-pointer devices.
+- Use touch-sized targets for collapse, visibility, lock, move and resize controls on coarse-pointer devices; keep column/grid/section resize handles at least 36px wide or tall where those controls are available.
 - Provide direct up/down controls in the layer tree so reordering does not depend on drag gestures.
 - Make column/grid resizing predictable and reversible.
 - Ensure every layout action is an undoable document command.
