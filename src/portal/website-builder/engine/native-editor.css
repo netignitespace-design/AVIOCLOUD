@@ -263,6 +263,20 @@ html.light .avio-native-canvas-scroll {
   color: var(--avio-studio-accent-text);
   box-shadow: inset 0 0 0 1px var(--avio-studio-accent-border);
 }
+.avio-native-breakpoint-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  margin-left: 5px;
+  padding-inline: 4px;
+  border-radius: 999px;
+  background: var(--avio-studio-accent-soft);
+  color: var(--avio-studio-accent-text);
+  font-size: 9px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
 
 .avio-native-zoom {
   display: inline-flex;
