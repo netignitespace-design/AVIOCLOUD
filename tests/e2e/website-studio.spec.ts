@@ -2021,6 +2021,25 @@ test('labels the active website and page separately in the workspace header', as
 });
 
 
+test('locked containers protect their descendants from move controls', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+  await openStudioTool(page, 'Layers');
+
+  const heroLayer = page.getByRole('button', { name: 'Select layer Hero Section' });
+  await expect(heroLayer).toBeVisible();
+  await page.getByRole('button', { name: 'Lock layer Hero Section' }).click();
+
+  const headingLayer = page.getByRole('button', { name: 'Select layer Heading' }).first();
+  await headingLayer.click();
+  await expect(page.getByRole('button', { name: 'Move selected element up' })).toBeDisabled();
+  await expect(page.getByLabel('Move selected element into a container')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Unlock layer Hero Section' }).click();
+  await headingLayer.click();
+  await expect(page.getByLabel('Move selected element into a container')).toBeVisible();
+});
+
 test('moves an element into a compatible container through the Inspector and supports undo', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
