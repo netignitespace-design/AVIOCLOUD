@@ -639,6 +639,16 @@ test('contextual toolbar follows element selection from Layers', async ({ page }
 
   await page.getByRole('button', { name: 'Select layer Heading' }).first().click();
   await expect(toolbar).toHaveAttribute('aria-label', 'Heading controls');
+
+  await page.getByRole('group', { name: 'Device preview' }).getByRole('button', { name: 'mobile' }).click();
+  await expect(toolbar).toBeVisible();
+  await expect.poll(() => toolbar.evaluate((element) => {
+    const canvas = element.closest('.avio-native-canvas');
+    if (!canvas) return false;
+    const toolbarRect = element.getBoundingClientRect();
+    const canvasRect = canvas.getBoundingClientRect();
+    return toolbarRect.left >= canvasRect.left - 1 && toolbarRect.right <= canvasRect.right + 1;
+  })).toBe(true);
 });
 
 test('contextual add action opens Blocks with the canvas element as its insertion context', async ({ page }) => {
