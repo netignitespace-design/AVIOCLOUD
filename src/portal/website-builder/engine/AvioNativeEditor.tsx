@@ -2110,14 +2110,14 @@ export function AvioNativeEditor({
 
   const selectedDescendants = selectedNode ? getDescendantIds(selectedNode.id) : new Set<string>();
   function hasLockedAncestor(nodeId: string): boolean {
-    let currentId = nodeId;
+    let parentId = nodeParentMap.get(nodeId);
     const visited = new Set<string>();
-    while (currentId !== document.rootNodeId && !visited.has(currentId)) {
-      visited.add(currentId);
-      const parent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(currentId)));
+    while (parentId && !visited.has(parentId)) {
+      visited.add(parentId);
+      const parent = document.nodes[parentId];
       if (!parent) return false;
       if (parent.meta?.locked) return true;
-      currentId = parent.id;
+      parentId = nodeParentMap.get(parentId);
     }
     return false;
   }
@@ -2142,6 +2142,26 @@ export function AvioNativeEditor({
       })()
     : { index: -1, count: 0 };
 
+  const getNodeContextLabel = (nodeId: string) => {
+    if (nodeId === document.rootNodeId) return 'Page';
+    const parts: string[] = [];
+    let currentId: string | undefined = nodeId;
+    const visited = new Set<string>();
+    while (currentId && currentId !== document.rootNodeId && !visited.has(currentId)) {
+      visited.add(currentId);
+      const current = document.nodes[currentId];
+      if (!current) break;
+      const parentId = nodeParentMap.get(currentId);
+      const parent = parentId ? document.nodes[parentId] : undefined;
+      const siblings = parent ? Object.values(parent.slots).find((ids) => ids.includes(currentId!)) : undefined;
+      const position = siblings && siblings.length > 1 ? ' ' + (siblings.indexOf(currentId) + 1) : '';
+      parts.unshift((current.meta?.label || getAvioComponent(current.type)?.label || current.type) + position);
+      currentId = parentId;
+    }
+    parts.unshift('Page');
+    return parts.slice(-3).join(' › ');
+  };
+
   const moveTargetOptions = selectedNode && selectedNode.id !== document.rootNodeId && !selectedNodeEffectivelyLocked
     ? Object.values(document.nodes)
       .filter((candidate) => candidate.id !== selectedNode.id && !candidate.meta?.locked && !hasLockedAncestor(candidate.id) && !selectedDescendants.has(candidate.id) && !(globalPartEditingKind && candidate.id === document.rootNodeId))
@@ -2151,7 +2171,7 @@ export function AvioNativeEditor({
           .filter(([, slot]) => slot.accepts.includes(selectedNode.type))
           .map(([slotName, slot]) => ({
             value: candidate.id + '::' + slotName,
-            label: (candidate.meta?.label || definition.label) + ' / ' + slot.label,
+            label: getNodeContextLabel(candidate.id) + ' / ' + slot.label,
           })) : [];
       })
     : [];
