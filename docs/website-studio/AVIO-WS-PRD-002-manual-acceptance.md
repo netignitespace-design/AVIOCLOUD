@@ -29,6 +29,8 @@ Use this checklist only against the latest approved preview deployment. Do not u
 - [ ] Lock a layer and confirm it cannot be moved or edited until unlocked.
 - [ ] Lock a container and confirm its descendants cannot be reordered or moved into/out of it until the container is unlocked.
 - [ ] Undo and redo each move; confirm the exact order is restored.
+- [ ] Select a Column or Grid element and confirm its resize handles appear without needing to hover over the layout.
+- [ ] Resize columns and grid tracks with pointer/touch and keyboard arrow keys; confirm undo restores the exact previous proportions.
 - [ ] Use the existing drag-and-drop path and confirm before/after/inside drop feedback matches the final placement.
 - [ ] Drag a content block toward an incompatible edge of a column; confirm no valid drop marker appears and the document does not change.
 - [ ] Drag a content block into the centre of a compatible column and confirm it is inserted.
