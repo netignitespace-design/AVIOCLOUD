@@ -1231,7 +1231,7 @@ export function AvioPageRenderer({
     const acceptsBeside = Boolean(parent && targetSlot && !parent.meta?.locked && parentDefinition?.slots[targetSlot]?.accepts.includes(sourceType));
     if (!acceptsInside && !acceptsBeside) return null;
 
-    const forcedInside = Boolean(protectedNodeIds?.includes(targetId));
+    const forcedInside = targetId === document.rootNodeId || Boolean(protectedNodeIds?.includes(targetId));
     const parentElement = element.parentElement?.closest<HTMLElement>('[data-avio-node-id]');
     const parentDisplay = parentElement ? window.getComputedStyle(parentElement) : undefined;
     const axis: 'horizontal' | 'vertical' = parentDisplay?.display === 'grid'
