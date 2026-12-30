@@ -1206,9 +1206,16 @@ export function AvioPageRenderer({
       return;
     }
     const updatePosition = () => positionToolbarForNode(selectedNodeId);
-    const frame = window.requestAnimationFrame(updatePosition);
     const canvas = canvasRef.current;
     const selectedElement = canvas?.querySelector<HTMLElement>(`[data-avio-node-id="${CSS.escape(selectedNodeId)}"]`);
+    if (selectedElement && selectedNodeId !== document.rootNodeId) {
+      const selectedStyle = window.getComputedStyle(selectedElement);
+      if (selectedStyle.display !== 'none' && selectedStyle.visibility !== 'hidden') {
+        // Selecting a layer should bring it into the visible canvas; already-visible canvas clicks do not move.
+        selectedElement.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+      }
+    }
+    const frame = window.requestAnimationFrame(updatePosition);
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updatePosition) : null;
     if (canvas) observer?.observe(canvas);
     if (selectedElement) observer?.observe(selectedElement);
