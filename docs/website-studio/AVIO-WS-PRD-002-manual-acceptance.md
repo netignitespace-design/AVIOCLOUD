@@ -17,6 +17,7 @@ Use this checklist only against the latest approved preview deployment. Do not u
 - [ ] Edit heading and rich text directly on the canvas.
 - [ ] Select an element on the canvas, move the pointer outside the canvas, and confirm its contextual toolbar remains available for the selected element.
 - [ ] Select a different element from Layers and confirm the contextual toolbar follows the new selection rather than the previous hover target.
+- [ ] Keep an element selected while switching Desktop, Tablet and Mobile previews; confirm its contextual toolbar stays aligned and inside the canvas.
 - [ ] Open Layers while still in Simple mode.
 - [ ] Confirm Layers is also available from the More menu while Simple mode is active.
 - [ ] Reorder sibling layers with the up/down controls and with the keyboard shortcuts.
