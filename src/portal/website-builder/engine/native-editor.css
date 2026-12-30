@@ -3402,6 +3402,7 @@ html.light .avio-native-section-template-grid > button {
 .avio-native-canvas--interactive { position: relative; }
 .avio-native-node-toolbar {
   position: absolute;
+  box-sizing: border-box;
   max-width: calc(100% - 8px);
   flex-wrap: wrap;
   z-index: 80;
