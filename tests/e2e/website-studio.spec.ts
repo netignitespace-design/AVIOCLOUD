@@ -2219,3 +2219,19 @@ test('moves an element into a compatible container through the Inspector and sup
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByRole('button', { name: 'Redo' })).toBeEnabled();
 });
+
+test('workspace drawer dismisses when the canvas backdrop is clicked', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+
+  await openStudioTool(page, 'Pages');
+  const drawer = page.locator('.avio-native-left-panel.is-open');
+  const backdrop = page.locator('.avio-native-drawer-backdrop');
+
+  await expect(drawer).toBeVisible();
+  await expect(backdrop).toBeVisible();
+  await backdrop.click({ position: { x: 600, y: 500 } });
+
+  await expect(drawer).toHaveCount(0);
+  await expect(backdrop).toHaveCount(0);
+});
