@@ -1201,6 +1201,20 @@ export function AvioPageRenderer({
       : { nodeId, top, left });
   }, [document.nodes, document.rootNodeId]);
   React.useEffect(() => {
+    if (!interactive || !selectedNodeId || selectedNodeId === document.rootNodeId) return;
+    const frame = window.requestAnimationFrame(() => {
+      const canvas = canvasRef.current;
+      const selectedElement = canvas?.querySelector<HTMLElement>(`[data-avio-node-id="${CSS.escape(selectedNodeId)}"]`);
+      if (!selectedElement) return;
+      const selectedStyle = window.getComputedStyle(selectedElement);
+      if (selectedStyle.display !== 'none' && selectedStyle.visibility !== 'hidden') {
+        // Only selection changes trigger auto-scroll; inspector edits must not pull the canvas away from the user.
+        selectedElement.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [interactive, selectedNodeId, document.rootNodeId]);
+  React.useEffect(() => {
     if (!interactive || !selectedNodeId) {
       setToolbarTarget(null);
       return;
@@ -1208,13 +1222,6 @@ export function AvioPageRenderer({
     const updatePosition = () => positionToolbarForNode(selectedNodeId);
     const canvas = canvasRef.current;
     const selectedElement = canvas?.querySelector<HTMLElement>(`[data-avio-node-id="${CSS.escape(selectedNodeId)}"]`);
-    if (selectedElement && selectedNodeId !== document.rootNodeId) {
-      const selectedStyle = window.getComputedStyle(selectedElement);
-      if (selectedStyle.display !== 'none' && selectedStyle.visibility !== 'hidden') {
-        // Selecting a layer should bring it into the visible canvas; already-visible canvas clicks do not move.
-        selectedElement.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
-      }
-    }
     const frame = window.requestAnimationFrame(updatePosition);
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updatePosition) : null;
     if (canvas) observer?.observe(canvas);
