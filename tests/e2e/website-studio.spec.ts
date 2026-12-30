@@ -656,6 +656,21 @@ test('selected contextual toolbar stays anchored while the editor scrolls', asyn
   })).toBe(true);
   });
 
+test('selecting a layer scrolls its element back into the canvas viewport', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+
+  const scrollContainer = page.locator('.avio-native-canvas-scroll');
+  await scrollContainer.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  const scrollBefore = await scrollContainer.evaluate((element) => element.scrollTop);
+  expect(scrollBefore).toBeGreaterThan(0);
+
+  await openStudioTool(page, 'Layers');
+  await page.getByRole('button', { name: 'Select layer Hero Section' }).click();
+  await expect.poll(() => scrollContainer.evaluate((element) => element.scrollTop)).toBeLessThan(scrollBefore);
+  await expect(page.locator('.avio-native-node-toolbar')).toHaveAttribute('aria-label', 'Hero Section controls');
+});
+
 test('contextual toolbar follows element selection from Layers', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio');
