@@ -3665,6 +3665,7 @@ html.light .avio-native-section-template-grid > button {
 }
 
 .avio-native-column:hover > .avio-native-column-resize,
+.avio-native-column[data-avio-selected="true"] > .avio-native-column-resize,
 .avio-native-column:focus-within > .avio-native-column-resize,
 .avio-native-column-resize:focus-visible,
 .avio-native-column-resize.is-dragging {
@@ -3788,8 +3789,10 @@ html.light .avio-native-section-template-grid > button {
 }
 
 .avio-native-grid:hover .avio-native-grid-resize,
+.avio-native-grid[data-avio-selected="true"] .avio-native-grid-resize,
 .avio-native-grid:focus-within .avio-native-grid-resize,
 .avio-native-grid-layout:hover .avio-native-grid-resize,
+.avio-native-grid-layout[data-avio-selected="true"] .avio-native-grid-resize,
 .avio-native-grid-layout:focus-within .avio-native-grid-resize,
 .avio-native-grid-resize:focus-visible {
   opacity: 1;
