@@ -1770,6 +1770,9 @@ test('selected empty columns offer direct content insertion and a full block bro
   await columnActions.getByRole('button', { name: 'Browse all content blocks' }).click();
   await expect(page.getByRole('heading', { name: 'Add anything' })).toBeVisible();
   await expect(page.getByLabel('Search blocks')).toBeVisible();
+  const insertionContext = page.locator('.avio-native-add-context');
+  await expect(insertionContext.locator('strong')).toContainText('Column');
+  await expect(insertionContext.locator('small')).toContainText('New blocks go inside this element when supported');
 });
 
 
