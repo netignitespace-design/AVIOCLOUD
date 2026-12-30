@@ -24,6 +24,7 @@ Use this checklist only against the latest approved preview deployment. Do not u
 - [ ] Use the Inspector's Move into selector to move an element into a compatible container; confirm incompatible containers are not offered and undo restores the original structure.
 - [ ] When multiple containers share the same type/name, confirm Move into options show their hierarchy and sibling position so each destination can be identified.
 - [ ] At a narrow/mobile viewport, use touch to tap the layer move controls and confirm the targets are easy to hit.
+- [ ] On a touch device at tablet width, confirm column, grid and section-spacing resize handles are large enough to drag accurately.
 - [ ] Confirm first/last sibling controls are disabled at their boundaries.
 - [ ] Lock a layer and confirm it cannot be moved or edited until unlocked.
 - [ ] Lock a container and confirm its descendants cannot be reordered or moved into/out of it until the container is unlocked.
