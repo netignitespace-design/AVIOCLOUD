@@ -1698,6 +1698,41 @@ test('row column layouts can be changed directly without losing their columns', 
 });
 
 
+test('supports independent flex and grid item order on each device', async ({ page }) => {
+  const { requests } = await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+
+  const section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
+  await section.click();
+  await page.getByRole('tab', { name: 'Content' }).click();
+  await page.getByRole('button', { name: /Add row and columns/ }).click();
+  await page.getByRole('button', { name: 'Two equal columns' }).click();
+
+  const row = page.locator('.avio-native-canvas-scroll .avio-native-row').last();
+  const firstColumn = row.locator('.avio-native-column').first();
+  await firstColumn.click();
+  await page.getByRole('tab', { name: 'Layout' }).click();
+  await page.getByRole('button', { name: 'mobile' }).click();
+
+  const order = page.getByRole('spinbutton', { name: 'Order' });
+  await order.fill('2');
+  await expect(firstColumn).toHaveCSS('order', '2');
+  await expect(page.getByRole('button', { name: 'mobile' }).locator('.avio-native-breakpoint-count')).toHaveText('1');
+
+  await page.getByRole('button', { name: 'desktop' }).click();
+  await expect(firstColumn).toHaveCSS('order', '0');
+  await page.getByRole('button', { name: 'mobile' }).click();
+  await expect(firstColumn).toHaveCSS('order', '2');
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
+  const saved = requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home).at(-1);
+  const columnId = await firstColumn.getAttribute('data-avio-node-id');
+  expect(columnId).toBeTruthy();
+  expect(saved?.body?.data?.nodes?.[columnId!]?.styles?.mobile?.order).toBe('2');
+  expect(saved?.body?.data?.nodes?.[columnId!]?.styles?.base?.order).toBeUndefined();
+});
+
 test('selected empty columns offer direct content insertion and a full block browser', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio');
