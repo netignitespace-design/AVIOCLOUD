@@ -28,6 +28,7 @@ Use this checklist only against the latest approved preview deployment. Do not u
 - [ ] Switch between Desktop, Tablet and Mobile.
 - [ ] Change a style on Tablet and a different value on Mobile.
 - [ ] Confirm the Inspector reports explicit overrides and inherited values correctly.
+- [ ] Confirm the Desktop/Tablet/Mobile switcher shows the selected element's override count and removes the count when device overrides are reset.
 - [ ] Reset Mobile overrides and confirm the Tablet/Desktop value is inherited.
 - [ ] Undo and redo the reset; confirm both values and override counts return correctly.
 - [ ] Confirm the viewport preview does not mutate saved content just by switching devices.
