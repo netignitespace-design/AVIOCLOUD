@@ -18,6 +18,7 @@ Use this checklist only against the latest approved preview deployment. Do not u
 - [ ] Select an element on the canvas, move the pointer outside the canvas, and confirm its contextual toolbar remains available for the selected element.
 - [ ] Select a different element from Layers and confirm the contextual toolbar follows the new selection rather than the previous hover target.
 - [ ] Scroll the canvas away from an element, select it from Layers, and confirm the canvas brings that element back into view.
+- [ ] After selecting an element, change one of its Inspector settings and confirm the canvas does not unexpectedly jump back to it.
 - [ ] Keep an element selected while switching Desktop, Tablet and Mobile previews; confirm its contextual toolbar stays aligned and inside the canvas.
 - [ ] Scroll the editor and its nested preview containers while an element is selected; confirm the toolbar stays anchored to that element.
 - [ ] Select an element that becomes hidden at the active responsive breakpoint; confirm its toolbar is hidden until the element becomes visible again.
