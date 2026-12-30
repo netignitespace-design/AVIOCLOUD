@@ -1625,6 +1625,7 @@ test('responsive visibility and image focal-point controls save per breakpoint',
   await page.getByRole('tab', { name: 'Layout' }).click();
   await page.getByRole('group', { name: 'Visibility on this device' }).getByRole('button', { name: 'Hide' }).click();
   await expect.poll(() => image.evaluate((element) => getComputedStyle(element).display)).toBe('none');
+  await expect(page.getByRole('button', { name: 'mobile' }).locator('.avio-native-breakpoint-count')).toHaveText('1');
 
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
