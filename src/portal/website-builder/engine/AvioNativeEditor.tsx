@@ -2489,7 +2489,7 @@ export function AvioNativeEditor({
                     : selectedNodePath.map((node) => node.type === 'PageRoot' ? 'Page' : node.meta?.label || getAvioComponent(node.type)?.label || node.type).join(' › ') || 'No element selected'}</strong>
                   <small>{selectedNode?.type === 'PageRoot'
                     ? 'Sections and page content will be added to this page.'
-                    : 'New blocks go inside this element when supported; otherwise they are placed immediately after it.'}</small>
+                    : 'New blocks go inside this element when supported; otherwise they are placed in a compatible parent or page area.'}</small>
                   <button type="button" onClick={() => { setPanelOpen(false); setInspectorOpen(false); }}>Choose another area on the page</button>
                 </div>
                 <label className="avio-native-field avio-native-block-search"><span>Find anything</span><input value={blockSearch} onChange={(event) => setBlockSearch(event.target.value)} placeholder="Search sections, text, images, forms…" aria-label="Search blocks" /></label>
