@@ -1162,7 +1162,7 @@ export function AvioPageRenderer({
   const canvasRef = React.useRef<HTMLDivElement>(null);
   const [dropTarget, setDropTarget] = React.useState<{ nodeId: string; position: 'inside' | 'before' | 'after'; axis?: 'horizontal' | 'vertical' } | null>(null);
   const [toolbarTarget, setToolbarTarget] = React.useState<{ nodeId: string; top: number; left: number } | null>(null);
-  const positionToolbarForNode = (nodeId: string) => {
+  const positionToolbarForNode = React.useCallback((nodeId: string) => {
     const canvas = canvasRef.current;
     const node = document.nodes[nodeId];
     const element = canvas?.querySelector<HTMLElement>(`[data-avio-node-id="${CSS.escape(nodeId)}"]`);
@@ -1190,7 +1190,7 @@ export function AvioPageRenderer({
     }
     const frame = window.requestAnimationFrame(() => positionToolbarForNode(selectedNodeId));
     return () => window.cancelAnimationFrame(frame);
-  }, [interactive, selectedNodeId, document.nodes]);
+  }, [interactive, selectedNodeId, positionToolbarForNode]);
   const handleCanvasMouseMove = (event: React.MouseEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement | null;
     if (target?.closest('.avio-native-node-toolbar')) return;
