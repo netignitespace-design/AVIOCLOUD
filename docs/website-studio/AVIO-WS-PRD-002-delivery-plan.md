@@ -62,11 +62,11 @@ Status: partially implemented; keyboard shortcuts and direct touch-friendly laye
 Acceptance: canvas and Layers operations produce the same document result; keyboard/touch alternatives work; undo/redo restores exact structure.
 
 ### Phase 4 — Responsive editing
-Status: partially implemented; responsive override reset and visibility controls in progress.
+Status: partially implemented; breakpoint inheritance, per-property reset, device-wide reset, visibility controls and device-switch override count badges are implemented. Cross-breakpoint browser regression validation remains outstanding.
 - Treat desktop, tablet and mobile as explicit editing contexts.
 - Show which values are inherited and which are overridden at each breakpoint.
 - Make visibility, order, spacing, typography, grid/flex and image focal point controls consistent.
-- Show the number of explicit overrides at the active breakpoint and allow all overrides for that device to be reset in one undoable command.
+- Show the number of explicit overrides for the selected element directly in the Desktop/Tablet/Mobile switcher and Inspector; allow all overrides for that device to be reset in one undoable command.
 - Provide accurate viewport previews without mutating saved content.
 Acceptance: breakpoint-specific changes persist, do not leak into other breakpoints and render consistently in preview and published HTML.
 
