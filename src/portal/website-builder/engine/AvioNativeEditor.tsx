@@ -619,6 +619,15 @@ export function AvioNativeEditor({
   const isDirty = editorSnapshot !== savedSnapshot || (externalDirty && !externalDirtyAcknowledgedRef.current);
   React.useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
   const selectedNode = selectedId ? document.nodes[selectedId] : null;
+  const nodeParentMap = React.useMemo(() => {
+    const parents = new Map<string, string>();
+    for (const parent of Object.values(document.nodes)) {
+      for (const children of Object.values(parent.slots)) {
+        for (const childId of children) parents.set(childId, parent.id);
+      }
+    }
+    return parents;
+  }, [document.nodes]);
   const selectedNodeIsProtectedGlobalRoot = Boolean(globalPartEditingKind && selectedNode?.id === siteManifest.globalParts[globalPartEditingKind]?.rootId);
   const selectedDefinition = selectedNode ? getAvioComponent(selectedNode.type) : undefined;
   const selectedNodePath = React.useMemo(() => {
@@ -630,12 +639,11 @@ export function AvioNativeEditor({
       visited.add(current.id);
       path.unshift(current);
       if (current.id === document.rootNodeId) break;
-      current = Object.values(document.nodes).find((parent) =>
-        Object.values(parent.slots).some((children) => children.includes(current!.id))
-      );
+      const parentId = nodeParentMap.get(current.id);
+      current = parentId ? document.nodes[parentId] : undefined;
     }
     return path;
-  }, [document.nodes, document.rootNodeId, selectedId]);
+  }, [document.nodes, document.rootNodeId, nodeParentMap, selectedId]);
   const accessibilityDiagnostics = React.useMemo(() => analyzeAvioAccessibility(document), [document]);
   const designSuggestions = React.useMemo(() => analyzeAvioDesign(document), [document]);
   const performanceDiagnostics = React.useMemo(() => analyzeAvioPerformance(document, assetLibrary), [document, assetLibrary]);
@@ -2114,9 +2122,8 @@ export function AvioNativeEditor({
     return false;
   }
   const selectedNodeEffectivelyLocked = Boolean(selectedNode && (selectedNode.meta?.locked || selectedNodeIsProtectedGlobalRoot || hasLockedAncestor(selectedNode.id)));
-  const selectedParentNode = selectedNode && selectedNode.id !== document.rootNodeId
-    ? Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(selectedNode.id)))
-    : undefined;
+  const selectedParentId = selectedNode && selectedNode.id !== document.rootNodeId ? nodeParentMap.get(selectedNode.id) : undefined;
+  const selectedParentNode = selectedParentId ? document.nodes[selectedParentId] : undefined;
   const selectedParentStyle = selectedParentNode ? {
     ...(selectedParentNode.styles.base ?? {}),
     ...(activeBreakpoint === 'mobile' ? (selectedParentNode.styles.tablet ?? {}) : {}),
