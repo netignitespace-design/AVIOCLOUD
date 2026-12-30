@@ -258,6 +258,7 @@ function ColumnResizeHandle({ nodeId, nextNodeId, onResize, disabled = false }: 
       type="button"
       className={`avio-native-column-resize${dragging ? ' is-dragging' : ''}`}
       aria-label="Resize column boundary"
+      aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight"
       title="Drag to resize columns · use arrow keys for precise adjustment"
       disabled={disabled}
       onPointerDown={(event) => {
@@ -401,6 +402,7 @@ function GridResizeHandles({ nodeId, onResize, disabled = false }: {
           className="avio-native-grid-resize"
           style={{ left }}
           aria-label={'Resize grid columns ' + (index + 1) + ' and ' + (index + 2)}
+          aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight"
           title="Drag to resize grid tracks · use arrow keys for precise adjustment"
           disabled={disabled}
           onPointerDown={(event) => {
@@ -590,6 +592,7 @@ function SectionSpacingHandle({ nodeId, edge, onCommit }: {
       className={'avio-native-section-spacing-handle avio-native-section-spacing-handle--' + edge}
       role="slider"
       aria-label={'Section ' + edge + ' spacing'}
+      aria-keyshortcuts="ArrowUp ArrowDown Shift+ArrowUp Shift+ArrowDown PageUp PageDown Home End"
       aria-orientation="vertical"
       aria-valuemin={0}
       aria-valuemax={480}
