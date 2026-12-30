@@ -3398,10 +3398,12 @@ html.light .avio-native-section-template-grid > button {
 .avio-native-inspector-style-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
 
 
-/* Compact Divi-style controls appear only while hovering a canvas element. */
+/* Compact contextual controls follow the hovered or selected canvas element. */
 .avio-native-canvas--interactive { position: relative; }
 .avio-native-node-toolbar {
   position: absolute;
+  max-width: calc(100% - 8px);
+  flex-wrap: wrap;
   z-index: 80;
   display: flex;
   align-items: center;
