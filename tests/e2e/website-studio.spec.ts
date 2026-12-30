@@ -628,6 +628,19 @@ test('selected canvas element keeps its contextual toolbar available when the po
   await expect(toolbar.getByRole('button', { name: 'Edit element' })).toBeEnabled();
 });
 
+test('contextual toolbar follows element selection from Layers', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+  await openStudioTool(page, 'Layers');
+
+  const toolbar = page.locator('.avio-native-node-toolbar');
+  await page.getByRole('button', { name: 'Select layer Hero Section' }).click();
+  await expect(toolbar).toHaveAttribute('aria-label', 'Hero Section controls');
+
+  await page.getByRole('button', { name: 'Select layer Heading' }).first().click();
+  await expect(toolbar).toHaveAttribute('aria-label', 'Heading controls');
+});
+
 test('contextual add action opens Blocks with the canvas element as its insertion context', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio');
