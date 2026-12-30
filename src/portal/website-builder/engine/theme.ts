@@ -178,7 +178,16 @@ export function validateAvioSiteTheme(value: unknown): { valid: boolean; issues:
       issues.push(groupName + ' must be an object.');
       continue;
     }
+    const normalizedNames = new Set<string>();
     for (const [key, token] of Object.entries(group as Record<string, unknown>)) {
+      if (key.length > 40 || !/^[a-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*$/.test(key)) {
+        issues.push(groupName + ' contains an invalid design token name: ' + key + '.');
+      }
+      const normalizedName = key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase()).toLowerCase();
+      if (normalizedNames.has(normalizedName)) {
+        issues.push(groupName + ' contains duplicate CSS design token names: ' + normalizedName + '.');
+      }
+      normalizedNames.add(normalizedName);
       if (!(typeof token === 'string' || typeof token === 'number') || !safeToken(token)) {
         issues.push(groupName + '.' + key + ' contains an invalid design token.');
       }
@@ -197,12 +206,12 @@ export function createAvioThemeCssVariables(theme?: Partial<AvioSiteTheme> | nul
   if (!validation.valid) throw new Error('Invalid AVIO site theme: ' + validation.issues.join(' '));
   const variables: Record<string, string> = {};
   for (const [key, value] of Object.entries(resolved.colors)) variables['--avio-color-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase())] = cssValue(value);
-  for (const [key, value] of Object.entries(resolved.typography)) variables['--avio-font-' + key] = cssValue(value);
-  for (const [key, value] of Object.entries(resolved.spacing)) variables['--avio-space-' + key] = cssValue(value);
-  for (const [key, value] of Object.entries(resolved.radii ?? {})) variables['--avio-radius-' + key] = cssValue(value);
-  for (const [key, value] of Object.entries(resolved.shadows ?? {})) variables['--avio-shadow-' + key] = value;
-  for (const [key, value] of Object.entries(resolved.backgrounds ?? {})) variables['--avio-background-' + key] = value;
-  for (const [key, value] of Object.entries(resolved.effects ?? {})) variables['--avio-effect-' + key] = value;
-  for (const [key, value] of Object.entries(resolved.contentWidths ?? {})) variables['--avio-width-' + key] = cssValue(value);
+  for (const [key, value] of Object.entries(resolved.typography)) variables['--avio-font-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase())] = cssValue(value);
+  for (const [key, value] of Object.entries(resolved.spacing)) variables['--avio-space-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase())] = cssValue(value);
+  for (const [key, value] of Object.entries(resolved.radii ?? {})) variables['--avio-radius-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase())] = cssValue(value);
+  for (const [key, value] of Object.entries(resolved.shadows ?? {})) variables['--avio-shadow-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase())] = value;
+  for (const [key, value] of Object.entries(resolved.backgrounds ?? {})) variables['--avio-background-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase())] = value;
+  for (const [key, value] of Object.entries(resolved.effects ?? {})) variables['--avio-effect-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase())] = value;
+  for (const [key, value] of Object.entries(resolved.contentWidths ?? {})) variables['--avio-width-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase())] = cssValue(value);
   return variables;
 }
