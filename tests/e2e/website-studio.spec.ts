@@ -1132,6 +1132,30 @@ test('adds a content block by dragging it from Blocks onto a compatible canvas s
   await expect(page.locator('.avio-native-layer-row')).toHaveCount(initialLayerCount + 1);
 });
 
+test('allows section insertion at both page-root canvas edges', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+  await openStudioTool(page, 'Content blocks');
+
+  const root = page.locator('.avio-native-canvas-scroll .avio-native-page-root');
+  const rootBox = await root.boundingBox();
+  expect(rootBox).not.toBeNull();
+  const sections = page.locator('.avio-native-canvas-scroll .avio-native-section');
+  const initialCount = await sections.count();
+  const sectionBlock = page.locator('.avio-native-add-groups button').filter({ hasText: /^Section/ }).first();
+
+  await sectionBlock.dragTo(root, {
+    targetPosition: { x: Math.max(4, Math.floor((rootBox?.width ?? 20) / 2)), y: 2 },
+  });
+  await expect(sections).toHaveCount(initialCount + 1);
+
+  const updatedRootBox = await root.boundingBox();
+  await sectionBlock.dragTo(root, {
+    targetPosition: { x: Math.max(4, Math.floor((updatedRootBox?.width ?? 20) / 2)), y: Math.max(2, (updatedRootBox?.height ?? 20) - 2) },
+  });
+  await expect(sections).toHaveCount(initialCount + 2);
+});
+
 test('canvas drag only previews compatible insertion positions', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
