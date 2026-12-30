@@ -914,6 +914,7 @@ test('resizes columns directly on the canvas and supports keyboard precision', a
   await expect.poll(() => columns.first().evaluate((element) => getComputedStyle(element).flexBasis)).not.toBe(beforeKeyboard);
 
   await columns.first().click();
+  await expect(handle).toHaveCSS('opacity', '1');
   await page.getByRole('tab', { name: 'Layout' }).click();
   const savedWidth = page.getByRole('textbox', { name: 'Width' });
   await expect(savedWidth).not.toHaveValue('');
@@ -929,6 +930,7 @@ test('resizes grid tracks directly on the canvas and through keyboard controls',
   const handles = grid.locator('.avio-native-grid-resize');
   await expect(handles).toHaveCount(2);
   const handle = handles.first();
+  await expect(handle).toHaveCSS('opacity', '1');
   const before = await grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns);
   const bounds = await handle.boundingBox();
   expect(bounds).not.toBeNull();
