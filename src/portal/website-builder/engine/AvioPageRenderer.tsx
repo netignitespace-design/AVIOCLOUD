@@ -1197,6 +1197,60 @@ export function AvioPageRenderer({
   const responsiveStyles = React.useMemo(() => responsiveCss(document, nodeIndexes), [document, nodeIndexes]);
   const root = document.nodes[document.rootNodeId];
 
+  const resolveCanvasDropIntent = (event: React.DragEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement | null;
+    const element = target?.closest<HTMLElement>('[data-avio-node-id]');
+    const targetId = element?.dataset.avioNodeId;
+    const sourceId = draggingNodeRef.current || event.dataTransfer.getData('application/x-avio-node');
+    const componentType = externalDragType || event.dataTransfer.getData('application/x-avio-component');
+    const sourceNode = sourceId ? document.nodes[sourceId] : undefined;
+    const sourceType = sourceNode?.type ?? (componentType?.startsWith('template:') ? 'Section' : componentType);
+    const targetNode = targetId ? document.nodes[targetId] : undefined;
+    if (!targetId || !element || !targetNode || !sourceType || (!sourceId && !componentType) || sourceId === targetId) return null;
+    if (sourceId && (!sourceNode || sourceId === document.rootNodeId || sourceNode.meta?.locked || protectedNodeIds?.includes(sourceId))) return null;
+
+    // A node cannot be moved into or beside one of its own descendants.
+    if (sourceId) {
+      const pending = [...Object.values(sourceNode.slots).flat()];
+      const visited = new Set<string>();
+      while (pending.length) {
+        const childId = pending.pop()!;
+        if (childId === targetId) return null;
+        if (visited.has(childId)) continue;
+        visited.add(childId);
+        const child = document.nodes[childId];
+        if (child) pending.push(...Object.values(child.slots).flat());
+      }
+    }
+
+    const targetDefinition = getAvioComponent(targetNode.type);
+    const acceptsInside = Boolean(targetDefinition && Object.values(targetDefinition.slots).some((slot) => slot.accepts.includes(sourceType)));
+    const parent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(targetId)));
+    const targetSlot = parent && Object.entries(parent.slots).find(([, ids]) => ids.includes(targetId))?.[0];
+    const parentDefinition = parent ? getAvioComponent(parent.type) : undefined;
+    const acceptsBeside = Boolean(parent && targetSlot && parentDefinition?.slots[targetSlot]?.accepts.includes(sourceType));
+    if (!acceptsInside && !acceptsBeside) return null;
+
+    const forcedInside = Boolean(protectedNodeIds?.includes(targetId));
+    const parentElement = element.parentElement?.closest<HTMLElement>('[data-avio-node-id]');
+    const parentDisplay = parentElement ? window.getComputedStyle(parentElement) : undefined;
+    const axis: 'horizontal' | 'vertical' = parentDisplay?.display === 'grid'
+      || parentDisplay?.display === 'flex' && parentDisplay.flexDirection.startsWith('row')
+      ? 'horizontal'
+      : 'vertical';
+    const rect = element.getBoundingClientRect();
+    const ratio = axis === 'horizontal'
+      ? (rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0.5)
+      : (rect.height > 0 ? (event.clientY - rect.top) / rect.height : 0.5);
+    const position: 'inside' | 'before' | 'after' = forcedInside || (acceptsInside && ratio > 0.2 && ratio < 0.8)
+      ? 'inside'
+      : ratio < 0.5 ? 'before' : 'after';
+    if (position === 'inside' && !acceptsInside) return null;
+    if (position !== 'inside' && !acceptsBeside) return null;
+    if (position === 'inside' && targetNode.meta?.locked) return null;
+    return { targetId, sourceId, componentType, position, axis };
+  };
+
   const renderTree = (node: AvioNode): ReactNode => {
     const rendered = <AvioNodeView key={node.id} node={node} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} editing={editing} previewMode={previewMode} onInlineEditChange={onInlineEditChange} onInlineEditCommit={onInlineEditCommit} onInlineEditCancel={onInlineEditCancel} interactive={interactive} dropTarget={dropTarget} onInsertSectionAt={onInsertSectionAt} onInsertRowAt={onInsertRowAt} onResizeColumn={onResizeColumn} onResizeGrid={onResizeGrid} onSpacingChange={onSpacingChange} protectedNodeIds={protectedNodeIds} />;
     return rendered;
@@ -1237,62 +1291,24 @@ export function AvioPageRenderer({
           event.dataTransfer.setData('text/plain', nodeId);
         } : undefined}
         onDragOver={interactive ? (event) => {
-          const target = event.target as HTMLElement | null;
-          const element = target?.closest<HTMLElement>('[data-avio-node-id]');
-          const targetId = element?.dataset.avioNodeId;
-          const sourceId = draggingNodeRef.current || event.dataTransfer.getData('application/x-avio-node');
-          const componentType = externalDragType || event.dataTransfer.getData('application/x-avio-component');
-          const sourceType = sourceId ? document.nodes[sourceId]?.type : componentType?.startsWith('template:') ? 'Section' : componentType;
-          if ((!sourceId && !componentType) || !targetId || sourceId === targetId) { setDropTarget(null); return; }
-          const targetNode = document.nodes[targetId];
-          if (!targetNode || !sourceType || !element) return;
-          const targetDefinition = getAvioComponent(targetNode.type);
-          const acceptsInside = targetDefinition && Object.values(targetDefinition.slots).some((slot) => slot.accepts.includes(sourceType));
-          const parentElement = element.parentElement?.closest<HTMLElement>('[data-avio-node-id]');
-          const parentDisplay = parentElement ? window.getComputedStyle(parentElement) : undefined;
-          const axis: 'horizontal' | 'vertical' = parentDisplay?.display === 'grid'
-            || parentDisplay?.display === 'flex' && parentDisplay.flexDirection.startsWith('row')
-            ? 'horizontal'
-            : 'vertical';
-          const rect = element.getBoundingClientRect();
-          const ratio = axis === 'horizontal'
-            ? (rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0.5)
-            : (rect.height > 0 ? (event.clientY - rect.top) / rect.height : 0.5);
-          const position = acceptsInside && ratio > 0.2 && ratio < 0.8 ? 'inside' : ratio < 0.5 ? 'before' : 'after';
+          const intent = resolveCanvasDropIntent(event);
+          if (!intent) {
+            setDropTarget(null);
+            event.dataTransfer.dropEffect = 'none';
+            return;
+          }
           event.preventDefault();
-          event.dataTransfer.dropEffect = componentType ? 'copy' : 'move';
-          setDropTarget((current) => current?.nodeId === targetId && current.position === position && current.axis === axis ? current : { nodeId: targetId, position, axis });
+          event.dataTransfer.dropEffect = intent.componentType ? 'copy' : 'move';
+          setDropTarget((current) => current?.nodeId === intent.targetId && current.position === intent.position && current.axis === intent.axis
+            ? current
+            : { nodeId: intent.targetId, position: intent.position, axis: intent.axis });
         } : undefined}
         onDrop={interactive ? (event) => {
-          event.preventDefault();
-          const target = event.target as HTMLElement | null;
-          const element = target?.closest<HTMLElement>('[data-avio-node-id]');
-          const targetId = element?.dataset.avioNodeId;
-          const sourceId = event.dataTransfer.getData('application/x-avio-node') || draggingNodeRef.current;
-          const componentType = externalDragType || event.dataTransfer.getData('application/x-avio-component');
-          const sourceType = sourceId
-            ? document.nodes[sourceId]?.type
-            : componentType?.startsWith('template:') ? 'Section' : componentType;
-          const targetNode = targetId ? document.nodes[targetId] : undefined;
-          if (targetId && element && targetNode && sourceType) {
-            const targetDefinition = getAvioComponent(targetNode.type);
-            const acceptsInside = targetDefinition && Object.values(targetDefinition.slots).some((slot) => slot.accepts.includes(sourceType));
-            const parentElement = element.parentElement?.closest<HTMLElement>('[data-avio-node-id]');
-            const parentDisplay = parentElement ? window.getComputedStyle(parentElement) : undefined;
-            const axis: 'horizontal' | 'vertical' = parentDisplay?.display === 'grid'
-              || parentDisplay?.display === 'flex' && parentDisplay.flexDirection.startsWith('row')
-              ? 'horizontal'
-              : 'vertical';
-            const rect = element.getBoundingClientRect();
-            const ratio = axis === 'horizontal'
-              ? (rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0.5)
-              : (rect.height > 0 ? (event.clientY - rect.top) / rect.height : 0.5);
-            const position = acceptsInside && ratio > 0.2 && ratio < 0.8 ? 'inside' : ratio < 0.5 ? 'before' : 'after';
-            if (sourceId && sourceId !== targetId) {
-              onMoveNode?.(sourceId, targetId, position);
-            } else if (componentType) {
-              onInsertComponent?.(componentType, targetId, position);
-            }
+          const intent = resolveCanvasDropIntent(event);
+          if (intent) {
+            event.preventDefault();
+            if (intent.sourceId) onMoveNode?.(intent.sourceId, intent.targetId, intent.position);
+            else if (intent.componentType) onInsertComponent?.(intent.componentType, intent.targetId, intent.position);
           }
           draggingNodeRef.current = null;
           setDropTarget(null);
