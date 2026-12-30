@@ -49,14 +49,16 @@ Status: core workspace structure is in place; current website/page context is no
 Acceptance: users can find and complete the five common tasks—open a page, add a section, edit content, change layout, preview—without navigating unrelated admin areas.
 
 ### Phase 3 — Canvas and layout manipulation
-Status: partially implemented; keyboard shortcuts and direct touch-friendly layer move controls are available, with undo/redo regression coverage. Pointer drag and canvas drop-target refinement remain.
+Status: partially implemented; keyboard shortcuts and direct touch-friendly layer move controls are available, with undo/redo regression coverage. Canvas drop handling now uses one shared placement decision for preview and release, validates destination-slot compatibility, rejects locked destinations and descendant cycles, and treats the page root as an inside-only drop target. Build and browser regression validation remain outstanding.
 - Make selection boundaries, insertion positions and drop targets explicit.
 - Support safe sibling reordering and nesting with clear compatibility feedback.
+- Use the same validated drop intent for drag-over preview and final drop so users never see a valid-looking target that the document engine will reject.
 - Improve touch and keyboard alternatives to HTML drag-and-drop.
 - Provide direct up/down controls in the layer tree so reordering does not depend on drag gestures.
 - Make column/grid resizing predictable and reversible.
 - Ensure every layout action is an undoable document command.
 - Prevent invalid parent/child combinations, cycles and moves of protected roots.
+- Reject drops into locked containers and prevent a node from being dropped into or beside its own descendant.
 Acceptance: canvas and Layers operations produce the same document result; keyboard/touch alternatives work; undo/redo restores exact structure.
 
 ### Phase 4 — Responsive editing
