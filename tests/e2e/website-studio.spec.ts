@@ -2014,6 +2014,27 @@ test('quick start guides new users to the Layers workspace without requiring dra
 });
 
 
+test('keeps quick-start dismissal separate for each website', async ({ page }) => {
+  await installWebsiteStudioMocks(page, true, true);
+
+  await page.goto('/portal/website/studio?siteId=' + ids.site);
+  const quickStart = page.getByRole('region', { name: 'Website Studio quick start' });
+  await expect(quickStart).toBeVisible();
+  await expect(page.getByText('Studio Test Site', { exact: false }).first()).toBeVisible();
+  await quickStart.getByRole('button', { name: 'Dismiss quick start' }).click();
+  await expect(quickStart).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Website Studio quick start' })).toHaveCount(0);
+
+  await page.goto('/portal/website/studio?siteId=' + ids.secondSite);
+  const secondSiteQuickStart = page.getByRole('region', { name: 'Website Studio quick start' });
+  await expect(secondSiteQuickStart).toBeVisible();
+  await expect(page.getByText('Second Studio Site', { exact: false }).first()).toBeVisible();
+  await secondSiteQuickStart.getByRole('button', { name: 'Dismiss quick start' }).click();
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Website Studio quick start' })).toHaveCount(0);
+});
+
 test('saves dirty page changes before exiting Website Studio', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
