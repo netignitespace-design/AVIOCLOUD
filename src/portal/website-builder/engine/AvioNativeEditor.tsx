@@ -190,6 +190,7 @@ export type AvioNativeEditorProps = {
   pageRevision?: number;
   manifestRevision?: number;
   pageTitle?: string;
+  siteId?: string;
   siteName?: string;
   pages?: AvioNativePageOption[];
   currentPageId?: string;
@@ -403,6 +404,7 @@ export function AvioNativeEditor({
   initialSiteManifest,
   siteManifestEnabled = true,
   pageTitle = 'Home',
+  siteId = '',
   siteName = 'My website',
   pages = EMPTY_PAGES,
   currentPageId,
@@ -457,10 +459,11 @@ export function AvioNativeEditor({
   if (!historyRef.current) historyRef.current = new AvioDocumentHistory(document);
   const [selectedId, setSelectedId] = React.useState<string | null>(document.rootNodeId);
   const [editingMode, setEditingMode] = React.useState<'simple' | 'advanced'>('simple');
+  const quickStartStorageKey = 'avio-website-studio-quick-start-dismissed-v1:' + (siteId || document.pageId);
   const [showGettingStarted, setShowGettingStarted] = React.useState(() => {
     if (typeof window === 'undefined') return true;
     try {
-      return window.localStorage.getItem('avio-website-studio-quick-start-dismissed-v1') !== 'true';
+      return window.localStorage.getItem(quickStartStorageKey) !== 'true';
     } catch {
       return true;
     }
@@ -468,7 +471,7 @@ export function AvioNativeEditor({
   const dismissGettingStarted = () => {
     setShowGettingStarted(false);
     try {
-      window.localStorage.setItem('avio-website-studio-quick-start-dismissed-v1', 'true');
+      window.localStorage.setItem(quickStartStorageKey, 'true');
     } catch {
       // The guide can still be dismissed for this editor session if storage is unavailable.
     }
