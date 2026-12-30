@@ -1182,7 +1182,7 @@ export function AvioPageRenderer({
       && Math.abs(current.left - left) < 2 && Math.abs(current.top - top) < 2
       ? current
       : { nodeId, top, left });
-  };
+  }, [document.nodes, document.rootNodeId]);
   React.useEffect(() => {
     if (!interactive || !selectedNodeId) {
       setToolbarTarget(null);
