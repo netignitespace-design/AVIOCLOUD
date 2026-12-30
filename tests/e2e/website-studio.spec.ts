@@ -898,6 +898,7 @@ test('resizes columns directly on the canvas and supports keyboard precision', a
 
   const handle = row.locator('.avio-native-column-resize').first();
   await expect(handle).toHaveAttribute('aria-label', 'Resize column boundary');
+  await expect(handle).toHaveAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight');
   const before = await columns.first().evaluate((element) => getComputedStyle(element).flexBasis);
   const handleBounds = await handle.boundingBox();
   expect(handleBounds).not.toBeNull();
@@ -930,6 +931,7 @@ test('resizes grid tracks directly on the canvas and through keyboard controls',
   const handles = grid.locator('.avio-native-grid-resize');
   await expect(handles).toHaveCount(2);
   const handle = handles.first();
+  await expect(handle).toHaveAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight');
   await expect(handle).toHaveCSS('opacity', '1');
   const before = await grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns);
   const bounds = await handle.boundingBox();
