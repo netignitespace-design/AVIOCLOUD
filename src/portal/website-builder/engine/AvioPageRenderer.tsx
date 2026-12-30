@@ -1207,7 +1207,20 @@ export function AvioPageRenderer({
     const sourceType = sourceNode?.type ?? (componentType?.startsWith('template:') ? 'Section' : componentType);
     const targetNode = targetId ? document.nodes[targetId] : undefined;
     if (!targetId || !element || !targetNode || !sourceType || (!sourceId && !componentType) || sourceId === targetId) return null;
-    if (sourceId && (!sourceNode || sourceId === document.rootNodeId || sourceNode.meta?.locked || protectedNodeIds?.includes(sourceId))) return null;
+    const hasLockedAncestor = (nodeId: string) => {
+      let currentId = nodeId;
+      const visited = new Set<string>();
+      while (currentId !== document.rootNodeId && !visited.has(currentId)) {
+        visited.add(currentId);
+        const parent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(currentId)));
+        if (!parent) return false;
+        if (parent.meta?.locked) return true;
+        currentId = parent.id;
+      }
+      return false;
+    };
+    if (hasLockedAncestor(targetId)) return null;
+    if (sourceId && (!sourceNode || sourceId === document.rootNodeId || sourceNode.meta?.locked || hasLockedAncestor(sourceId) || protectedNodeIds?.includes(sourceId))) return null;
 
     // A node cannot be moved into or beside one of its own descendants.
     if (sourceId) {
