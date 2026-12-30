@@ -13,6 +13,7 @@ Use this checklist only against the latest approved preview deployment. Do not u
 
 ## 2. Build and arrange content
 - [ ] Add a section and at least two child elements.
+- [ ] Select a nested element, open Add, and confirm the panel shows its full hierarchy and explains the actual insertion behaviour.
 - [ ] Edit heading and rich text directly on the canvas.
 - [ ] Open Layers while still in Simple mode.
 - [ ] Confirm Layers is also available from the More menu while Simple mode is active.
