@@ -1162,6 +1162,35 @@ export function AvioPageRenderer({
   const canvasRef = React.useRef<HTMLDivElement>(null);
   const [dropTarget, setDropTarget] = React.useState<{ nodeId: string; position: 'inside' | 'before' | 'after'; axis?: 'horizontal' | 'vertical' } | null>(null);
   const [toolbarTarget, setToolbarTarget] = React.useState<{ nodeId: string; top: number; left: number } | null>(null);
+  const positionToolbarForNode = (nodeId: string) => {
+    const canvas = canvasRef.current;
+    const node = document.nodes[nodeId];
+    const element = canvas?.querySelector<HTMLElement>(`[data-avio-node-id="${CSS.escape(nodeId)}"]`);
+    if (!canvas || !element || !node || nodeId === document.rootNodeId || node.meta?.hidden) {
+      setToolbarTarget(null);
+      return;
+    }
+    const canvasRect = canvas.getBoundingClientRect();
+    const nodeRect = element.getBoundingClientRect();
+    const scaleX = canvas.offsetWidth > 0 ? canvasRect.width / canvas.offsetWidth : 1;
+    const scaleY = canvas.offsetHeight > 0 ? canvasRect.height / canvas.offsetHeight : 1;
+    const left = Math.min(Math.max(4, (nodeRect.left - canvasRect.left) / (scaleX || 1)), Math.max(4, canvas.offsetWidth - 176));
+    const preferredTop = (nodeRect.top - canvasRect.top) / (scaleY || 1) - 38;
+    const belowTop = (nodeRect.bottom - canvasRect.top) / (scaleY || 1) + 8;
+    const top = preferredTop >= 4 ? preferredTop : Math.min(Math.max(4, canvas.offsetHeight - 38), belowTop);
+    setToolbarTarget((current) => current?.nodeId === nodeId
+      && Math.abs(current.left - left) < 2 && Math.abs(current.top - top) < 2
+      ? current
+      : { nodeId, top, left });
+  };
+  React.useEffect(() => {
+    if (!interactive || !selectedNodeId) {
+      setToolbarTarget(null);
+      return;
+    }
+    const frame = window.requestAnimationFrame(() => positionToolbarForNode(selectedNodeId));
+    return () => window.cancelAnimationFrame(frame);
+  }, [interactive, selectedNodeId, document.nodes]);
   const handleCanvasMouseMove = (event: React.MouseEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement | null;
     if (target?.closest('.avio-native-node-toolbar')) return;
@@ -1169,30 +1198,11 @@ export function AvioPageRenderer({
     const nodeId = element?.dataset.avioNodeId;
     const node = nodeId ? document.nodes[nodeId] : undefined;
     if (!nodeId || !element || !node || nodeId === document.rootNodeId || node.meta?.hidden) {
-      setToolbarTarget(null);
+      if (selectedNodeId) positionToolbarForNode(selectedNodeId);
+      else setToolbarTarget(null);
       return;
     }
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const canvasRect = canvas.getBoundingClientRect();
-    const nodeRect = element.getBoundingClientRect();
-    const scaleX = canvas.offsetWidth > 0 ? canvasRect.width / canvas.offsetWidth : 1;
-    const scaleY = canvas.offsetHeight > 0 ? canvasRect.height / canvas.offsetHeight : 1;
-    const left = Math.min(
-      Math.max(4, (nodeRect.left - canvasRect.left) / (scaleX || 1)),
-      Math.max(4, canvas.offsetWidth - 176),
-    );
-    const preferredTop = (nodeRect.top - canvasRect.top) / (scaleY || 1) - 38;
-    const belowTop = (nodeRect.bottom - canvasRect.top) / (scaleY || 1) + 8;
-    const top = preferredTop >= 4
-      ? preferredTop
-      : Math.min(Math.max(4, canvas.offsetHeight - 38), belowTop);
-    setToolbarTarget((current) => {
-      if (current && current.nodeId === nodeId
-        && Math.abs(current.left - left) < 2
-        && Math.abs(current.top - top) < 2) return current;
-      return { nodeId, top, left };
-    });
+    positionToolbarForNode(nodeId);
   };
   const responsiveStyles = React.useMemo(() => responsiveCss(document, nodeIndexes), [document, nodeIndexes]);
   const root = document.nodes[document.rootNodeId];
@@ -1279,7 +1289,7 @@ export function AvioPageRenderer({
         ref={canvasRef}
         className={interactive ? 'avio-native-canvas avio-native-canvas--interactive' : 'avio-native-canvas'}
         onMouseMove={interactive ? handleCanvasMouseMove : undefined}
-        onMouseLeave={interactive ? () => setToolbarTarget(null) : undefined}
+        onMouseLeave={interactive ? () => { if (selectedNodeId) positionToolbarForNode(selectedNodeId); else setToolbarTarget(null); } : undefined}
         onClick={interactive ? (event) => {
           const target = event.target as HTMLElement | null;
           const element = target?.closest<HTMLElement>('[data-avio-node-id]');
