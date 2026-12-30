@@ -318,16 +318,30 @@ function NodeTree({
   const hasChildren = childIds.length > 0;
   const collapsed = collapsedIds.has(nodeId);
   const layerName = node.meta?.label || definition?.label || node.type;
-  const canMoveLayer = node.type !== 'PageRoot' && nodeId !== protectedNodeId && !node.meta?.locked && siblingCount > 1 && siblingIndex >= 0;
+  const hasLockedAncestor = (candidateId: string) => {
+    let currentId = candidateId;
+    const visited = new Set<string>();
+    while (currentId !== document.rootNodeId && !visited.has(currentId)) {
+      visited.add(currentId);
+      const parent = Object.values(document.nodes).find((item) => Object.values(item.slots).some((ids) => ids.includes(currentId)));
+      if (!parent) return false;
+      if (parent.meta?.locked) return true;
+      currentId = parent.id;
+    }
+    return false;
+  };
+  const lockedAncestor = hasLockedAncestor(nodeId);
+  const effectivelyLocked = Boolean(node.meta?.locked || lockedAncestor);
+  const canMoveLayer = node.type !== 'PageRoot' && nodeId !== protectedNodeId && !effectivelyLocked && siblingCount > 1 && siblingIndex >= 0;
   const [dragOver, setDragOver] = React.useState(false);
   const handleLayerDrop = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     event.stopPropagation();
     setDragOver(false);
     const sourceId = event.dataTransfer.getData('application/x-avio-node-id');
-    if (!sourceId || sourceId === nodeId) return;
+    if (!sourceId || sourceId === nodeId || effectivelyLocked || nodeId === protectedNodeId) return;
     const source = document.nodes[sourceId];
-    if (!source) return;
+    if (!source || source.meta?.locked || hasLockedAncestor(sourceId)) return;
     const acceptsSource = Object.values(definition?.slots ?? {}).some((slot) => slot.accepts.includes(source.type));
     const rect = event.currentTarget.getBoundingClientRect();
     const relativeY = rect.height > 0 ? (event.clientY - rect.top) / rect.height : 0.5;
@@ -342,6 +356,11 @@ function NodeTree({
         className={`avio-native-layer-row ${selectedId === nodeId ? 'is-selected' : ''} ${dragOver ? 'is-drop-target' : ''}`}
         onDragOver={(event) => {
           if (!event.dataTransfer.types.includes('application/x-avio-node-id')) return;
+          if (effectivelyLocked || nodeId === protectedNodeId) {
+            setDragOver(false);
+            event.dataTransfer.dropEffect = 'none';
+            return;
+          }
           event.preventDefault();
           event.stopPropagation();
           event.dataTransfer.dropEffect = 'move';
@@ -355,9 +374,9 @@ function NodeTree({
         {hasChildren ? <button type="button" className="avio-native-layer-collapse" style={{ marginLeft: 8 + depth * 14 }} aria-expanded={!collapsed} aria-label={(collapsed ? 'Expand' : 'Collapse') + ' children for ' + layerName} title={collapsed ? 'Expand children' : 'Collapse children'} onClick={() => onToggleCollapsed(nodeId)}>{collapsed ? '▸' : '▾'}</button> : <span className="avio-native-layer-collapse-placeholder" style={{ marginLeft: 8 + depth * 14 }} />}
         <button
           type="button"
-          draggable={node.type !== 'PageRoot' && !node.meta?.locked}
+          draggable={node.type !== 'PageRoot' && !effectivelyLocked}
           onDragStart={(event) => {
-            if (node.type === 'PageRoot' || node.meta?.locked) { event.preventDefault(); return; }
+            if (node.type === 'PageRoot' || effectivelyLocked) { event.preventDefault(); return; }
             event.dataTransfer.effectAllowed = 'move';
             event.dataTransfer.setData('application/x-avio-node-id', nodeId);
           }}
@@ -365,16 +384,16 @@ function NodeTree({
           style={{ paddingLeft: 4 }}
           onClick={() => onSelect(nodeId)}
           aria-label={'Select layer ' + layerName}
-          aria-keyshortcuts={node.type !== 'PageRoot' && !node.meta?.locked ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
-          title={node.type !== 'PageRoot' && !node.meta?.locked ? 'Drag to move this layer · Use Alt+↑ or Alt+↓ to reorder' : undefined}
+          aria-keyshortcuts={node.type !== 'PageRoot' && !effectivelyLocked ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
+          title={node.type !== 'PageRoot' && !effectivelyLocked ? 'Drag to move this layer · Use Alt+↑ or Alt+↓ to reorder' : lockedAncestor ? 'This layer is inside a locked container' : undefined}
         >
           <span className="avio-native-layer-dot" />
           <span className="avio-native-layer-name">{node.meta?.label || definition?.label || node.type}</span>
           {node.meta?.hidden && <span className="avio-native-layer-state">Hidden</span>}
           {node.meta?.locked && <span className="avio-native-layer-state">Locked</span>}
         </button>
-        <button type="button" className="avio-native-layer-toggle" onClick={() => onToggleHidden(nodeId, !node.meta?.hidden)} aria-label={(node.meta?.hidden ? 'Show' : 'Hide') + ' layer ' + (node.meta?.label || definition?.label || node.type)} title={node.meta?.hidden ? 'Show layer' : 'Hide layer'} disabled={node.type === 'PageRoot' || Boolean(node.meta?.locked)}>{node.meta?.hidden ? '◉' : '◎'}</button>
-        <button type="button" className="avio-native-layer-toggle" onClick={() => onToggleLocked(nodeId, !node.meta?.locked)} aria-label={(node.meta?.locked ? 'Unlock' : 'Lock') + ' layer ' + (node.meta?.label || definition?.label || node.type)} title={node.meta?.locked ? 'Unlock layer' : 'Lock layer'} disabled={node.type === 'PageRoot'}>{node.meta?.locked ? '🔒' : '⌑'}</button>
+        <button type="button" className="avio-native-layer-toggle" onClick={() => onToggleHidden(nodeId, !node.meta?.hidden)} aria-label={(node.meta?.hidden ? 'Show' : 'Hide') + ' layer ' + (node.meta?.label || definition?.label || node.type)} title={node.meta?.hidden ? 'Show layer' : 'Hide layer'} disabled={node.type === 'PageRoot' || effectivelyLocked}>{node.meta?.hidden ? '◉' : '◎'}</button>
+        <button type="button" className="avio-native-layer-toggle" onClick={() => onToggleLocked(nodeId, !node.meta?.locked)} aria-label={(node.meta?.locked ? 'Unlock' : 'Lock') + ' layer ' + (node.meta?.label || definition?.label || node.type)} title={node.meta?.locked ? 'Unlock layer' : 'Lock layer'} disabled={node.type === 'PageRoot' || lockedAncestor}>{node.meta?.locked ? '🔒' : '⌑'}</button>
         {canMoveLayer && (
           <span className="avio-native-layer-move-controls">
             <button type="button" className="avio-native-layer-move" onClick={() => onMoveNodeBy(nodeId, -1)} aria-label={'Move layer ' + layerName + ' up'} title="Move up" disabled={siblingIndex <= 0}>↑</button>
