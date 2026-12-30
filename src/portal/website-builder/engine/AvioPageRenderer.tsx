@@ -1212,14 +1212,23 @@ export function AvioPageRenderer({
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updatePosition) : null;
     if (canvas) observer?.observe(canvas);
     if (selectedElement) observer?.observe(selectedElement);
+    let scrollFrame: number | null = null;
+    const handleScroll = () => {
+      if (scrollFrame !== null) return;
+      scrollFrame = window.requestAnimationFrame(() => {
+        scrollFrame = null;
+        updatePosition();
+      });
+    };
     window.addEventListener('resize', updatePosition);
-    // Capture scroll events from the editor's nested preview/viewport containers.
-    window.addEventListener('scroll', updatePosition, true);
+    // Capture scroll events from nested editor viewports, but update at most once per frame.
+    window.addEventListener('scroll', handleScroll, true);
     return () => {
       window.cancelAnimationFrame(frame);
+      if (scrollFrame !== null) window.cancelAnimationFrame(scrollFrame);
       observer?.disconnect();
       window.removeEventListener('resize', updatePosition);
-      window.removeEventListener('scroll', updatePosition, true);
+      window.removeEventListener('scroll', handleScroll, true);
     };
   }, [interactive, selectedNodeId, positionToolbarForNode]);
   const handleCanvasMouseMove = (event: React.MouseEvent<HTMLDivElement>) => {
