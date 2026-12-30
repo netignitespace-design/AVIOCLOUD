@@ -1570,7 +1570,7 @@ test('simple mode guides first-time editing and keeps advanced tools tucked away
   await expect(page.getByRole('button', { name: /Heading/i })).toHaveCount(0);
   await page.getByRole('button', { name: 'All' }).click();
 
-  await expect(page.getByRole('button', { name: 'Layers' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Layers' })).toBeVisible();
   await page.getByRole('button', { name: 'Advanced' }).click();
   await expect(page.getByRole('button', { name: 'Layers' })).toBeVisible();
   await page.getByRole('button', { name: 'More' }).click();
@@ -1583,7 +1583,11 @@ test('simple mode guides first-time editing and keeps advanced tools tucked away
   await expect(toolsMenu).toBeVisible();
   await page.getByRole('button', { name: 'Simple' }).click();
   await expect(toolsMenu).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Layers' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Layers' })).toBeVisible();
+  await page.getByRole('button', { name: 'More' }).click();
+  await expect(toolsMenu.getByRole('menuitem', { name: 'Layers' })).toBeVisible();
+  await toolsMenu.getByRole('menuitem', { name: 'Layers' }).click();
+  await expect(page.getByRole('heading', { name: 'Layers', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Dismiss quick start' }).click();
   await expect(quickStart).toHaveCount(0);
 });
