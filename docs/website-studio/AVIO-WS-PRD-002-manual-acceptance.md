@@ -5,6 +5,7 @@ Use this checklist only against the latest approved preview deployment. Do not u
 ## 1. Access and workspace context
 - [ ] Sign in through the AVIO client portal and open Website Studio.
 - [ ] Dismiss the quick-start guide, reload the editor, and confirm it stays dismissed.
+- [ ] Dismiss quick start on one website, switch to a second website, and confirm the second website still shows its own first-run guide.
 - [ ] Confirm the selected website name and current page are visible in the editor.
 - [ ] Switch between two websites and confirm each website opens its own pages, media and saved libraries.
 - [ ] Make an unsaved edit, attempt to switch website/page, and confirm the editor protects the dirty draft.
