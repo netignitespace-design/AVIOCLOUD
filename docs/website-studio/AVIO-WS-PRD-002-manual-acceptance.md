@@ -15,6 +15,8 @@ Use this checklist only against the latest approved preview deployment. Do not u
 - [ ] Add a section and at least two child elements.
 - [ ] Select a nested element, open Add, and confirm the panel shows its full hierarchy and explains the actual insertion behaviour.
 - [ ] Edit heading and rich text directly on the canvas.
+- [ ] Select an element on the canvas, move the pointer outside the canvas, and confirm its contextual toolbar remains available for the selected element.
+- [ ] Select a different element from Layers and confirm the contextual toolbar follows the new selection rather than the previous hover target.
 - [ ] Open Layers while still in Simple mode.
 - [ ] Confirm Layers is also available from the More menu while Simple mode is active.
 - [ ] Reorder sibling layers with the up/down controls and with the keyboard shortcuts.
