@@ -106,7 +106,7 @@ Status: partially implemented; quick-start teaches direct editing and non-drag l
 Acceptance: a first-time user can build and preview a multi-section page without needing technical support.
 
 ### Phase 8 — Release validation
-Status: blocked on final validation. The last Vercel preview build passed TypeScript and Vite at commit `ffee7469bace05e349e615f2c04795fabd13a439`, but later Inspector and hierarchy changes are not rebuilt. Vercel now rejects new deployments with its 100-deployments-per-day limit (retry after 24 hours). GitHub Actions still fails before a runner starts (runner ID 0, no job steps or logs); Playwright has not executed against this head.
+Status: blocked on final validation. The last Vercel preview build passed TypeScript and Vite at commit `ffee7469bace05e349e615f2c04795fabd13a439`, but subsequent responsive Inspector, hierarchy, multi-site onboarding/state, menu accessibility, Simple-mode Layers and Add-placement changes are not rebuilt. Vercel is rejecting new deployments with its 100-deployments-per-day limit (retry after 24 hours). GitHub Actions still fails before a runner starts (runner ID 0, no job steps or logs); Playwright has not executed against the current head.
 - Run unit, contract, renderer, export, website-builder and Playwright suites.
 - Add targeted theme-token tests for valid custom colour/typography/spacing tokens, unsafe token names, normalized-name collisions and unsafe token values.
 - Expand CI pull-request triggers to stacked feature branches and include the theme-token regression script in the full test command.
