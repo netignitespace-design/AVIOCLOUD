@@ -1158,6 +1158,15 @@ export function AvioPageRenderer({
     return vars;
   }, [theme, document.settings?.linkColor]);
   const nodeIndexes = React.useMemo(() => new Map(Object.keys(document.nodes).map((id, index) => [id, index])), [document.nodes]);
+  const nodeParents = React.useMemo(() => {
+    const parents = new Map<string, { parentId: string; slot: string; index: number }>();
+    for (const parent of Object.values(document.nodes)) {
+      for (const [slot, childIds] of Object.entries(parent.slots)) {
+        childIds.forEach((childId, index) => parents.set(childId, { parentId: parent.id, slot, index }));
+      }
+    }
+    return parents;
+  }, [document.nodes]);
   const draggingNodeRef = React.useRef<string | null>(null);
   const canvasRef = React.useRef<HTMLDivElement>(null);
   const [dropTarget, setDropTarget] = React.useState<{ nodeId: string; position: 'inside' | 'before' | 'after'; axis?: 'horizontal' | 'vertical' } | null>(null);
@@ -1233,7 +1242,8 @@ export function AvioPageRenderer({
       const visited = new Set<string>();
       while (currentId !== document.rootNodeId && !visited.has(currentId)) {
         visited.add(currentId);
-        const parent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(currentId)));
+        const parentId = nodeParents.get(currentId)?.parentId;
+        const parent = parentId ? document.nodes[parentId] : undefined;
         if (!parent) return false;
         if (parent.meta?.locked) return true;
         currentId = parent.id;
@@ -1259,8 +1269,9 @@ export function AvioPageRenderer({
 
     const targetDefinition = getAvioComponent(targetNode.type);
     const acceptsInside = Boolean(targetDefinition && Object.values(targetDefinition.slots).some((slot) => slot.accepts.includes(sourceType)));
-    const parent = Object.values(document.nodes).find((node) => Object.values(node.slots).some((ids) => ids.includes(targetId)));
-    const targetSlot = parent && Object.entries(parent.slots).find(([, ids]) => ids.includes(targetId))?.[0];
+    const targetParent = nodeParents.get(targetId);
+    const parent = targetParent ? document.nodes[targetParent.parentId] : undefined;
+    const targetSlot = targetParent?.slot;
     const parentDefinition = parent ? getAvioComponent(parent.type) : undefined;
     const acceptsBeside = Boolean(parent && targetSlot && !parent.meta?.locked && parentDefinition?.slots[targetSlot]?.accepts.includes(sourceType));
     if (!acceptsInside && !acceptsBeside) return null;
