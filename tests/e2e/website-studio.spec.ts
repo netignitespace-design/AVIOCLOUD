@@ -628,6 +628,39 @@ test('selected canvas element keeps its contextual toolbar available when the po
   await expect(toolbar.getByRole('button', { name: 'Edit element' })).toBeEnabled();
 });
 
+test('selected contextual toolbar stays anchored while the editor scrolls', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio');
+  const heading = page.getByRole('heading', { name: 'A better space for your business.', exact: true });
+  await heading.click();
+
+  const toolbar = page.locator('.avio-native-node-toolbar');
+  await expect(toolbar).toBeVisible();
+  const scrollResult = await heading.evaluate((element) => {
+    let parent = element.parentElement;
+    while (parent && parent !== document.body) {
+      const style = getComputedStyle(parent);
+      if (/(auto|scroll)/.test(style.overflowY) && parent.scrollHeight > parent.clientHeight + 4) {
+        parent.scrollTop += Math.min(160, parent.scrollHeight - parent.clientHeight);
+        return 'ancestor';
+      }
+      parent = parent.parentElement;
+    }
+    window.scrollBy(0, 160);
+    return 'window';
+  });
+  await expect.poll(() => toolbar.evaluate((element) => {
+    const selected = document.querySelector('[data-avio-node-id][data-avio-selected="true"]');
+    if (!selected) return false;
+    const toolbarRect = element.getBoundingClientRect();
+    const selectedRect = selected.getBoundingClientRect();
+    const above = Math.abs(toolbarRect.bottom - selectedRect.top + 38) < 12;
+    const below = Math.abs(toolbarRect.top - selectedRect.bottom - 8) < 12;
+    return above || below;
+  })).toBe(true);
+  expect(['ancestor', 'window']).toContain(scrollResult);
+});
+
 test('contextual toolbar follows element selection from Layers', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio');
