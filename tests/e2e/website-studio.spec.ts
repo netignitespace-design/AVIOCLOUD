@@ -1574,9 +1574,15 @@ test('simple mode guides first-time editing and keeps advanced tools tucked away
   await page.getByRole('button', { name: 'Advanced' }).click();
   await expect(page.getByRole('button', { name: 'Layers' })).toBeVisible();
   await page.getByRole('button', { name: 'More' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Accessibility' })).toBeVisible();
+  const toolsMenu = page.getByRole('menu', { name: 'Website tools' });
+  await expect(toolsMenu.getByRole('menuitem', { name: 'Accessibility' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(toolsMenu).toHaveCount(0);
 
+  await page.getByRole('button', { name: 'More' }).click();
+  await expect(toolsMenu).toBeVisible();
   await page.getByRole('button', { name: 'Simple' }).click();
+  await expect(toolsMenu).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Layers' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Dismiss quick start' }).click();
   await expect(quickStart).toHaveCount(0);
