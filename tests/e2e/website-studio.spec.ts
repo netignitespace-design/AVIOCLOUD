@@ -636,19 +636,11 @@ test('selected contextual toolbar stays anchored while the editor scrolls', asyn
 
   const toolbar = page.locator('.avio-native-node-toolbar');
   await expect(toolbar).toBeVisible();
-  const scrollResult = await heading.evaluate((element) => {
-    let parent = element.parentElement;
-    while (parent && parent !== document.body) {
-      const style = getComputedStyle(parent);
-      if (/(auto|scroll)/.test(style.overflowY) && parent.scrollHeight > parent.clientHeight + 4) {
-        parent.scrollTop += Math.min(160, parent.scrollHeight - parent.clientHeight);
-        return 'ancestor';
-      }
-      parent = parent.parentElement;
-    }
-    window.scrollBy(0, 160);
-    return 'window';
-  });
+  const scrollContainer = page.locator('.avio-native-canvas-scroll');
+  const scrollBefore = await scrollContainer.evaluate((element) => element.scrollTop);
+  await scrollContainer.evaluate((element) => { element.scrollTop = Math.min(160, element.scrollHeight - element.clientHeight); });
+  await expect.poll(() => scrollContainer.evaluate((element) => element.scrollTop)).toBeGreaterThan(scrollBefore);
+
   await expect.poll(() => toolbar.evaluate((element) => {
     const selected = document.querySelector('[data-avio-node-id][data-avio-selected="true"]');
     if (!selected) return false;
@@ -658,8 +650,7 @@ test('selected contextual toolbar stays anchored while the editor scrolls', asyn
     const below = Math.abs(toolbarRect.top - selectedRect.bottom - 8) < 12;
     return above || below;
   })).toBe(true);
-  expect(['ancestor', 'window']).toContain(scrollResult);
-});
+  });
 
 test('contextual toolbar follows element selection from Layers', async ({ page }) => {
   await installWebsiteStudioMocks(page);
