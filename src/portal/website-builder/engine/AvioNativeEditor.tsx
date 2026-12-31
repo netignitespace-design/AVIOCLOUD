@@ -1265,6 +1265,8 @@ export function AvioNativeEditor({
       const template = getAvioTemplates().find((item) => item.id === templateId);
       if (!template) throw new Error('Unknown template.');
       if (template.category === 'header' || template.category === 'footer') {
+        const currentPart = siteManifest.globalParts[template.category];
+        if (currentPart && !window.confirm('Replace the active site-wide ' + template.category + ' with "' + template.name + '"? The current global part will be replaced across this website.')) return;
         const part = createAvioGlobalPartFromTemplate(template.category, template.id, 'sitepart-' + makeId(), template.name, makeId);
         setSiteManifest((current) => ({ ...current, globalParts: { ...current.globalParts, [template.category]: part } }));
         setStatus('Unsaved changes');
@@ -2780,7 +2782,26 @@ export function AvioNativeEditor({
                 <p className="avio-native-panel-copy">These parts are shared across pages using this site manifest.</p>
                 <div className="avio-native-site-switch"><button type="button" className={sitePartKind === 'header' ? 'is-active' : ''} onClick={() => setSitePartKind('header')}>Header</button><button type="button" className={sitePartKind === 'footer' ? 'is-active' : ''} onClick={() => setSitePartKind('footer')}>Footer</button></div>
                 {siteManifest.globalParts[sitePartKind] ? (
-                  <div className="avio-native-global-part-card"><span className="avio-native-global-part-status">Active site-wide {sitePartKind}</span><strong>{siteManifest.globalParts[sitePartKind]?.name}</strong><button type="button" className="avio-native-site-part" onClick={() => enterGlobalPartEdit(sitePartKind)}>Edit in canvas</button><button type="button" className="avio-native-site-part" onClick={() => { setTemplateCategory(sitePartKind); setStartMode('siteParts'); setTemplateSearch(''); setActivePanel('templates'); setPanelOpen(true); setDesktopPanelCollapsed(false); }}>Replace template</button><button type="button" className="avio-native-global-part-remove" onClick={() => { setSiteManifest((current) => { const globalParts = { ...current.globalParts }; delete globalParts[sitePartKind]; return { ...current, globalParts }; }); setStatus('Unsaved changes'); }}>Remove site-wide {sitePartKind}</button></div>
+                  <div className="avio-native-global-part-card">
+                    <span className="avio-native-global-part-status">Active site-wide {sitePartKind}</span>
+                    <label className="avio-native-field"><span>Global part name</span><input key={sitePartKind + siteManifest.globalParts[sitePartKind]!.name} aria-label={'Global ' + sitePartKind + ' name'} defaultValue={siteManifest.globalParts[sitePartKind]!.name} maxLength={80} onBlur={(event) => {
+                      const name = event.currentTarget.value.trim();
+                      const currentName = siteManifest.globalParts[sitePartKind]?.name;
+                      if (!name) { event.currentTarget.value = currentName ?? ''; return; }
+                      if (name !== currentName) setSiteManifest((current) => {
+                        const part = current.globalParts[sitePartKind];
+                        return part ? { ...current, globalParts: { ...current.globalParts, [sitePartKind]: { ...part, name } } } : current;
+                      });
+                    }} /></label>
+                    <button type="button" className="avio-native-site-part" onClick={() => enterGlobalPartEdit(sitePartKind)}>Edit in canvas</button>
+                    <button type="button" className="avio-native-site-part" onClick={() => { setTemplateCategory(sitePartKind); setStartMode('siteParts'); setTemplateSearch(''); setActivePanel('templates'); setPanelOpen(true); setDesktopPanelCollapsed(false); }}>Replace template</button>
+                    <button type="button" className="avio-native-global-part-remove" onClick={() => {
+                      const confirmed = window.confirm('Remove the site-wide ' + sitePartKind + '? It will no longer appear across this website. This does not delete pages or saved library items.');
+                      if (!confirmed) return;
+                      setSiteManifest((current) => { const globalParts = { ...current.globalParts }; delete globalParts[sitePartKind]; return { ...current, globalParts }; });
+                      setStatus('Unsaved changes');
+                    }}>Remove site-wide {sitePartKind}</button>
+                  </div>
                 ) : (
                   <div className="avio-native-coming-soon"><strong>No global {sitePartKind} yet</strong><p>Start with a professionally designed template or build this {sitePartKind} from an empty canvas.</p><button type="button" className="avio-native-site-part" onClick={() => { setTemplateCategory(sitePartKind); setStartMode('siteParts'); setActivePanel('templates'); setPanelOpen(true); setDesktopPanelCollapsed(false); }}>Browse {sitePartKind} templates</button><button type="button" className="avio-native-site-part" onClick={() => { const root = defaultNode(sitePartKind === 'header' ? 'Navigation' : 'Footer'); if (!root) return; root.meta = { ...(root.meta ?? {}), label: 'Blank ' + sitePartKind }; root.props = { ...root.props, builderMode: 'modular', links: [], buttonLabel: '', buttonUrl: '' }; setSiteManifest((current) => ({ ...current, globalParts: { ...current.globalParts, [sitePartKind]: { id: makeId(), kind: sitePartKind, name: 'Blank ' + sitePartKind, rootId: root.id, nodes: { [root.id]: root }, enabled: true } } })); setStatus('Unsaved changes'); }}>＋ Start from scratch</button></div>
                 )}
@@ -4021,12 +4042,6 @@ export function AvioNativeEditor({
                     <>
                       <ColorControl label="Background" value={String(selectedNode.props.background ?? '#f3f6fa')} onChange={(value) => updateProp('background', value)} />
                       <ColorControl label="Text colour" value={String(selectedNode.props.textColor ?? '#172438')} onChange={(value) => updateProp('textColor', value)} />
-                    </>
-                  )}
-                  {(selectedNode.type === 'Navigation' || selectedNode.type === 'Footer') && (
-                    <>
-                      <ColorControl label="Background" value={String(selectedNode.props.background ?? (selectedNode.type === 'Navigation' ? '#ffffff' : '#101827'))} onChange={(value) => updateProp('background', value)} />
-                      <ColorControl label="Text colour" value={String(selectedNode.props.textColor ?? (selectedNode.type === 'Navigation' ? '#172438' : '#ffffff'))} onChange={(value) => updateProp('textColor', value)} />
                     </>
                   )}
                   {(selectedNode.type === 'Navigation' || selectedNode.type === 'Footer') && (
