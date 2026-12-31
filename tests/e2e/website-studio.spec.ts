@@ -998,6 +998,7 @@ test('creates responsive row and column layouts from the section insertion contr
 
   await openStudioTool(page, 'Layers');
   await page.getByRole('button', { name: 'Select layer Two equal columns', exact: true }).click();
+  await page.getByRole('tab', { name: 'Layout' }).click();
   await page.getByRole('button', { name: 'Add column' }).click();
   await expect(row.locator(':scope > .avio-native-column')).toHaveCount(3);
 });
@@ -1533,6 +1534,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByRole('button', { name: 'Headers' }).click();
   await page.locator('.avio-native-template-card').first().getByRole('button', { name: 'Use template' }).click();
   await expect(page.locator('.avio-native-global-part-card')).toContainText('Active site-wide header');
+  await page.getByRole('button', { name: 'Close builder panel' }).click();
   await page.locator('.avio-native-canvas-scroll .avio-native-navigation').hover();
   await page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Edit element' }).click();
   await expect(page.getByText('Northstar Demo / Editing global header')).toBeVisible();
