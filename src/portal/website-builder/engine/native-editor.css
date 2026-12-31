@@ -304,6 +304,20 @@ html.light .avio-native-canvas-scroll {
   color: var(--avio-studio-accent-text);
   box-shadow: inset 0 0 0 1px var(--avio-studio-accent-border);
 }
+.avio-native-breakpoint-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  margin-left: 5px;
+  padding-inline: 4px;
+  border-radius: 999px;
+  background: var(--avio-studio-accent-soft);
+  color: var(--avio-studio-accent-text);
+  font-size: 9px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
 
 .avio-native-zoom {
   display: inline-flex;
@@ -3144,7 +3158,8 @@ html.light .avio-native-canvas-scroll {
 .avio-native-left-panel.is-open{display:flex!important;position:absolute;z-index:80;top:14px;left:14px;bottom:14px;width:min(360px,calc(100vw - 28px));border:1px solid var(--avio-studio-border-strong);border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.42);}
 .avio-native-left-panel .avio-native-rail{display:none!important;}
 .avio-native-left-panel .avio-native-panel-content{position:relative;inset:auto;transform:none!important;pointer-events:auto!important;width:100%;padding:18px 16px 24px;border-radius:14px;}
-.avio-native-drawer-backdrop{display:none!important;}
+/* A tool drawer is modal to the canvas: dim the work area and allow an outside click to dismiss it. The backdrop is only mounted while a drawer is open. */
+.avio-native-drawer-backdrop{display:block!important;position:absolute;inset:0;z-index:60;background:rgba(6,9,14,.34);backdrop-filter:blur(1px);cursor:default;}
 .avio-native-inspector{position:absolute;z-index:65;top:14px;right:14px;width:min(360px,calc(100vw - 28px));max-height:calc(100% - 28px);overflow:auto;border:1px solid var(--avio-studio-border-strong);border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.42);opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-6px) scale(.985);transition:opacity 150ms ease,transform 150ms ease,visibility 150ms ease;}
 .avio-native-inspector.is-open{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0) scale(1);}
 .avio-native-main{flex:1 1 auto;width:100%;}
@@ -3491,6 +3506,32 @@ html.light .avio-native-section-template-grid > button {
 
 .avio-native-layer-collapse,.avio-native-layer-collapse-placeholder{flex:0 0 22px;width:22px;height:26px;display:grid;place-items:center;border:0;border-radius:5px;background:transparent;color:var(--avio-studio-muted);font-size:14px;cursor:pointer;}
 .avio-native-layer-collapse:hover,.avio-native-layer-collapse:focus-visible{background:var(--avio-studio-hover);color:var(--avio-studio-text);outline:1px solid var(--avio-studio-accent-border);}
+@media (pointer: coarse) {
+  .avio-native-layer-row { gap: 4px; }
+  .avio-native-layer-collapse,
+  .avio-native-layer-collapse-placeholder {
+    flex-basis: 36px;
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+  }
+  .avio-native-layer-toggle {
+    flex-basis: 36px;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    font-size: 14px;
+    touch-action: manipulation;
+  }
+  .avio-native-layer-move-controls { gap: 4px; }
+  .avio-native-layer-move {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+  }
+}
 .avio-native-block-search{margin:10px 0 14px;}
 .avio-native-diagnostics-panel{display:grid;gap:12px;padding-bottom:20px;}
 .avio-native-diagnostics-summary{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:4px 8px;padding:14px;border:1px solid var(--avio-studio-border);border-radius:10px;background:var(--avio-studio-panel);}
@@ -3538,10 +3579,13 @@ html.light .avio-native-section-template-grid > button {
 .avio-native-inspector-style-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
 
 
-/* Compact Divi-style controls appear only while hovering a canvas element. */
+/* Compact contextual controls follow the hovered or selected canvas element. */
 .avio-native-canvas--interactive { position: relative; }
 .avio-native-node-toolbar {
   position: absolute;
+  box-sizing: border-box;
+  max-width: calc(100% - 8px);
+  flex-wrap: wrap;
   z-index: 80;
   display: flex;
   align-items: center;
@@ -3802,6 +3846,7 @@ html.light .avio-native-section-template-grid > button {
 }
 
 .avio-native-column:hover > .avio-native-column-resize,
+.avio-native-column[data-avio-selected="true"] > .avio-native-column-resize,
 .avio-native-column:focus-within > .avio-native-column-resize,
 .avio-native-column-resize:focus-visible,
 .avio-native-column-resize.is-dragging {
@@ -3925,8 +3970,10 @@ html.light .avio-native-section-template-grid > button {
 }
 
 .avio-native-grid:hover .avio-native-grid-resize,
+.avio-native-grid[data-avio-selected="true"] .avio-native-grid-resize,
 .avio-native-grid:focus-within .avio-native-grid-resize,
 .avio-native-grid-layout:hover .avio-native-grid-resize,
+.avio-native-grid-layout[data-avio-selected="true"] .avio-native-grid-resize,
 .avio-native-grid-layout:focus-within .avio-native-grid-resize,
 .avio-native-grid-resize:focus-visible {
   opacity: 1;
@@ -3952,6 +3999,23 @@ html.light .avio-native-section-template-grid > button {
 @media (max-width: 767px) {
   .avio-native-grid-resize {
     display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .avio-native-column-resize {
+    width: 36px;
+    height: 56px;
+    right: -18px;
+  }
+  .avio-native-grid-resize {
+    width: 36px;
+    height: 56px;
+  }
+  .avio-native-section-spacing-handle {
+    min-height: 36px;
+    padding-inline: 12px;
+    font-size: 11px;
   }
 }
 
@@ -5060,4 +5124,127 @@ html.light .avio-native-section-template-grid > button {
     padding-inline: 4px;
     font-size: 9px;
   }
+}
+
+
+.avio-native-breakpoint-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 8px 0 14px;
+  padding: 9px 10px;
+  border: 1px solid var(--avio-studio-border, rgba(148, 163, 184, .18));
+  border-radius: 9px;
+  background: var(--avio-studio-panel, rgba(15, 23, 42, .35));
+  color: var(--avio-studio-muted, #94a3b8);
+  font-size: 11px;
+}
+.avio-native-breakpoint-summary button {
+  flex: 0 0 auto;
+  border: 0;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: var(--avio-studio-accent-soft, rgba(59, 130, 246, .12));
+  color: var(--avio-studio-accent-text, #60a5fa);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.avio-native-breakpoint-summary button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.avio-native-breakpoint-summary button:focus-visible {
+  outline: 2px solid var(--avio-studio-accent, #3984ff);
+  outline-offset: 2px;
+}
+
+
+.avio-native-layer-move-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+  padding-inline: 2px;
+}
+.avio-native-layer-move {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--avio-studio-border, rgba(148, 163, 184, .18));
+  border-radius: 6px;
+  background: transparent;
+  color: var(--avio-studio-muted, #94a3b8);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.avio-native-layer-move:hover:not(:disabled) {
+  background: var(--avio-studio-accent-soft, rgba(59, 130, 246, .12));
+  color: var(--avio-studio-accent-text, #60a5fa);
+}
+.avio-native-layer-move:disabled {
+  opacity: .3;
+  cursor: not-allowed;
+}
+.avio-native-layer-move:focus-visible {
+  outline: 2px solid var(--avio-studio-accent, #3984ff);
+  outline-offset: 2px;
+}
+
+
+.avio-native-custom-token {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px dashed var(--avio-studio-border, rgba(148, 163, 184, .28));
+  border-radius: 10px;
+  background: var(--avio-studio-panel, rgba(15, 23, 42, .24));
+}
+.avio-native-custom-token > button {
+  justify-self: start;
+  min-height: 32px;
+  padding: 6px 11px;
+  border: 1px solid var(--avio-studio-accent, #3984ff);
+  border-radius: 7px;
+  background: var(--avio-studio-accent-soft, rgba(59, 130, 246, .12));
+  color: var(--avio-studio-accent-text, #60a5fa);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.avio-native-custom-token > button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+
+.avio-native-brand-copy .avio-native-context-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+.avio-native-context-prefix {
+  flex: 0 0 auto;
+  color: var(--avio-studio-text-muted);
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: .08em;
+}
+.avio-native-context-value {
+  min-width: 0;
+  max-width: 112px;
+  overflow: hidden;
+  color: var(--avio-studio-text);
+  font-size: 10px;
+  font-weight: 600;
+  text-overflow: ellipsis;
 }
