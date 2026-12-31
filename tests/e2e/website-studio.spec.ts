@@ -1557,7 +1557,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.locator('.avio-native-section-template-grid button').first().click();
   const headerSection = page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section').last();
   await expect(headerSection).toHaveCount(1);
-  await headerSection.click();
+  await headerSection.click({ position: { x: 2, y: 2 } });
   await headerSection.hover({ position: { x: 4, y: 4 } });
   const headerSpacingHandle = headerSection.locator('.avio-native-section-spacing-handle--top');
   await expect(headerSpacingHandle).toBeVisible();
