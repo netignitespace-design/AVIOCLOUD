@@ -149,7 +149,7 @@ assert.ok(nativeEditor.includes('onMovePage'));
 assert.ok(nativeEditor.includes('siteManifestEnabled ?'));
 assert.ok(nativeEditor.includes('editingPageSlug'));
 assert.ok(nativeEditor.includes('autosaveDelayMs'));
-assert.ok(nativePageRenderer.includes('onDrop={interactive') && nativePageRenderer.includes('onInsertComponent?.(componentType, targetId, position)'), 'Canvas drag-and-drop must route compatible block drops into the editor insertion command.');
+assert.ok(nativePageRenderer.includes('onDrop={interactive ?') && nativePageRenderer.includes('else if (intent.componentType) onInsertComponent?.(intent.componentType, intent.targetId, intent.position)'), 'Canvas drag-and-drop must route compatible block drops into the editor insertion command.');
 assert.ok(nativePageRenderer.includes('disableSubmission = interactive || previewMode'), 'Contact forms must not submit from the editor or draft preview.');
 assert.ok(nativePageRenderer.includes('role="group" aria-label="Contact form preview"') && nativePageRenderer.includes("type={disableSubmission ? 'button' : 'submit'}"), 'Draft forms must render without a form element or submit-capable control.');
 assert.ok(nativeEditor.includes('previewMode') && nativeEditor.includes("'ContactForm'"), 'Draft preview must opt into safe form mode and expose the approved contact form block.');
