@@ -377,7 +377,10 @@ async function openStudioTool(page: Page, label: string) {
     }
   }
   await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('menuitem', { name: label, exact: true }).click();
+  const menuLabel: Record<string, string> = {
+    'Content blocks': 'Add anything',
+  };
+  await page.getByRole('menuitem', { name: menuLabel[label] ?? label, exact: true }).click();
 }
 
 test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
