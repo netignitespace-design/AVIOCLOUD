@@ -1397,6 +1397,63 @@ test('saves reusable sections and independent blocks across pages and exposes th
   await expect(page.getByRole('textbox', { name: 'Wide content width' })).toBeVisible();
 });
 
+
+test('updates a saved reusable component from a selected element without changing existing copies', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+
+  await openStudioTool(page, 'Layers');
+  const sourceSection = page.locator('.avio-native-layer-row').filter({ hasText: 'Section' }).first();
+  await expect(sourceSection).toBeVisible();
+  await sourceSection.locator('.avio-native-layer').click();
+
+  await openStudioTool(page, 'Start & templates');
+  await page.getByRole('button', { name: 'Saved blocks', exact: true }).click();
+  await page.getByLabel('Block name').fill('Reusable component to update');
+  await page.getByRole('button', { name: 'Save as block' }).click();
+  const componentCard = page.locator('.avio-native-saved-component-card').filter({ hasText: 'Reusable component to update' });
+  await expect(componentCard).toBeVisible();
+
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).click();
+  const sourceHeading = page.locator('.avio-native-canvas-scroll [data-avio-node-type="Heading"]').last();
+  await expect(sourceHeading).toBeVisible();
+  await sourceHeading.hover();
+  await page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Edit text' }).click();
+  const inlineEditor = page.locator('.avio-native-inline-editor');
+  await inlineEditor.fill('Library snapshot heading');
+  await inlineEditor.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Library snapshot heading', exact: true })).toBeVisible();
+
+  await openStudioTool(page, 'Layers');
+  const updatedSection = page.locator('.avio-native-layer-row').filter({ hasText: 'Section' }).first();
+  await updatedSection.locator('.avio-native-layer').click();
+  await openStudioTool(page, 'Start & templates');
+  await page.getByRole('button', { name: 'Saved blocks', exact: true }).click();
+
+  page.once('dialog', (dialog) => dialog.accept());
+  await componentCard.getByRole('button', { name: 'Update from selected', exact: true }).click();
+  await expect(page.locator('.avio-native-save-state')).toHaveText('Unsaved changes');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
+
+  await sourceHeading.hover();
+  await page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Edit text' }).click();
+  await inlineEditor.fill('Live copy diverged');
+  await inlineEditor.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Live copy diverged', exact: true })).toBeVisible();
+
+  await openStudioTool(page, 'Layers');
+  await page.getByRole('button', { name: 'Select layer Page', exact: true }).click();
+  await openStudioTool(page, 'Start & templates');
+  await page.getByRole('button', { name: 'Saved blocks', exact: true }).click();
+  await componentCard.getByRole('button', { name: 'Insert copy', exact: true }).click();
+
+  const canvasHeadings = page.locator('.avio-native-canvas-scroll [data-avio-node-type="Heading"]');
+  await expect(canvasHeadings.filter({ hasText: 'Library snapshot heading' })).toHaveCount(1);
+  await expect(canvasHeadings.filter({ hasText: 'Live copy diverged' })).toHaveCount(1);
+});
+
 test('native AVIO workspace manages pages, global parts, design tokens and media library', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
