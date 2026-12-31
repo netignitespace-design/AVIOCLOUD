@@ -597,6 +597,11 @@ html.light .avio-native-canvas-scroll {
   display: none;
 }
 
+.avio-native-workspace.is-dragging-component .avio-native-drawer-backdrop {
+  pointer-events: none !important;
+  opacity: 0;
+}
+
 /* Left Panel (Rail + Drawer) */
 .avio-native-left-panel {
   display: flex;
