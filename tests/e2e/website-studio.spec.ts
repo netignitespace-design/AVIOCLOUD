@@ -1011,7 +1011,7 @@ test('creates responsive row and column layouts from the section insertion contr
   await page.getByRole('button', { name: 'Close builder panel' }).click();
   await page.locator('.avio-native-inspector').getByRole('tab', { name: 'Layout' }).click();
   await expect(page.locator('.avio-native-inspector').getByRole('tab', { name: 'Layout' })).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('button', { name: 'Add column' }).click();
+  await page.getByRole('button', { name: '＋ Add column', exact: true }).click();
   await expect(row.locator(':scope > .avio-native-column')).toHaveCount(3);
 });
 
@@ -1558,6 +1558,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.locator('.avio-native-section-template-grid button').first().click();
   const headerSection = page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section').first();
   await expect(headerSection).toHaveCount(1);
+  await headerSection.click();
   await headerSection.hover({ position: { x: 4, y: 4 } });
   const headerSpacingHandle = page.locator('.avio-native-section-spacing-handle--top').first();
   await expect(headerSpacingHandle).toBeVisible();
