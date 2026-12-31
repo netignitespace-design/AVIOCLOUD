@@ -1549,8 +1549,8 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.locator('.avio-native-template-card').first().getByRole('button', { name: 'Use template' }).click();
   await expect(page.locator('.avio-native-global-part-card')).toContainText('Active site-wide header');
   await page.getByRole('button', { name: 'Edit in canvas' }).click();
-  await expect(page.getByText('Editing global header', { exact: true })).toBeVisible();
-  await expect(page.getByText('Northstar Demo', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Done editing header' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Element hierarchy' })).toContainText('Global header');
   await expect(page.locator('.avio-native-inspector.is-open')).toBeVisible();
   await page.getByRole('button', { name: '＋ Add section or layout' }).click();
   await expect(page.getByRole('dialog', { name: 'Add a section' })).toBeVisible();
@@ -1580,8 +1580,8 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByLabel('Destination').fill('/start');
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation-link').first()).toHaveText('Start');
   await page.getByRole('button', { name: 'Done editing header' }).click();
-  await expect(page.getByText('Editing global header', { exact: true })).toBeVisible();
-  await expect(page.getByText('Northstar Demo', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Done editing header' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Element hierarchy' })).toContainText('Global header');
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section-spacing-handle')).toHaveCount(0);
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation-link').first()).toHaveAttribute('href', '/start');
 
