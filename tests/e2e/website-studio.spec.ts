@@ -468,7 +468,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await openStudioTool(page, 'Content blocks');
     await page.locator('.avio-native-add-groups button').filter({ hasText: /^Row/ }).click();
     await openStudioTool(page, 'Content blocks');
-    await page.locator('.avio-native-add-groups button').filter({ hasText: 'Column' }).click();
+    await page.getByRole('button', { name: 'Column ＋', exact: true }).click();
     await openStudioTool(page, 'Content blocks');
     await page.locator('.avio-native-add-groups button').filter({ hasText: 'Contact form' }).click();
     await expect(page.locator('.avio-native-canvas-scroll .avio-native-row')).toHaveCount(1);
@@ -1594,10 +1594,10 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect.poll(() => page.locator('.avio-native-canvas-scroll .avio-native-section').count()).toBe(sectionsBeforePageInsert + 1);
   const rowsBeforePageInsert = await page.locator('.avio-native-canvas-scroll .avio-native-row').count();
   await openStudioTool(page, 'Content blocks');
-  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Row' }).click();
+  await page.getByRole('button', { name: 'Row ＋', exact: true }).click();
   await expect.poll(() => page.locator('.avio-native-canvas-scroll .avio-native-row').count()).toBe(rowsBeforePageInsert + 1);
   await openStudioTool(page, 'Content blocks');
-  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Column' }).click();
+  await page.getByRole('button', { name: 'Column ＋', exact: true }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-column')).toHaveCount(1);
   await openStudioTool(page, 'Content blocks');
   const globalHeadingBlock = page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).first();
@@ -1648,9 +1648,9 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer')).toContainText('Your heading');
   await openStudioTool(page, 'Content blocks');
-  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Row' }).click();
+  await page.getByRole('button', { name: 'Row ＋', exact: true }).click();
   await openStudioTool(page, 'Content blocks');
-  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Column' }).click();
+  await page.getByRole('button', { name: 'Column ＋', exact: true }).click();
   const footerHeading = page.locator('.avio-native-canvas-scroll .avio-native-footer [data-avio-inline-prop="text"]').filter({ hasText: 'Your heading' }).last();
   const footerColumn = page.locator('.avio-native-canvas-scroll .avio-native-column').last();
   await expect(footerHeading).not.toHaveAttribute('draggable', 'true');
