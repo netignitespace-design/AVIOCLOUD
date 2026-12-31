@@ -1738,8 +1738,8 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(page.locator('.avio-native-coming-soon')).toContainText('No images yet');
 
   await openStudioTool(page, 'Site design');
-  await expect(page.getByText('Brand colours')).toBeVisible();
-  await expect(page.getByText('Typography')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Brand colours', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Typography', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Preview website' }).click();
   const footerPreviewForm = page.locator('.avio-native-preview-body .avio-native-contact-form');
