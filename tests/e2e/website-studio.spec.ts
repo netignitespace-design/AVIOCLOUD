@@ -1689,12 +1689,12 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(footerContactForm.locator('form')).toHaveCount(0);
   await expect(footerContactForm.getByRole('group', { name: 'Contact form preview' })).toBeVisible();
   await openStudioTool(page, 'Layers');
-  await page.getByRole('button', { name: /Select layer .*YOUR BRAND/ }).click();
+  await page.getByRole('button', { name: 'Select layer Footer brand name', exact: true }).click();
   await page.getByRole('button', { name: 'Close builder panel' }).click();
   await page.locator('.avio-native-inspector').getByRole('tab', { name: 'Content' }).click();
   await page.getByLabel('Heading text').fill('AVIO Global Footer');
   await openStudioTool(page, 'Layers');
-  await page.getByRole('button', { name: /Select layer .*Footer/ }).first().click();
+  await page.getByRole('button', { name: 'Select layer Global footer', exact: true }).click();
   await page.getByRole('button', { name: 'Close builder panel' }).click();
   await page.locator('.avio-native-inspector').getByRole('tab', { name: 'Style' }).click();
   await expect(page.getByLabel('Footer background color picker')).toBeVisible();
