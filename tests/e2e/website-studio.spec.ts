@@ -1668,10 +1668,10 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   const footerHeading = page.locator('.avio-native-canvas-scroll .avio-native-footer [data-avio-inline-prop="text"]').filter({ hasText: 'Your heading' }).last();
   const footerColumn = page.locator('.avio-native-canvas-scroll .avio-native-column').last();
   await expect(footerHeading).not.toHaveAttribute('draggable', 'true');
-  await footerHeading.scrollIntoViewIfNeeded();
-  await footerHeading.click({ position: { x: 4, y: 4 } });
+  await openStudioTool(page, 'Layers');
+  await page.getByRole('button', { name: 'Select layer Heading', exact: true }).last().click();
+  await page.getByRole('button', { name: 'Close builder panel' }).click();
   await page.getByRole('button', { name: 'Close inspector' }).click();
-  await footerHeading.hover({ position: { x: 4, y: 4 } });
   const footerDragHandle = page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Drag element' });
   await expect(footerDragHandle).toHaveAttribute('draggable', 'true');
   await footerDragHandle.dragTo(footerColumn);
