@@ -353,20 +353,22 @@ async function setRangeValue(locator: import('@playwright/test').Locator, value:
 }
 
 async function openStudioTool(page: Page, label: string) {
-  // Prefer the current workspace rail. The legacy helper opened the More menu
-  // for every tool, but primary tools now live directly on the rail.
+  // Advanced-only workspaces stay hidden in Simple mode by design.
+  const advancedOnly = ['Site parts', 'Accessibility', 'Performance', 'Version history', 'Website settings'];
+  if (advancedOnly.includes(label)) {
+    const advancedMode = page.getByRole('button', { name: 'Advanced', exact: true });
+    if (await advancedMode.count() && await advancedMode.getAttribute('aria-pressed') !== 'true') {
+      await advancedMode.click();
+    }
+  }
+
   const railLabel: Record<string, string> = {
     'Content blocks': 'Add',
     'Start & templates': 'Library',
     'Media library': 'Media',
     'Site design': 'Design',
-    'Version history': 'History',
-    'Site parts': 'Site parts',
-    'Design assistant': 'Design assistant',
     'Pages': 'Pages',
     'Layers': 'Layers',
-    'Accessibility': 'Accessibility',
-    'Performance': 'Performance',
   };
   const directLabel = railLabel[label];
   if (directLabel) {
@@ -379,6 +381,11 @@ async function openStudioTool(page: Page, label: string) {
   await page.getByRole('button', { name: 'More', exact: true }).click();
   const menuLabel: Record<string, string> = {
     'Content blocks': 'Add anything',
+    'Version history': 'Version history',
+    'Site parts': 'Site parts',
+    'Design assistant': 'Design assistant',
+    'Accessibility': 'Accessibility',
+    'Performance': 'Performance',
   };
   await page.getByRole('menuitem', { name: menuLabel[label] ?? label, exact: true }).click();
 }
@@ -451,7 +458,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
 
     await page.locator('.avio-native-canvas-scroll .avio-native-section').first().click();
     await openStudioTool(page, 'Content blocks');
-    await page.locator('.avio-native-add-groups button').filter({ hasText: 'Row' }).click();
+    await page.locator('.avio-native-add-groups button').filter({ hasText: /^Row/ }).click();
     await openStudioTool(page, 'Content blocks');
     await page.locator('.avio-native-add-groups button').filter({ hasText: 'Column' }).click();
     await openStudioTool(page, 'Content blocks');
@@ -692,7 +699,7 @@ test('selecting a layer scrolls its element back into the canvas viewport', asyn
   expect(scrollBefore).toBeGreaterThan(0);
 
   await openStudioTool(page, 'Layers');
-  await page.getByRole('button', { name: 'Select layer Hero Section' }).click();
+  await page.getByRole('button', { name: 'Select layer Hero Section', exact: true }).click();
   await expect.poll(() => scrollContainer.evaluate((element) => element.scrollTop)).toBeLessThan(scrollBefore);
   await expect(page.locator('.avio-native-node-toolbar')).toHaveAttribute('aria-label', 'Hero Section controls');
 });
@@ -730,7 +737,7 @@ test('contextual add action opens Blocks with the canvas element as its insertio
   const toolbar = page.locator('.avio-native-node-toolbar');
   await toolbar.getByRole('button', { name: 'Add element' }).click();
   await expect(page.locator('.avio-native-left-panel.is-open')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Blocks', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Add anything', exact: true })).toBeVisible();
 
   const headingBlock = page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).first();
   await headingBlock.click();
@@ -1790,7 +1797,7 @@ test('simple mode guides first-time editing and keeps advanced tools tucked away
   await page.getByRole('button', { name: 'Business' }).click();
   await expect(page.getByRole('button', { name: /Contact form/i })).toBeVisible();
   await expect(page.getByRole('button', { name: /Heading/i })).toHaveCount(0);
-  await page.getByRole('button', { name: 'All' }).click();
+  await page.getByRole('button', { name: 'All', exact: true }).click();
 
   await expect(page.getByRole('button', { name: 'Layers' })).toBeVisible();
   await page.getByRole('button', { name: 'Advanced' }).click();
@@ -1839,7 +1846,7 @@ test('responsive visibility and image focal-point controls save per breakpoint',
   await page.getByLabel('Image URL').fill('https://example.com/avio-test-image.jpg');
   await page.getByLabel('Alternative text').fill('A modern workspace with natural light');
   await page.getByLabel('Caption').fill('A workspace designed for focus');
-  await page.getByLabel('Image link').fill('https://example.com/workspaces');
+  await page.getByLabel('Image link', { exact: true }).fill('https://example.com/workspaces');
   await page.getByLabel('Open image link').selectOption('_blank');
   const image = page.locator('.avio-native-canvas-scroll .avio-native-image').last();
   await expect(image).toBeVisible();
