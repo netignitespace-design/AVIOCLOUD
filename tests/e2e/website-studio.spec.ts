@@ -1682,7 +1682,7 @@ test('simple mode guides first-time editing and keeps advanced tools tucked away
   await expect(page.getByRole('button', { name: 'Layers' })).toBeVisible();
   await page.getByRole('button', { name: 'Advanced' }).click();
   await expect(page.getByRole('button', { name: 'Layers' })).toBeVisible();
-  await page.getByRole('button', { name: 'Tools' }).click();
+  await page.getByRole('button', { name: 'More' }).click();
   const toolsMenu = page.getByRole('menu', { name: 'Website tools' });
   await expect(toolsMenu.getByRole('menuitem', { name: 'Accessibility' })).toBeVisible();
   await page.keyboard.press('Escape');
