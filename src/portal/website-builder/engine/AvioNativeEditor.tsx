@@ -2621,7 +2621,7 @@ export function AvioNativeEditor({
         </section>
       )}
       <div className={`avio-native-workspace ${desktopPanelCollapsed ? 'is-left-collapsed' : ''}`}>
-        {panelOpen && (
+        {panelOpen && !draggingComponentType && (
           <div
             className="avio-native-drawer-backdrop"
             onClick={() => { setPanelOpen(false); setInspectorOpen(false); }}
