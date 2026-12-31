@@ -132,7 +132,7 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, mul
     updated_at: new Date().toISOString(),
   };
 
-  const secondSite: any = {
+  let secondSite: any = {
     id: ids.secondSite,
     client_id: ids.client,
     name: 'Second Studio Site',
