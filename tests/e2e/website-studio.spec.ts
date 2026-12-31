@@ -1604,6 +1604,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   const globalHeadingBlock = page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).first();
   await globalHeadingBlock.dragTo(page.locator('.avio-native-column').last());
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('Your heading');
+  await page.getByRole('button', { name: 'Close builder panel' }).click();
   await page.locator('.avio-native-canvas-scroll .avio-native-navigation h3').first().click();
   await page.getByLabel('Heading text').fill('AVIO Global Header');
   await page.getByRole('button', { name: 'Done editing header' }).click();
