@@ -2262,7 +2262,7 @@ test('workspace drawer dismisses when the canvas backdrop is clicked', async ({ 
 });
 
 
-test('duplicates a selected canvas element as an independent editable node', async ({ page }) => {
+test('duplicates and deletes canvas elements with direct undo support', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
 
@@ -2272,17 +2272,25 @@ test('duplicates a selected canvas element as an independent editable node', asy
   const headings = page.locator('.avio-native-canvas-scroll [data-avio-node-type="Heading"]');
   await expect(headings).toHaveCount(1);
   const originalId = await headings.first().getAttribute('data-avio-node-id');
-  await headings.first().click();
+  await headings.first().hover();
 
-  const duplicate = page.getByRole('button', { name: 'Duplicate', exact: true });
-  await expect(duplicate).toBeVisible();
-  await duplicate.click();
+  const toolbar = page.locator('.avio-native-node-toolbar');
+  await expect(toolbar.getByRole('button', { name: 'Duplicate element' })).toBeVisible();
+  await toolbar.getByRole('button', { name: 'Duplicate element' }).click();
 
   await expect(headings).toHaveCount(2);
   const duplicatedId = await headings.last().getAttribute('data-avio-node-id');
   expect(duplicatedId).toBeTruthy();
   expect(duplicatedId).not.toBe(originalId);
   await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(headings).toHaveCount(1);
+
+  await headings.first().hover();
+  const deleteButton = page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Delete element' });
+  await expect(deleteButton).toBeVisible();
+  await deleteButton.click();
+  await expect(headings).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(headings).toHaveCount(1);
 });
