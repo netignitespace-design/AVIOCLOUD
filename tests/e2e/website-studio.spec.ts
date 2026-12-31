@@ -132,7 +132,7 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, mul
     updated_at: new Date().toISOString(),
   };
 
-  const secondSite: any = {
+  let secondSite: any = {
     id: ids.secondSite,
     client_id: ids.client,
     name: 'Second Studio Site',
@@ -307,14 +307,19 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, mul
       return jsonResponse(route, 200, { success: true, revisions: items });
     }
 
-    if (path === '/website-builder/sites/' + ids.site + '/manifest' && method === 'PUT') {
-      site = {
-        ...site,
+    const manifestMatch = path.match(/^\/website-builder\/sites\/([0-9a-f-]+)\/manifest$/i);
+    if (manifestMatch && method === 'PUT') {
+      const targetSite = manifestMatch[1] === ids.site ? site : manifestMatch[1] === ids.secondSite ? secondSite : null;
+      if (!targetSite) return jsonResponse(route, 404, { success: false, error: 'Site not found' });
+      const updatedSite = {
+        ...targetSite,
         manifest: clone(body.manifest),
-        manifest_revision: (site.manifest_revision ?? 0) + 1,
+        manifest_revision: (targetSite.manifest_revision ?? 0) + 1,
         updated_at: new Date().toISOString(),
       };
-      return jsonResponse(route, 200, { success: true, site: clone(site) });
+      if (manifestMatch[1] === ids.site) site = updatedSite;
+      else secondSite = updatedSite;
+      return jsonResponse(route, 200, { success: true, site: clone(updatedSite) });
     }
 
     const restoreMatch = path.match(/^\/website-builder\/pages\/([0-9a-f-]+)\/restore\/(\d+)$/i);
@@ -339,7 +344,7 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, mul
     return route.continue();
   });
 
-  return { requests, getSite: () => clone(site), getPages: () => clone(pages), forceNextPageSaveConflict: (pageId = ids.home) => { forceConflictForPageId = pageId; }, failNextAssetList: () => { failNextAssetList = true; }, setPageSaveDelay: (milliseconds: number) => { pageSaveDelayMs = Math.max(0, milliseconds); } };
+  return { requests, getSite: () => clone(site), getSites: () => clone([site, secondSite]), getPages: () => clone(pages), forceNextPageSaveConflict: (pageId = ids.home) => { forceConflictForPageId = pageId; }, failNextAssetList: () => { failNextAssetList = true; }, setPageSaveDelay: (milliseconds: number) => { pageSaveDelayMs = Math.max(0, milliseconds); } };
 }
 
 async function setRangeValue(locator: import('@playwright/test').Locator, value: string) {
@@ -2160,6 +2165,36 @@ test('website switcher changes the active client website without mixing page con
   await expect.poll(() => switcher.inputValue()).toBe(ids.site);
   await expect(page.getByText('A better space for your business.', { exact: true })).toBeVisible();
   await expect(page.getByText('Second website content stays separate.', { exact: true })).toHaveCount(0);
+});
+
+test('global site parts persist independently when switching between client websites', async ({ page }) => {
+  const { requests, getSites } = await installWebsiteStudioMocks(page, true, true);
+  await page.goto('/portal/website/studio');
+
+  const switcher = page.getByLabel('Switch website');
+  await expect(switcher.locator('option')).toHaveCount(2);
+
+  await switcher.selectOption(ids.secondSite);
+  await expect.poll(() => switcher.inputValue()).toBe(ids.secondSite);
+  await openStudioTool(page, 'Site parts');
+  await page.getByRole('button', { name: 'Header', exact: true }).click();
+  await page.getByRole('button', { name: '＋ Start from scratch' }).click();
+  await expect(page.locator('.avio-native-global-part-card')).toContainText('Active site-wide header');
+  await page.getByLabel('Global header name').fill('Second Site Header');
+  await page.getByLabel('Global header name').press('Tab');
+  await expect.poll(() => getSites().find((item) => item.id === ids.secondSite)?.manifest?.globalParts?.header?.name).toBe('Second Site Header');
+  expect(requests.some((item) => item.method === 'PUT' && item.path === '/website-builder/sites/' + ids.secondSite + '/manifest')).toBeTruthy();
+  expect(requests.some((item) => item.method === 'PUT' && item.path === '/website-builder/sites/' + ids.site + '/manifest')).toBeFalsy();
+
+  await switcher.selectOption(ids.site);
+  await expect.poll(() => switcher.inputValue()).toBe(ids.site);
+  await openStudioTool(page, 'Site parts');
+  await expect(page.locator('.avio-native-global-part-card')).not.toContainText('Second Site Header');
+
+  await switcher.selectOption(ids.secondSite);
+  await expect.poll(() => switcher.inputValue()).toBe(ids.secondSite);
+  await openStudioTool(page, 'Site parts');
+  await expect(page.getByLabel('Global header name')).toHaveValue('Second Site Header');
 });
 
 test('touch pointer dragging can reorder canvas sections without HTML drag-and-drop', async ({ browser }) => {
