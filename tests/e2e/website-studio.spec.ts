@@ -1616,7 +1616,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await globalHeadingEditor.fill('AVIO Global Header');
   await globalHeadingEditor.press('Enter');
   await page.getByRole('button', { name: 'Done editing header' }).click();
-  await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation a').filter({ hasText: 'Home' })).toHaveAttribute('href', '/');
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation a').filter({ hasText: 'Start' })).toHaveAttribute('href', '/start');
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Header');
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('Your heading');
   await openStudioTool(page, 'Site parts');
