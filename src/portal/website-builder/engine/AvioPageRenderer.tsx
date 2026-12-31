@@ -604,7 +604,7 @@ function SectionSpacingHandle({ nodeId, edge, onCommit }: {
   );
 }
 
-function childNodes(node: AvioNode, document: AvioPageDocument, slotName: string, nodeIndexes: Map<string, number>, selectedNodeId?: string | null, resolveAsset?: (assetId: string) => string | undefined, editProps?: Pick<AvioPageRendererProps, 'editing' | 'onInlineEditChange' | 'onInlineEditCommit' | 'onInlineEditCancel' | 'previewMode' | 'onInsertRowAt' | 'onResizeColumn' | 'onResizeGrid' | 'onSpacingChange' | 'protectedNodeIds'>, interactive = false, dropTarget?: { nodeId: string; position: 'inside' | 'before' | 'after'; axis?: 'horizontal' | 'vertical' } | null): ReactNode[] {
+function childNodes(node: AvioNode, document: AvioPageDocument, slotName: string, nodeIndexes: Map<string, number>, selectedNodeId?: string | null, resolveAsset?: (assetId: string) => string | undefined, editProps?: Pick<AvioPageRendererProps, 'editing' | 'onInlineEditChange' | 'onInlineEditCommit' | 'onInlineEditCancel' | 'previewMode' | 'onInsertRowAt' | 'onResizeColumn' | 'onResizeGrid' | 'onSpacingChange' | 'protectedNodeIds'>, interactive = false, dropTarget?: { nodeId: string; position: 'inside' | 'before' | 'after'; axis?: 'horizontal' | 'vertical'; allowed: boolean } | null): ReactNode[] {
   return (node.slots[slotName] ?? []).map((id) => {
     const child = document.nodes[id];
     return child ? <AvioNodeView key={id} node={child} document={document} nodeIndexes={nodeIndexes} selectedNodeId={selectedNodeId} resolveAsset={resolveAsset} {...editProps} interactive={interactive} dropTarget={dropTarget} /> : null;
@@ -638,7 +638,7 @@ type NodeViewProps = {
   onInlineEditCommit?: AvioPageRendererProps['onInlineEditCommit'];
   onInlineEditCancel?: AvioPageRendererProps['onInlineEditCancel'];
   interactive?: boolean;
-  dropTarget?: { nodeId: string; position: 'inside' | 'before' | 'after'; axis?: 'horizontal' | 'vertical' } | null;
+  dropTarget?: { nodeId: string; position: 'inside' | 'before' | 'after'; axis?: 'horizontal' | 'vertical'; allowed: boolean } | null;
   onInsertSectionAt?: (index: number) => void;
   onInsertRowAt?: (sectionId: string) => void;
   onResizeColumn?: AvioPageRendererProps['onResizeColumn'];
@@ -655,6 +655,7 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
     'data-avio-inline-prop': node.type === 'Heading' ? 'text' : node.type === 'RichText' ? 'content' : node.type === 'Button' ? 'label' : undefined,
     'data-avio-drop-position': dropTarget?.nodeId === node.id ? dropTarget.position : undefined,
     'data-avio-drop-axis': dropTarget?.nodeId === node.id ? dropTarget.axis : undefined,
+    'data-avio-drop-allowed': dropTarget?.nodeId === node.id ? String(dropTarget.allowed) : undefined,
     style: { ...baseStyle(node), ...(node.meta?.hidden ? { display: 'none' } : {}) },
   } as const;
 
@@ -1135,7 +1136,7 @@ export function AvioPageRenderer({
   const nodeIndexes = React.useMemo(() => new Map(Object.keys(document.nodes).map((id, index) => [id, index])), [document.nodes]);
   const draggingNodeRef = React.useRef<string | null>(null);
   const canvasRef = React.useRef<HTMLDivElement>(null);
-  const [dropTarget, setDropTarget] = React.useState<{ nodeId: string; position: 'inside' | 'before' | 'after'; axis?: 'horizontal' | 'vertical' } | null>(null);
+  const [dropTarget, setDropTarget] = React.useState<{ nodeId: string; position: 'inside' | 'before' | 'after'; axis?: 'horizontal' | 'vertical'; allowed: boolean } | null>(null);
   const [toolbarTarget, setToolbarTarget] = React.useState<{ nodeId: string; top: number; left: number } | null>(null);
   const handleCanvasMouseMove = (event: React.MouseEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement | null;
@@ -1182,7 +1183,7 @@ export function AvioPageRenderer({
 
   return (
     <div className={['avio-native-renderer', className].filter(Boolean).join(' ')} data-avio-renderer style={themeVariables as React.CSSProperties}>
-      <style>{`.avio-native-canvas--interactive [data-avio-node-id]{cursor:default;transition:outline-color 120ms ease;}.avio-native-canvas--interactive [data-avio-node-id]:hover:not(:has([data-avio-node-id]:hover)){outline:1px dashed rgba(34,119,255,.65);outline-offset:2px;}.avio-native-canvas--interactive [data-avio-inline-prop]{cursor:text;user-select:text;}avio-native-canvas--interactive [data-avio-drop-position=\"before\"]{box-shadow:inset 0 3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"after\"]{box-shadow:inset 0 -3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"inside\"]{outline:2px solid #2878ff!important;outline-offset:-2px;}.avio-native-canvas--interactive [data-avio-selected=\"true\"]{outline:2px solid #2878ff;outline-offset:2px;}.avio-native-inline-editor{box-sizing:border-box;width:100%;max-width:100%;min-height:2.5em;border:1px solid #2878ff!important;border-radius:4px;background:#fff;color:#172438;padding:8px;font:inherit;resize:vertical;outline:none;}.avio-native-page-root a:not(.avio-native-button){color:var(--avio-color-link,inherit);}.avio-native-page-root .avio-native-navigation a,.avio-native-page-root .avio-native-footer a{color:inherit;text-decoration:none;}@media (max-width:767px){.avio-native-grid:not([data-avio-mobile-grid=\"true\"]),.avio-native-grid-layout:not([data-avio-mobile-grid=\"true\"]){grid-template-columns:minmax(0,1fr)!important;}}\n@media(max-width:767px){.avio-native-row:not([data-avio-mobile-direction="custom"]){flex-direction:column!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column:not([data-avio-mobile-width="custom"]){flex:1 1 auto!important;width:100%!important;max-width:100%!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}.avio-native-row[data-avio-mobile-direction="custom"]>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}}\n${responsiveStyles}`}</style>
+      <style>{`.avio-native-canvas--interactive [data-avio-node-id]{cursor:default;transition:outline-color 120ms ease;}.avio-native-canvas--interactive [data-avio-node-id]:hover:not(:has([data-avio-node-id]:hover)){outline:1px dashed rgba(34,119,255,.65);outline-offset:2px;}.avio-native-canvas--interactive [data-avio-inline-prop]{cursor:text;user-select:text;}avio-native-canvas--interactive [data-avio-drop-position=\"before\"]{box-shadow:inset 0 3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"after\"]{box-shadow:inset 0 -3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"inside\"]{outline:2px solid #2878ff!important;outline-offset:-2px;}.avio-native-canvas--interactive [data-avio-drop-position=\"inside\"][data-avio-drop-allowed=\"false\"]{outline:2px dashed #dc5555!important;outline-offset:3px;background-color:rgba(220,85,85,.07)!important;}.avio-native-canvas--interactive [data-avio-selected=\"true\"]{outline:2px solid #2878ff;outline-offset:2px;}.avio-native-inline-editor{box-sizing:border-box;width:100%;max-width:100%;min-height:2.5em;border:1px solid #2878ff!important;border-radius:4px;background:#fff;color:#172438;padding:8px;font:inherit;resize:vertical;outline:none;}.avio-native-page-root a:not(.avio-native-button){color:var(--avio-color-link,inherit);}.avio-native-page-root .avio-native-navigation a,.avio-native-page-root .avio-native-footer a{color:inherit;text-decoration:none;}@media (max-width:767px){.avio-native-grid:not([data-avio-mobile-grid=\"true\"]),.avio-native-grid-layout:not([data-avio-mobile-grid=\"true\"]){grid-template-columns:minmax(0,1fr)!important;}}\n@media(max-width:767px){.avio-native-row:not([data-avio-mobile-direction="custom"]){flex-direction:column!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column:not([data-avio-mobile-width="custom"]){flex:1 1 auto!important;width:100%!important;max-width:100%!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}.avio-native-row[data-avio-mobile-direction="custom"]>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}}\n${responsiveStyles}`}</style>
       <div
         ref={canvasRef}
         className={interactive ? 'avio-native-canvas avio-native-canvas--interactive' : 'avio-native-canvas'}
@@ -1234,9 +1235,31 @@ export function AvioPageRenderer({
             ? (rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0.5)
             : (rect.height > 0 ? (event.clientY - rect.top) / rect.height : 0.5);
           const position = acceptsInside && ratio > 0.2 && ratio < 0.8 ? 'inside' : ratio < 0.5 ? 'before' : 'after';
+          const destination = position === 'inside'
+            ? targetNode
+            : parentElement?.dataset.avioNodeId ? document.nodes[parentElement.dataset.avioNodeId] : undefined;
+          const destinationAccepts = destination && Object.entries(destination.slots).some(([slotName, ids]) => {
+            const definition = getAvioComponent(destination.type);
+            return Boolean(definition?.slots[slotName]?.accepts.includes(sourceType));
+          });
+          let createsCycle = false;
+          if (sourceId) {
+            let ancestorId: string | undefined = targetId;
+            const visited = new Set<string>();
+            while (ancestorId && !visited.has(ancestorId)) {
+              if (ancestorId === sourceId) { createsCycle = true; break; }
+              visited.add(ancestorId);
+              ancestorId = Object.values(document.nodes).find((candidate) =>
+                Object.values(candidate.slots).some((ids) => ids.includes(ancestorId!))
+              )?.id;
+            }
+          }
+          const allowed = Boolean(destinationAccepts) && !createsCycle;
           event.preventDefault();
-          event.dataTransfer.dropEffect = componentType ? 'copy' : 'move';
-          setDropTarget((current) => current?.nodeId === targetId && current.position === position && current.axis === axis ? current : { nodeId: targetId, position, axis });
+          event.dataTransfer.dropEffect = allowed ? (componentType ? 'copy' : 'move') : 'none';
+          setDropTarget((current) => current?.nodeId === targetId && current.position === position && current.axis === axis && current.allowed === allowed
+            ? current
+            : { nodeId: targetId, position, axis, allowed });
         } : undefined}
         onDrop={interactive ? (event) => {
           event.preventDefault();
@@ -1263,9 +1286,29 @@ export function AvioPageRenderer({
               ? (rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0.5)
               : (rect.height > 0 ? (event.clientY - rect.top) / rect.height : 0.5);
             const position = acceptsInside && ratio > 0.2 && ratio < 0.8 ? 'inside' : ratio < 0.5 ? 'before' : 'after';
-            if (sourceId && sourceId !== targetId) {
+            const destination = position === 'inside'
+              ? targetNode
+              : parentElement?.dataset.avioNodeId ? document.nodes[parentElement.dataset.avioNodeId] : undefined;
+            const destinationAccepts = destination && Object.entries(destination.slots).some(([slotName]) => {
+              const definition = getAvioComponent(destination.type);
+              return Boolean(definition?.slots[slotName]?.accepts.includes(sourceType));
+            });
+            let createsCycle = false;
+            if (sourceId) {
+              let ancestorId: string | undefined = targetId;
+              const visited = new Set<string>();
+              while (ancestorId && !visited.has(ancestorId)) {
+                if (ancestorId === sourceId) { createsCycle = true; break; }
+                visited.add(ancestorId);
+                ancestorId = Object.values(document.nodes).find((candidate) =>
+                  Object.values(candidate.slots).some((ids) => ids.includes(ancestorId!))
+                )?.id;
+              }
+            }
+            const allowed = Boolean(destinationAccepts) && !createsCycle;
+            if (allowed && sourceId && sourceId !== targetId) {
               onMoveNode?.(sourceId, targetId, position);
-            } else if (componentType) {
+            } else if (allowed && componentType) {
               onInsertComponent?.(componentType, targetId, position);
             }
           }
