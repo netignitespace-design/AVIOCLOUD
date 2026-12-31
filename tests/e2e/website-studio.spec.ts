@@ -361,9 +361,10 @@ async function openStudioTool(page: Page, label: string) {
   // Advanced-only workspaces stay hidden in Simple mode by design.
   const advancedOnly = ['Site parts', 'Accessibility', 'Performance', 'Version history', 'Website settings'];
   if (advancedOnly.includes(label)) {
-    const advancedMode = page.getByRole('button', { name: 'Advanced', exact: true });
-    if (await advancedMode.count() && await advancedMode.getAttribute('aria-pressed') !== 'true') {
-      await advancedMode.click();
+    const advancedMode = page.locator('.avio-native-mode-switch button').filter({ hasText: /^Advanced$/ });
+    await expect(advancedMode).toHaveCount(1);
+    if (await advancedMode.getAttribute('aria-pressed') !== 'true') {
+      await advancedMode.click({ force: true });
       await expect(advancedMode).toHaveAttribute('aria-pressed', 'true');
     }
   }
@@ -430,7 +431,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await openStudioTool(page, 'Content blocks');
     await page.locator('.avio-native-add-groups button').filter({ hasText: 'Grid' }).click();
     await page.getByRole('tab', { name: 'Layout' }).click();
-    await page.getByLabel('Grid columns').selectOption('2');
+    await page.getByRole('combobox', { name: /Grid columns/ }).last().selectOption('2');
     const gridGap = page.getByRole('textbox', { name: 'Grid gap' });
     await setRangeValue(page.getByRole('slider', { name: 'Grid gap slider' }), '32');
     await expect(gridGap).toHaveValue('32px');
