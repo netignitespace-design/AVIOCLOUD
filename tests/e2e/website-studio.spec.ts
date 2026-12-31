@@ -2168,6 +2168,7 @@ test('global site parts persist independently when switching between client webs
   await page.getByRole('button', { name: '＋ Start from scratch' }).click();
   await expect(page.locator('.avio-native-global-part-card')).toContainText('Active site-wide header');
   await page.getByLabel('Global header name').fill('Second Site Header');
+  await page.getByLabel('Global header name').press('Tab');
   await expect.poll(() => getSites().find((item) => item.id === ids.secondSite)?.manifest?.globalParts?.header?.name).toBe('Second Site Header');
   expect(requests.some((item) => item.method === 'PUT' && item.path === '/website-builder/sites/' + ids.secondSite + '/manifest')).toBeTruthy();
   expect(requests.some((item) => item.method === 'PUT' && item.path === '/website-builder/sites/' + ids.site + '/manifest')).toBeFalsy();
