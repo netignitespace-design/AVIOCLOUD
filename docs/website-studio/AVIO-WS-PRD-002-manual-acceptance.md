@@ -64,7 +64,13 @@ Use this checklist only against the latest approved preview deployment. Do not u
 - [ ] Try an invalid token name and a normalized duplicate (for example, `accentHover` when `accent-hover` exists); confirm they are rejected.
 - [ ] Confirm the published/draft preview resolves the same token values as the editor.
 
-## 5. Templates and reusable components
+## 5. Templates, reusable components and global site parts
+- [ ] Rename the active global header and footer; confirm the new names persist after saving and reopening the site parts panel.
+- [ ] Remove a global header or footer and dismiss the confirmation; confirm the site part remains active.
+- [ ] Confirm removal of a global header or footer; confirm it is removed from every page of the active website without deleting pages or saved library items.
+- [ ] Create a blank global header and footer from scratch, then add editable layout, text, media, navigation links and actions.
+- [ ] Edit a global part and confirm its changes are shared across all pages of the active website only.
+
 - [ ] Preview a full-page layout and a section before insertion; confirm previews do not change the page.
 - [ ] Save an editable element/layout as a reusable component.
 - [ ] Preview the saved component at Desktop, Tablet and Mobile widths.
