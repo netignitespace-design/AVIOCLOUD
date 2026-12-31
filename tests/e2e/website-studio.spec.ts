@@ -1542,7 +1542,10 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Header');
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('Your heading');
   await openStudioTool(page, 'Site parts');
+  await expect(page.getByLabel('Global header name')).toHaveValue('Header');
+  await page.getByLabel('Global header name').fill('AVIO Main Header');
   await page.getByRole('button', { name: 'Footer', exact: true }).click();
+  await expect(page.locator('.avio-native-global-part-card')).toContainText('AVIO Main Header');
   await openStudioTool(page, 'Start & templates');
   await page.getByRole('button', { name: 'Header & footer' }).click();
   await page.getByRole('button', { name: 'Footers' }).click();
@@ -1602,6 +1605,15 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer a').filter({ hasText: 'Privacy' })).toHaveAttribute('href', '/privacy');
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Footer');
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer')).toContainText('Your heading');
+
+  await openStudioTool(page, 'Site parts');
+  await page.getByRole('button', { name: 'Footer', exact: true }).click();
+  page.once('dialog', (dialog) => { void dialog.dismiss(); });
+  await page.getByRole('button', { name: 'Remove site-wide footer' }).click();
+  await expect(page.locator('.avio-native-global-part-card')).toContainText('AVIO Global Footer');
+  page.once('dialog', (dialog) => { void dialog.accept(); });
+  await page.getByRole('button', { name: 'Remove site-wide footer' }).click();
+  await expect(page.getByText('No global footer yet')).toBeVisible();
 
   await openStudioTool(page, 'Media library');
   await expect(page.locator('.avio-native-coming-soon')).toContainText('No images yet');
