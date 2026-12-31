@@ -1062,7 +1062,7 @@ export function AvioNativeEditor({
 
   React.useEffect(() => {
     if (moreMenuOpen) {
-      document.getElementById('avio-native-more-menu')
+      window.document.getElementById('avio-native-more-menu')
         ?.querySelector<HTMLButtonElement>('[role="menuitem"]')
         ?.focus();
     } else if (previousMoreMenuOpenRef.current) {
@@ -2571,7 +2571,7 @@ export function AvioNativeEditor({
         <div id="avio-native-more-menu" className="avio-native-more-menu" role="menu" aria-label="Website tools" onKeyDown={(event) => {
           const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
           if (!items.length) return;
-          const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement);
+          const currentIndex = items.indexOf(window.document.activeElement as HTMLButtonElement);
           if (event.key === 'ArrowDown') {
             event.preventDefault();
             items[(currentIndex + 1 + items.length) % items.length]?.focus();
