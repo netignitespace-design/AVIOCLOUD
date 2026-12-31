@@ -1265,6 +1265,8 @@ export function AvioNativeEditor({
       const template = getAvioTemplates().find((item) => item.id === templateId);
       if (!template) throw new Error('Unknown template.');
       if (template.category === 'header' || template.category === 'footer') {
+        const currentPart = siteManifest.globalParts[template.category];
+        if (currentPart && !window.confirm('Replace the active site-wide ' + template.category + ' with "' + template.name + '"? The current global part will be replaced across this website.')) return;
         const part = createAvioGlobalPartFromTemplate(template.category, template.id, 'sitepart-' + makeId(), template.name, makeId);
         setSiteManifest((current) => ({ ...current, globalParts: { ...current.globalParts, [template.category]: part } }));
         setStatus('Unsaved changes');
