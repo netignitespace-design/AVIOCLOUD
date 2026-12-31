@@ -1688,8 +1688,15 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   const footerContactForm = page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-contact-form');
   await expect(footerContactForm.locator('form')).toHaveCount(0);
   await expect(footerContactForm.getByRole('group', { name: 'Contact form preview' })).toBeVisible();
-  await page.locator('.avio-native-canvas-scroll .avio-native-footer__brand strong').click();
-  await page.getByLabel('Footer brand name').fill('AVIO Global Footer');
+  await openStudioTool(page, 'Layers');
+  await page.getByRole('button', { name: /Select layer .*YOUR BRAND/ }).click();
+  await page.getByRole('button', { name: 'Close builder panel' }).click();
+  await page.locator('.avio-native-inspector').getByRole('tab', { name: 'Content' }).click();
+  await page.getByLabel('Heading text').fill('AVIO Global Footer');
+  await openStudioTool(page, 'Layers');
+  await page.getByRole('button', { name: /Select layer .*Footer/ }).first().click();
+  await page.getByRole('button', { name: 'Close builder panel' }).click();
+  await page.locator('.avio-native-inspector').getByRole('tab', { name: 'Style' }).click();
   await expect(page.getByLabel('Footer background color picker')).toBeVisible();
   await page.getByLabel('Footer text colour', { exact: true }).fill('#334455');
   await expect(page.getByLabel('Footer text colour color picker')).toHaveValue('#334455');
