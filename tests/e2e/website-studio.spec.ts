@@ -1650,6 +1650,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByRole('button', { name: 'Section ＋', exact: true }).click();
   await expect.poll(() => page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-section').count()).toBe(footerSectionsBefore + 1);
   const footerSection = page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-section').last();
+  await page.getByRole('button', { name: 'Close inspector' }).click();
   await footerSection.hover();
   const footerSpacingHandle = footerSection.locator('.avio-native-section-spacing-handle--bottom');
   await expect(footerSpacingHandle).toBeVisible();
