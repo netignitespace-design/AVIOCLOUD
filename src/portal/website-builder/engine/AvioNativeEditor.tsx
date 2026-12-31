@@ -1962,6 +1962,45 @@ export function AvioNativeEditor({
     });
   };
 
+  const updateSavedComponentFromSelection = (componentId: string) => {
+    if (!siteManifestEnabled || globalPartEditingKind || !selectedNode || selectedNode.type === 'PageRoot' || selectedNode.meta?.locked) return;
+    const existing = savedComponents.find((item) => item.id === componentId);
+    if (!existing) return;
+    if (selectedNode.type !== existing.rootType) {
+      setSaveError('Select an element of type ' + (getAvioComponent(existing.rootType)?.label ?? existing.rootType) + ' to update this reusable component.');
+      return;
+    }
+    if (typeof window !== 'undefined' && !window.confirm('Update "' + existing.name + '" from the selected element? Existing inserted copies will not change.')) return;
+    try {
+      const updated = createAvioSavedComponent(document, selectedNode.id, existing.name, existing.id);
+      setSiteManifest((currentSite) => {
+        const currentComponents = readAvioSavedComponents(currentSite.settings);
+        if (!currentComponents.some((item) => item.id === componentId)) {
+          setSaveError('This reusable component is no longer in the website library. Refresh the library and try again.');
+          return currentSite;
+        }
+        const next = {
+          ...currentSite,
+          settings: {
+            ...currentSite.settings,
+            savedComponents: currentComponents.map((item) => item.id === componentId ? updated : item) as unknown as JsonValue,
+          },
+        };
+        const validation = validateAvioSiteManifest(next);
+        if (!validation.valid) {
+          setSaveError(validation.issues.map((item) => item.message).join(' '));
+          return currentSite;
+        }
+        setSaveError('');
+        setAutosavePaused(false);
+        setStatus('Unsaved changes');
+        return next;
+      });
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'This reusable component could not be updated.');
+    }
+  };
+
   const updateNodeStyle = (nodeId: string, property: AvioStyleProperty, value: string) => {
     const target = document.nodes[nodeId];
     if (!target || target.meta?.locked) return;
@@ -2801,6 +2840,7 @@ export function AvioNativeEditor({
                           <div className="avio-native-saved-component-copy"><strong>{item.name}</strong><small>{getAvioComponent(item.rootType)?.label ?? item.rootType} · {Object.keys(item.nodes).length} elements</small></div>
                           <div className="avio-native-saved-section-actions">
                             <button type="button" className="avio-native-template-preview-action" onClick={() => { setSavedComponentPreview(item); setTemplatePreviewViewport('desktop'); }}>Preview</button>
+                            <button type="button" onClick={() => updateSavedComponentFromSelection(item.id)} disabled={saving || globalPartEditingKind !== null || !selectedNode || selectedNode.type !== item.rootType || Boolean(selectedNode.meta?.locked)}>Update from selected</button>
                             <button type="button" onClick={() => insertSavedComponent(item.id)} disabled={saving || globalPartEditingKind !== null}>Insert copy</button>
                             <button type="button" className="avio-native-saved-section-remove" onClick={() => removeSavedComponent(item.id)} disabled={saving} aria-label={'Remove saved block ' + item.name} title="Remove from library">×</button>
                           </div>

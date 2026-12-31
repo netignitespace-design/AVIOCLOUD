@@ -69,6 +69,7 @@ Use this checklist only against the latest approved preview deployment. Do not u
 - [ ] Save an editable element/layout as a reusable component.
 - [ ] Preview the saved component at Desktop, Tablet and Mobile widths.
 - [ ] Insert it twice and confirm each insertion has independent editable nodes.
+- [ ] Update a saved component from a selected element of the same type; confirm the overwrite prompt, then verify future insertions use the updated library version while existing copies remain unchanged.
 - [ ] Edit one inserted copy and confirm the saved library item and other copy do not change.
 - [ ] Remove the library item and confirm already inserted copies remain.
 

@@ -88,7 +88,7 @@ Status: partially implemented; custom colour, typography, spacing, corner-radius
 Acceptance: changing a global token updates all intended references; local overrides remain intact; published output receives the same resolved values.
 
 ### Phase 6 — Templates and reusable components
-Status: core library implemented in PR #173; copy semantics are now stated clearly in the library and preview.
+Status: core library implemented in PR #173; PR #180 adds a validated Update from selected workflow for saved components, with confirmation and regression coverage proving existing copies remain independent.
 - Keep both full-page and section libraries.
 - Preserve live preview before insertion.
 - Make categories, search, favourites and recently used items useful without clutter.
