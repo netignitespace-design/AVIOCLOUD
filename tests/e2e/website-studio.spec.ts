@@ -364,6 +364,7 @@ async function openStudioTool(page: Page, label: string) {
     const advancedMode = page.getByRole('button', { name: 'Advanced', exact: true });
     if (await advancedMode.count() && await advancedMode.getAttribute('aria-pressed') !== 'true') {
       await advancedMode.click();
+      await expect(advancedMode).toHaveAttribute('aria-pressed', 'true');
     }
   }
 
@@ -405,9 +406,9 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.locator('.avio-native-add-groups button').filter({ hasText: 'Section' }).click();
     const section = page.locator('.avio-native-canvas-scroll .avio-native-section').last();
     await page.getByRole('tab', { name: 'Style' }).click();
-    await expect(page.getByLabel('Section background')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Section background', exact: true })).toBeVisible();
     await expect(page.getByLabel('Section background color picker')).toBeVisible();
-    await page.getByLabel('Section background').fill('#0f172a');
+    await page.getByRole('textbox', { name: 'Section background', exact: true }).fill('#0f172a');
     await page.getByRole('tab', { name: 'Layout' }).click();
     const sectionWidth = page.getByRole('textbox', { name: 'Content width' });
     const sectionWidthSlider = page.getByRole('slider', { name: 'Content width slider' });
@@ -420,7 +421,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.locator('.avio-native-add-groups button').filter({ hasText: 'Container' }).click();
     const container = page.locator('.avio-native-canvas-scroll .avio-native-container').last();
     await page.getByRole('tab', { name: 'Layout' }).click();
-    await expect(page.getByLabel('Maximum content width')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Maximum content width', exact: true })).toBeVisible();
     const containerWidth = page.getByRole('textbox', { name: 'Maximum content width' });
     await setRangeValue(page.getByRole('slider', { name: 'Maximum content width slider' }), '720');
     await expect(containerWidth).toHaveValue('720px');
@@ -767,7 +768,7 @@ test('media library reports load failures and supports retry without blocking pa
   await expect(page.getByText('No images yet', { exact: true })).toBeVisible();
   await openStudioTool(page, 'Content blocks');
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
-  await expect(page.locator('.avio-native-canvas-scroll [data-avio-node-type="Heading"]')).toBeVisible();
+  await expect(page.locator('.avio-native-canvas-scroll [data-avio-node-type="Heading"]').filter({ hasText: 'Your heading' }).last()).toBeVisible();
 });
 
 
@@ -775,7 +776,9 @@ test('autosave saves a single edit once and stays idle without repeating request
   const { requests } = await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio');
   const heading = page.getByRole('heading', { name: 'A better space for your business.', exact: true });
-  await heading.dblclick();
+  await heading.scrollIntoViewIfNeeded();
+  await heading.hover();
+  await page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Edit text' }).click();
   const editor = page.locator('.avio-native-inline-editor');
   await editor.fill('One intentional edit');
   await editor.press('Enter');
@@ -802,7 +805,6 @@ test('autosave queues a second save when an edit happens during an in-flight sav
   await expect.poll(pageSaveCount).toBe(1);
   await expect(page.locator('.avio-native-save-state')).toContainText('Saving');
 
-  await page.getByRole('heading', { name: 'First edit', exact: true }).hover();
   await page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Edit text' }).click();
   editor = page.locator('.avio-native-inline-editor');
   await editor.fill('Second edit during save');
@@ -820,7 +822,9 @@ test('native page save keeps edits unsaved when another session wins the revisio
   await expect(page.getByRole('heading', { name: 'A better space for your business.', exact: true })).toBeVisible();
 
   const heading = page.getByRole('heading', { name: 'A better space for your business.', exact: true });
-  await heading.dblclick();
+  await heading.scrollIntoViewIfNeeded();
+  await heading.hover();
+  await page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Edit text' }).click();
   const editor = page.locator('.avio-native-inline-editor');
   await expect(editor).toBeVisible();
   await editor.fill('An edit from a stale session');
@@ -1160,7 +1164,7 @@ test('native inspector exposes editable properties for layout and content compon
 
   await addBlock('Container');
   await page.getByRole('tab', { name: 'Layout' }).click();
-  await expect(page.getByLabel('Maximum content width')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Maximum content width', exact: true })).toBeVisible();
   const containerWidth = page.getByRole('textbox', { name: 'Maximum content width' });
   const containerWidthSlider = page.getByRole('slider', { name: 'Maximum content width slider' });
   await setRangeValue(containerWidthSlider, '1080');
