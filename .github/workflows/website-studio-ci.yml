@@ -18,6 +18,7 @@ on:
   push:
     branches:
       - 'feat/website-studio/**'
+      - 'feat/website-studio-*'
     paths:
       - 'src/portal/website-builder/**'
       - 'src/portal/views/PortalWebsiteStudioNativeBeta.tsx'
