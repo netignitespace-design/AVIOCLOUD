@@ -999,7 +999,8 @@ export function PortalWebsiteStudioNativeBeta() {
   return (
     <div className={isAdmin ? 'avio-native-admin-workspace avio-native-studio-host' : 'avio-native-studio-host'}>
       <AvioNativeEditor
-      key={page.id + ':' + page.title + ':' + page.slug}
+      key={site.id + ':' + page.id + ':' + page.title + ':' + page.slug}
+      siteId={site.id}
       initialDocument={document}
       pageRevision={page.revision}
       manifestRevision={site.manifest_revision}
