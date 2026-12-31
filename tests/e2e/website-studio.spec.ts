@@ -1588,6 +1588,8 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation-link').first()).toHaveAttribute('href', '/start');
 
   // Global site parts use the same nested layout tree and insertion commands as pages.
+  await openStudioTool(page, 'Site parts');
+  await page.getByRole('button', { name: 'Edit in canvas' }).click();
   const sectionsBeforePageInsert = await page.locator('.avio-native-canvas-scroll .avio-native-section').count();
   await openStudioTool(page, 'Content blocks');
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Section' }).click();
