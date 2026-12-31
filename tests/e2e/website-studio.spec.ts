@@ -1645,12 +1645,13 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByLabel('Link label').fill('Privacy policy');
   await page.getByLabel('Destination').fill('/privacy-policy');
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-navigation-link').first()).toHaveText('Privacy policy');
+  const footerSectionsBefore = await page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-section').count();
   await openStudioTool(page, 'Content blocks');
-  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Section' }).click();
-  await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-section')).toHaveCount(1);
-  const footerSection = page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-section').first();
+  await page.getByRole('button', { name: 'Section ＋', exact: true }).click();
+  await expect.poll(() => page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-section').count()).toBe(footerSectionsBefore + 1);
+  const footerSection = page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-section').last();
   await footerSection.hover();
-  const footerSpacingHandle = page.locator('.avio-native-section-spacing-handle--bottom').first();
+  const footerSpacingHandle = footerSection.locator('.avio-native-section-spacing-handle--bottom');
   await expect(footerSpacingHandle).toBeVisible();
   const footerSpacingBefore = await footerSection.evaluate((element) => getComputedStyle(element).paddingBottom);
   await footerSpacingHandle.focus();
