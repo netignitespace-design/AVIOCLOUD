@@ -995,7 +995,16 @@ test('creates responsive row and column layouts from the section insertion contr
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(row).toHaveCSS('flex-direction', 'column');
-  await expect(row.locator('.avio-native-column').first()).toHaveCSS('flex-basis', '100%');
+  await expect.poll(async () => {
+    const columnWidth = await row.locator('.avio-native-column').first().evaluate((element) => element.getBoundingClientRect().width);
+    const rowWidth = await row.evaluate((element) => element.getBoundingClientRect().width);
+    return Math.abs(columnWidth - rowWidth);
+  }).toBeLessThan(1);
+  await expect.poll(async () => {
+    const columnWidth = await row.locator('.avio-native-column').nth(1).evaluate((element) => element.getBoundingClientRect().width);
+    const rowWidth = await row.evaluate((element) => element.getBoundingClientRect().width);
+    return Math.abs(columnWidth - rowWidth);
+  }).toBeLessThan(1);
 
   await openStudioTool(page, 'Layers');
   await page.getByRole('button', { name: 'Select layer Two equal columns', exact: true }).click();
