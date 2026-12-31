@@ -1698,8 +1698,8 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByRole('button', { name: 'Close builder panel' }).click();
   await page.locator('.avio-native-inspector').getByRole('tab', { name: 'Style' }).click();
   await expect(page.getByLabel('Background color picker')).toBeVisible();
-  await page.getByLabel('Text colour', { exact: true }).fill('#334455');
-  await expect(page.getByLabel('Text colour color picker')).toHaveValue('#334455');
+  await page.locator('.avio-native-inspector').getByLabel('Text colour', { exact: true }).last().fill('#334455');
+  await expect(page.locator('.avio-native-inspector').getByLabel('Text colour color picker').last()).toHaveValue('#334455');
   await page.getByRole('button', { name: 'Done editing footer' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer a').filter({ hasText: 'Privacy' })).toHaveAttribute('href', '/privacy');
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Footer');
