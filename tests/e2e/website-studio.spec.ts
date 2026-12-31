@@ -1596,12 +1596,13 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await openStudioTool(page, 'Content blocks');
   await page.getByRole('button', { name: 'Row ＋', exact: true }).click();
   await expect.poll(() => page.locator('.avio-native-canvas-scroll .avio-native-row').count()).toBe(rowsBeforePageInsert + 1);
+  const columnsBeforePageInsert = await page.locator('.avio-native-canvas-scroll .avio-native-column').count();
   await openStudioTool(page, 'Content blocks');
   await page.getByRole('button', { name: 'Column ＋', exact: true }).click();
-  await expect(page.locator('.avio-native-canvas-scroll .avio-native-column')).toHaveCount(1);
+  await expect.poll(() => page.locator('.avio-native-canvas-scroll .avio-native-column').count()).toBe(columnsBeforePageInsert + 1);
   await openStudioTool(page, 'Content blocks');
   const globalHeadingBlock = page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).first();
-  await globalHeadingBlock.dragTo(page.locator('.avio-native-column'));
+  await globalHeadingBlock.dragTo(page.locator('.avio-native-column').last());
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('Your heading');
   await page.locator('.avio-native-canvas-scroll .avio-native-navigation h3').first().click();
   await page.getByLabel('Heading text').fill('AVIO Global Header');
