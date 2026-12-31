@@ -169,7 +169,7 @@ assert.ok(nativeEditorCss.includes('.avio-native-canvas--interactive .avio-nativ
 assert.ok(nativeEditor.includes("['Section', 'Container', 'Row', 'Column', 'Stack'"), 'The block palette must expose row and column layout primitives.');
 assert.ok(nativePageRenderer.includes('data-avio-drop-position') && nativeEditorCss.includes('[data-avio-drop-position="inside"]'), 'Canvas drag-and-drop must show a visible insertion target.');
 assert.ok(nativeEditor.includes('latestDocumentRef.current') && nativeEditor.includes('latestSiteManifestRef.current'), 'Autosave must detect edits made while a save request is in flight.');
-assert.ok(nativeEditor.includes('if (latestSnapshot === savedSnapshot)') && nativeEditor.includes('New changes need saving'), 'Autosave must preserve newer local recovery drafts instead of clearing them after an older save completes.');
+assert.ok(nativeEditor.includes('const hasNewerChanges = latestSnapshot !== savedSnapshot') && nativeEditor.includes('if (!hasNewerChanges)') && nativeEditor.includes('New changes need saving') && nativeEditor.includes('followUpSaveRef.current = true'), 'Autosave must preserve newer local recovery drafts instead of clearing them after an older save completes.');
 assert.ok(nativeEditor.includes('evaluateAvioLocalDraftRecovery'));
 assert.ok(nativeEditor.includes('AvioSiteRenderer'));
 assert.ok(nativeEditor.includes('editablePartNodes'), 'Legacy global parts must be normalized with newly declared slots before entering the shared editor.');
