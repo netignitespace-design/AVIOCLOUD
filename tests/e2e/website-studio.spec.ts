@@ -1718,7 +1718,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByRole('button', { name: 'Footer', exact: true }).click();
   page.once('dialog', (dialog) => { void dialog.dismiss(); });
   await page.getByRole('button', { name: 'Remove site-wide footer' }).click();
-  await expect(page.locator('.avio-native-global-part-card')).toContainText('AVIO Global Footer');
+  await expect(page.getByLabel('Global footer name')).toHaveValue('AVIO Global Footer');
   page.once('dialog', (dialog) => { void dialog.accept(); });
   await page.getByRole('button', { name: 'Remove site-wide footer' }).click();
   await expect(page.getByText('No global footer yet')).toBeVisible();
