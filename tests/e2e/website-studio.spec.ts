@@ -1573,8 +1573,8 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section')).toHaveCount(2);
   await headerSection.locator('.avio-native-layout-insert').click();
   await page.locator('.avio-native-layout-preset-grid button').filter({ hasText: 'Two equal columns' }).click();
-  await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-row')).toHaveCount(1);
-  await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-column')).toHaveCount(2);
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-row')).toHaveCount(2);
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-column')).toHaveCount(4);
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation-link')).toHaveCount(4);
   await page.locator('.avio-native-canvas-scroll .avio-native-navigation-link').first().click();
   await expect(page.getByLabel('Link label')).toHaveValue('Home');
