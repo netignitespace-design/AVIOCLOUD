@@ -907,6 +907,29 @@ test('keeps layers hidden by default and allows collapsing layer branches', asyn
   await expect(collapse).toHaveAttribute('aria-expanded', 'true');
 });
 
+test('More menu supports keyboard navigation and restores focus when dismissed', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+
+  const trigger = page.getByRole('button', { name: 'More', exact: true });
+  await expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+  await expect(page.locator('.avio-native-save-state')).toHaveAttribute('aria-live', 'polite');
+  await trigger.click();
+
+  const items = page.getByRole('menuitem');
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(items.nth(1)).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(items.last()).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press('Escape');
+
+  await expect(page.getByRole('menu', { name: 'Website tools' })).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+});
+
 test('opens accessibility, design assistant and performance review panels', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
