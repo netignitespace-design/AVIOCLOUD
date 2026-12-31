@@ -519,6 +519,8 @@ export function AvioNativeEditor({
   const [layoutPickerOpen, setLayoutPickerOpen] = React.useState(false);
   const [layoutInsertSectionId, setLayoutInsertSectionId] = React.useState<string | null>(null);
   const [moreMenuOpen, setMoreMenuOpen] = React.useState(false);
+  const moreMenuTriggerRef = React.useRef<HTMLButtonElement | null>(null);
+  const previousMoreMenuOpenRef = React.useRef(false);
   const [collapsedLayerIds, setCollapsedLayerIds] = React.useState<Set<string>>(() => new Set());
   const [blockSearch, setBlockSearch] = React.useState('');
   const [blockCategory, setBlockCategory] = React.useState<'all' | 'layout' | 'text' | 'media' | 'business' | 'icons'>('all');
@@ -655,7 +657,9 @@ export function AvioNativeEditor({
   }, [document, siteManifest, onDocumentChange, globalPartEditingKind]);
 
   const currentHistory = historyRef.current!.getState();
-  const editorSnapshot = JSON.stringify({ document, siteManifest });
+  // Avoid serialising the full site document when only transient UI state changes.
+  // Large pages now pay this cost only when the document or site manifest changes.
+  const editorSnapshot = React.useMemo(() => JSON.stringify({ document, siteManifest }), [document, siteManifest]);
   if (!externalDirty) externalDirtyAcknowledgedRef.current = false;
   const isDirty = editorSnapshot !== savedSnapshot || (externalDirty && !externalDirtyAcknowledgedRef.current);
   React.useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
@@ -1055,6 +1059,17 @@ export function AvioNativeEditor({
     window.addEventListener('keydown', handleKeys);
     return () => window.removeEventListener('keydown', handleKeys);
   });
+
+  React.useEffect(() => {
+    if (moreMenuOpen) {
+      window.document.getElementById('avio-native-more-menu')
+        ?.querySelector<HTMLButtonElement>('[role="menuitem"]')
+        ?.focus();
+    } else if (previousMoreMenuOpenRef.current) {
+      moreMenuTriggerRef.current?.focus();
+    }
+    previousMoreMenuOpenRef.current = moreMenuOpen;
+  }, [moreMenuOpen]);
 
   const insertTemplateAtTarget = (templateId: string, targetId: string, position: 'inside' | 'before' | 'after') => {
     const template = getAvioTemplates().find((item) => item.id === templateId);
@@ -2541,19 +2556,36 @@ export function AvioNativeEditor({
           </div>
           <ThemeToggle variant="portal" className="avio-native-theme-toggle" />
           <button type="button" className={'avio-native-wireframe-toggle ' + (wireframeMode ? 'is-active' : '')} onClick={() => setWireframeMode((value) => !value)} aria-pressed={wireframeMode} title="Show page structure without visual styling"><Layers3 size={14} /><span>Wireframe</span></button>
-          <button type="button" className="avio-native-more-trigger" onClick={() => { setMoreMenuOpen((open) => !open); setPanelOpen(false); setInspectorOpen(false); }} aria-expanded={moreMenuOpen} aria-controls="avio-native-more-menu">More</button>
+          <button ref={moreMenuTriggerRef} type="button" className="avio-native-more-trigger" onClick={() => { setMoreMenuOpen((open) => !open); setPanelOpen(false); setInspectorOpen(false); }} aria-haspopup="menu" aria-expanded={moreMenuOpen} aria-controls="avio-native-more-menu">More</button>
           <button type="button" onClick={undo} disabled={!currentHistory.undoStack.length} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
           <button type="button" onClick={redo} disabled={!currentHistory.redoStack.length} aria-label="Redo" title="Redo (Ctrl+Y)">↷</button>
           <button type="button" className="avio-native-inspector-toggle" onClick={() => { setInspectorOpen((open) => !open); setPanelOpen(false); }} aria-expanded={inspectorOpen} aria-label="Inspector">Inspector</button>
           <button type="button" className="avio-native-preview-btn" onClick={openPreview} disabled={Boolean(globalPartEditingKind)} aria-label="Preview website">Preview</button>
-          <span className={`avio-native-save-state ${saveError || externalError ? 'is-error' : isDirty ? 'is-dirty' : ''}`}>
+          <span className={`avio-native-save-state ${saveError || externalError ? 'is-error' : isDirty ? 'is-dirty' : ''}`} role="status" aria-live="polite" aria-atomic="true">
             {saving ? 'Saving…' : isDirty ? 'Unsaved changes' : saveError || externalError ? 'Save failed' : saveStatus || status}
           </span>
           {globalPartEditingKind ? <button type="button" className="avio-native-save" onClick={finishGlobalPartEdit} disabled={Boolean(inlineEdit)}>Done editing {globalPartEditingKind}</button> : <button type="button" className="avio-native-save" onClick={() => void save()} disabled={!isDirty || saving || !onSave || Boolean(inlineEdit)}>{saving ? 'Saving' : 'Save'}</button>}
         </div>
       </header>
       {moreMenuOpen && (
-        <div id="avio-native-more-menu" className="avio-native-more-menu" role="menu" aria-label="Website tools">
+        <div id="avio-native-more-menu" className="avio-native-more-menu" role="menu" aria-label="Website tools" onKeyDown={(event) => {
+          const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+          if (!items.length) return;
+          const currentIndex = items.indexOf(window.document.activeElement as HTMLButtonElement);
+          if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            items[(currentIndex + 1 + items.length) % items.length]?.focus();
+          } else if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            items[currentIndex <= 0 ? items.length - 1 : currentIndex - 1]?.focus();
+          } else if (event.key === 'Home') {
+            event.preventDefault();
+            items[0]?.focus();
+          } else if (event.key === 'End') {
+            event.preventDefault();
+            items[items.length - 1]?.focus();
+          }
+        }}>
           {([
             ['pages', 'Pages'], ['templates', 'Start & templates'], ['add', 'Add anything'], ['layers', 'Layers'],
             ['site', 'Site parts'], ['assets', 'Media library'], ['design', 'Site design'],

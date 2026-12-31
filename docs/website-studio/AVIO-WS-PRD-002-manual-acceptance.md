@@ -8,6 +8,8 @@ Use this checklist only against the latest approved preview deployment. Do not u
 - [ ] Dismiss quick start on one website, switch to a second website, and confirm the second website still shows its own first-run guide.
 - [ ] Confirm the selected website name and current page are visible in the editor.
 - [ ] Open the More menu, dismiss it with Escape, then reopen it and switch editing mode; confirm the menu closes cleanly.
+- [ ] Navigate the More menu with Arrow Up/Down, Home and End; confirm focus returns to the More button after Escape.
+- [ ] Confirm save-state changes are announced through a polite live status region without repeatedly announcing unchanged values.
 - [ ] Open a tool drawer, click the dimmed canvas outside it, and confirm the drawer closes; then open the Inspector and confirm its controls remain interactive above the backdrop.
 - [ ] Switch between two websites and confirm each website opens its own pages, media and saved libraries.
 - [ ] Edit and save a page on the second website, switch back to the first website, and confirm its content is unchanged; return to the second website and confirm its edit persisted.
