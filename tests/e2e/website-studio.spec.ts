@@ -444,7 +444,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await openStudioTool(page, 'Content blocks');
     await page.locator('.avio-native-add-groups button').filter({ hasText: 'Flex' }).click();
     await page.getByRole('tab', { name: 'Layout' }).click();
-    await page.getByRole('group', { name: 'Direction' }).getByRole('button', { name: 'Vertical' }).click();
+    await page.getByRole('group', { name: 'Direction' }).getByRole('button', { name: 'Vertical', exact: true }).click();
     await expect(page.locator('.avio-native-flex').last()).toHaveCSS('flex-direction', 'column');
 
     await openStudioTool(page, 'Content blocks');
@@ -562,6 +562,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await openStudioTool(page, 'Pages');
     const homePageButton = page.getByRole('button', { name: 'Open page Home' });
     if (!(await homePageButton.getAttribute('class'))?.includes('is-active')) await homePageButton.click();
+    await page.getByRole('button', { name: 'Close builder panel' }).click();
     const heading = page.getByText('A better space for your business.', { exact: true });
     await expect(heading).toBeVisible();
     await heading.hover();
@@ -965,7 +966,7 @@ test('opens accessibility, design assistant and performance review panels', asyn
 
   await openStudioTool(page, 'Design assistant');
   await expect(page.getByRole('heading', { name: 'Design assistant' })).toBeVisible();
-  await expect(page.getByText(/nothing changes unless you choose/i)).toBeVisible();
+  await expect(page.getByText(/choose a specific improvement/i)).toBeVisible();
 
   await openStudioTool(page, 'Performance');
   await expect(page.getByRole('heading', { name: 'Performance' })).toBeVisible();
