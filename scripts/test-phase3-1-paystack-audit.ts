@@ -40,9 +40,10 @@ function createMockRes() {
   return { res, state };
 }
 
-function signPaystackHmac(body: string | Buffer, secret: string): string {
+function signPaystackHmac(body: string | Buffer, secret: string, timestamp: number): string {
   const buf = Buffer.isBuffer(body) ? body : Buffer.from(body, 'utf8');
-  return crypto.createHmac('sha512', secret).update(buf).digest('hex');
+  const digest = crypto.createHmac('sha512', secret).update(`${timestamp}.`).update(buf).digest('hex');
+  return `t=${timestamp},v1=whk_test_key:${digest}`;
 }
 
 function createMockSupabaseAdmin(initialTotalCents = 46000) {
@@ -314,13 +315,14 @@ async function runPhase31Tests() {
     data: { id: 12345, reference: 'INV_TEST_REF_001', amount: 46000, currency: 'ZAR', status: 'success' },
   });
   const testSecret = 'whsec_test_secret_key_123';
-  const validSig = signPaystackHmac(testPayload, testSecret);
+  const testTimestamp = Math.floor(Date.now() / 1000);
+  const validSig = signPaystackHmac(testPayload, testSecret, testTimestamp);
 
   // Use injected verifier or test directly
   const origSecret = process.env.PAYSTACK_WEBHOOK_SECRET;
   process.env.PAYSTACK_WEBHOOK_SECRET = testSecret;
 
-  const validResult = paystackPaymentGateway.verifyPaystackWebhook(testPayload, validSig);
+  const validResult = paystackPaymentGateway.verifyPaystackWebhook(testPayload, validSig, undefined, testTimestamp);
   check(validResult.valid === true, 'HMAC-SHA512 webhook signature verification succeeds with correct secret');
 
   // Test 1.3: Webhook signature verification fails with tampered body
@@ -328,12 +330,12 @@ async function runPhase31Tests() {
     event: 'charge.success',
     data: { id: 12345, reference: 'INV_TEST_REF_001', amount: 100, currency: 'ZAR', status: 'success' },
   });
-  const tamperedResult = paystackPaymentGateway.verifyPaystackWebhook(tamperedPayload, validSig);
+  const tamperedResult = paystackPaymentGateway.verifyPaystackWebhook(tamperedPayload, validSig, undefined, testTimestamp);
   check(tamperedResult.valid === false, 'Tampered webhook payload rejected with invalid signature');
 
   // Test 1.4: Webhook signature verification fails with wrong secret
-  const invalidSig = signPaystackHmac(testPayload, 'whsec_wrong_attacker_secret');
-  const wrongSecretResult = paystackPaymentGateway.verifyPaystackWebhook(testPayload, invalidSig);
+  const invalidSig = signPaystackHmac(testPayload, 'whsec_wrong_attacker_secret', testTimestamp);
+  const wrongSecretResult = paystackPaymentGateway.verifyPaystackWebhook(testPayload, invalidSig, undefined, testTimestamp);
   check(wrongSecretResult.valid === false, 'Webhook signed with unknown key rejected');
 
   // Test 1.5: Missing signature header rejected
@@ -342,8 +344,8 @@ async function runPhase31Tests() {
 
   // Test 1.6: Key rotation support with comma-separated secrets
   process.env.PAYSTACK_WEBHOOK_SECRET = 'whsec_old_key,whsec_new_key';
-  const rotatedSig = signPaystackHmac(testPayload, 'whsec_new_key');
-  const rotatedResult = paystackPaymentGateway.verifyPaystackWebhook(testPayload, rotatedSig);
+  const rotatedSig = signPaystackHmac(testPayload, 'whsec_new_key', testTimestamp);
+  const rotatedResult = paystackPaymentGateway.verifyPaystackWebhook(testPayload, rotatedSig, undefined, testTimestamp);
   check(rotatedResult.valid === true, 'Webhook signed with rotated active key passes');
 
   // Restore env
@@ -353,6 +355,51 @@ async function runPhase31Tests() {
   console.log('\n--- 2. Webhook Lifecycle & Atomic Settlement ---');
 
   const { client: sbAdmin, state: sbState, invoiceAId, clientAId, clientBId } = createMockSupabaseAdmin(46000);
+
+  // The webhook route must pass the exact captured Buffer to the verifier and
+  // must never reconstruct signed bytes from the parsed request body.
+  const rawBodyProbe = Buffer.from('{  "event" : "probe" }', 'utf8');
+  let verifierRawBody: Buffer | string | undefined;
+  const rawBodyProbeRes = createMockRes();
+  await handlePaystackWebhookRequest(
+    { body: { event: 'probe' }, rawBody: rawBodyProbe, headers: {} },
+    rawBodyProbeRes.res,
+    {
+      supabaseAdmin: sbAdmin,
+      gateway: {
+        verifyPaystackWebhook: (receivedBody) => {
+          verifierRawBody = receivedBody;
+          return { valid: false, reason: 'probe rejected' };
+        },
+      },
+    },
+  );
+  check(
+    rawBodyProbeRes.state.statusCode === 401 &&
+      Buffer.isBuffer(verifierRawBody) &&
+      verifierRawBody.equals(rawBodyProbe),
+    'Webhook verifier receives the exact original raw request bytes',
+  );
+
+  let verifierCalledWithoutRawBody = false;
+  const missingRawBodyRes = createMockRes();
+  await handlePaystackWebhookRequest(
+    { body: { event: 'probe' }, rawBody: '{"event":"probe"}', headers: {} },
+    missingRawBodyRes.res,
+    {
+      supabaseAdmin: sbAdmin,
+      gateway: {
+        verifyPaystackWebhook: () => {
+          verifierCalledWithoutRawBody = true;
+          return { valid: true, event: 'probe', data: {} };
+        },
+      },
+    },
+  );
+  check(
+    missingRawBodyRes.state.statusCode === 400 && !verifierCalledWithoutRawBody,
+    'Webhook rejects reconstructed/non-Buffer bodies before signature verification',
+  );
 
   // Setup a valid initialized checkout session
   const testRef = 'INV_TEST_REF_2026_001';
@@ -377,7 +424,7 @@ async function runPhase31Tests() {
   await handlePaystackWebhookRequest(
     {
       body: failedEventPayload,
-      rawBody: JSON.stringify(failedEventPayload),
+      rawBody: Buffer.from(JSON.stringify(failedEventPayload), 'utf8'),
       headers: { 'x-paystack-signature': 'mock' },
     },
     failRes,
@@ -402,7 +449,7 @@ async function runPhase31Tests() {
   await handlePaystackWebhookRequest(
     {
       body: unboundPayload,
-      rawBody: JSON.stringify(unboundPayload),
+      rawBody: Buffer.from(JSON.stringify(unboundPayload), 'utf8'),
       headers: { 'x-paystack-signature': 'mock' },
     },
     unboundRes,
@@ -422,7 +469,7 @@ async function runPhase31Tests() {
   await handlePaystackWebhookRequest(
     {
       body: successPayload,
-      rawBody: JSON.stringify(successPayload),
+      rawBody: Buffer.from(JSON.stringify(successPayload), 'utf8'),
       headers: { 'x-paystack-signature': 'mock' },
     },
     succRes,
@@ -445,7 +492,7 @@ async function runPhase31Tests() {
   await handlePaystackWebhookRequest(
     {
       body: successPayload,
-      rawBody: JSON.stringify(successPayload),
+      rawBody: Buffer.from(JSON.stringify(successPayload), 'utf8'),
       headers: { 'x-paystack-signature': 'mock' },
     },
     dupRes,
@@ -472,7 +519,7 @@ async function runPhase31Tests() {
   await handlePaystackWebhookRequest(
     {
       body: conflictPayload,
-      rawBody: JSON.stringify(conflictPayload),
+      rawBody: Buffer.from(JSON.stringify(conflictPayload), 'utf8'),
       headers: { 'x-paystack-signature': 'mock' },
     },
     confRes,
@@ -517,7 +564,7 @@ async function runPhase31Tests() {
     };
     const mismatchRes = createMockRes();
     await handlePaystackWebhookRequest(
-      { body: payload, rawBody: JSON.stringify(payload), headers: { 'x-paystack-signature': 'mock' } },
+      { body: payload, rawBody: Buffer.from(JSON.stringify(payload), 'utf8'), headers: { 'x-paystack-signature': 'mock' } },
       mismatchRes.res,
       {
         supabaseAdmin: isolated.client,
