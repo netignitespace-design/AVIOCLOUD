@@ -2,8 +2,8 @@
 
 Status: approved for implementation
 Production policy: preview-only until the user explicitly approves a production release.
-Current delivery branch: `feat/website-studio-autosave-stability-2026-12-30`
-Current delivery PR: #175 (stacked on #173)
+Current delivery branch: `feat/website-studio-2-1-consolidated-2026-12-31`
+Current delivery PR: #179 (consolidates #174, #175 and #178 on top of #173)
 
 ## Product objective
 
@@ -28,7 +28,7 @@ Status: completed.
 - Establish baseline build and regression gates.
 
 ### Phase 1 — Persistence and document safety
-Status: implemented in PR #175; Vercel preview build passed. Playwright execution and authenticated browser acceptance remain outstanding.
+Status: consolidated in PR #179; focused and repository validation are running against the consolidated head. Browser acceptance and authenticated preview acceptance remain outstanding.
 - Stabilise save-handler identity so parent renders do not continually restart the autosave debounce.
 - Preserve the latest save callback without stale closures.
 - Keep dirty state true when a newer edit arrives during an in-flight save.
@@ -50,7 +50,7 @@ Status: core workspace structure is in place; current website/page context is no
 Acceptance: users can find and complete the five common tasks—open a page, add a section, edit content, change layout, preview—without navigating unrelated admin areas.
 
 ### Phase 3 — Canvas and layout manipulation
-Status: partially implemented; keyboard shortcuts and direct touch-friendly layer move controls are available, with 36px controls on coarse-pointer devices, undo/redo regression coverage, and a contextual canvas toolbar that remains available for the selected element when the pointer leaves the canvas. Canvas drop handling now uses one shared placement decision for preview and release, validates destination-slot compatibility, rejects locked destinations and locked ancestor containers, prevents descendant cycles, and treats the page root as an inside-only drop target. The last TypeScript/Vite build passed on preview commit `ffee7469bace05e349e615f2c04795fabd13a439`. Later changes add Flex/Grid-only order controls, a precomputed parent index, clearer Move into hierarchy labels, persistent selected-element toolbar positioning through responsive resizing and nested scrolling, and automatic toolbar hiding for responsive-hidden selections. Coarse-pointer devices also receive larger column/grid/section resize handles. These changes have not yet been rebuilt. Playwright execution and manual canvas/responsive acceptance remain outstanding.
+Status: consolidated in PR #179; keyboard shortcuts and direct touch-friendly layer move controls are available, with 36px controls on coarse-pointer devices, undo/redo regression coverage, and a contextual canvas toolbar that remains available for the selected element when the pointer leaves the canvas. Canvas drop handling now uses one shared placement decision for preview and release, validates destination-slot compatibility, rejects locked destinations and locked ancestor containers, prevents descendant cycles, and treats the page root as an inside-only drop target. The last TypeScript/Vite build passed on preview commit `ffee7469bace05e349e615f2c04795fabd13a439`. Later changes add Flex/Grid-only order controls, a precomputed parent index, clearer Move into hierarchy labels, persistent selected-element toolbar positioning through responsive resizing and nested scrolling, and automatic toolbar hiding for responsive-hidden selections. Coarse-pointer devices also receive larger column/grid/section resize handles. These changes have not yet been rebuilt. Playwright execution and manual canvas/responsive acceptance remain outstanding.
 - Make selection boundaries, insertion positions and drop targets explicit.
 - Keep the selected element's contextual toolbar available after pointer movement, including when the user selects an element from Layers; reposition it against the selected element rather than leaving a stale hover toolbar, including after responsive canvas resizing and nested editor scrolling; hide it when responsive styles make the selected element non-visible, and scroll off-screen selections into view when selection changes, without forcing the canvas to jump during subsequent Inspector edits.
 - Support safe sibling reordering and nesting with clear compatibility feedback.
