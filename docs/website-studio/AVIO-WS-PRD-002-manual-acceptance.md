@@ -10,10 +10,13 @@ Use this checklist only against the latest approved preview deployment. Do not u
 - [ ] Open the More menu, dismiss it with Escape, then reopen it and switch editing mode; confirm the menu closes cleanly.
 - [ ] Open a tool drawer, click the dimmed canvas outside it, and confirm the drawer closes; then open the Inspector and confirm its controls remain interactive above the backdrop.
 - [ ] Switch between two websites and confirm each website opens its own pages, media and saved libraries.
+- [ ] Edit and save a page on the second website, switch back to the first website, and confirm its content is unchanged; return to the second website and confirm its edit persisted.
 - [ ] Make an unsaved edit, attempt to switch website/page, and confirm the editor protects the dirty draft.
 
 ## 2. Build and arrange content
 - [ ] Add a section and at least two child elements.
+- [ ] Duplicate a selected canvas element and confirm the copy has independent node IDs and editable content; undo and redo the duplication.
+- [ ] Delete an element directly from its canvas toolbar and confirm undo restores it.
 - [ ] Select a nested element, open Add, and confirm the panel shows its full hierarchy and explains the actual insertion behaviour.
 - [ ] Edit heading and rich text directly on the canvas.
 - [ ] Select an element on the canvas, move the pointer outside the canvas, and confirm its contextual toolbar remains available for the selected element.
