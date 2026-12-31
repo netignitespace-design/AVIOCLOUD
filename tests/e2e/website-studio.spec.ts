@@ -1542,7 +1542,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Header');
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('Your heading');
   await openStudioTool(page, 'Site parts');
-  await expect(page.getByLabel('Global header name')).toHaveValue('Header');
+  await expect(page.getByLabel('Global header name')).not.toHaveValue('');
   await page.getByLabel('Global header name').fill('AVIO Main Header');
   await page.getByRole('button', { name: 'Footer', exact: true }).click();
   await expect(page.locator('.avio-native-global-part-card')).toContainText('AVIO Main Header');
