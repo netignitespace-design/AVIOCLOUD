@@ -2294,3 +2294,5 @@ test('duplicates and deletes canvas elements with direct undo support', async ({
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(headings).toHaveCount(1);
 });
+
+});
