@@ -275,7 +275,7 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, mul
 
     if (pageMatch && method === 'PUT') {
       if (pageSaveDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, pageSaveDelayMs));
-      const found = pages.find((item) => item.id === pageMatch[1]);
+      const found = [...pages, ...secondPages].find((item) => item.id === pageMatch[1]);
       if (!found) return jsonResponse(route, 404, { success: false, error: 'Page not found' });
       if (forceConflictForPageId === pageMatch[1]) {
         forceConflictForPageId = null;
@@ -1940,8 +1940,6 @@ test('template preview switches desktop, tablet and mobile widths without insert
   await expect(dialog).toHaveCount(0);
 });
 
-});
-
 
 test('curated icon library inserts editable icons with safe style controls', async ({ page }) => {
   await installWebsiteStudioMocks(page);
@@ -2141,6 +2139,33 @@ test('keeps quick-start dismissal separate for each website', async ({ page }) =
   await expect(page.getByRole('region', { name: 'Website Studio quick start' })).toHaveCount(0);
 });
 
+test('keeps saved page content isolated between two websites', async ({ page }) => {
+  const { requests } = await installWebsiteStudioMocks(page, true, true);
+
+  await page.goto('/portal/website/studio?siteId=' + ids.secondSite);
+  const secondHeading = page.getByRole('heading', { name: 'Second website content stays separate.', exact: true });
+  await expect(secondHeading).toBeVisible();
+  await secondHeading.hover();
+  await page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Edit text' }).click();
+  const inlineEditor = page.locator('.avio-native-inline-editor');
+  await inlineEditor.fill('Updated second website only');
+  const saveRequest = page.waitForRequest((request) =>
+    request.method() === 'PUT' && request.url().includes('/website-builder/pages/' + ids.secondHome)
+  );
+  await inlineEditor.press('Enter');
+  await saveRequest;
+  await expect(page.getByText('All changes saved', { exact: true })).toBeVisible();
+
+  await page.goto('/portal/website/studio?siteId=' + ids.site);
+  await expect(page.getByRole('heading', { name: 'A better space for your business.', exact: true })).toBeVisible();
+  await expect(page.getByText('Updated second website only', { exact: true })).toHaveCount(0);
+
+  await page.goto('/portal/website/studio?siteId=' + ids.secondSite);
+  await expect(page.getByRole('heading', { name: 'Updated second website only', exact: true })).toBeVisible();
+  expect(requests.some((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.secondHome)).toBeTruthy();
+  expect(requests.some((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home)).toBeFalsy();
+});
+
 test('saves dirty page changes before exiting Website Studio', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
@@ -2234,4 +2259,40 @@ test('workspace drawer dismisses when the canvas backdrop is clicked', async ({ 
 
   await expect(drawer).toHaveCount(0);
   await expect(backdrop).toHaveCount(0);
+});
+
+
+test('duplicates and deletes canvas elements with direct undo support', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).click();
+
+  const headings = page.locator('.avio-native-canvas-scroll [data-avio-node-type="Heading"]');
+  await expect(headings).toHaveCount(1);
+  const originalId = await headings.first().getAttribute('data-avio-node-id');
+  await headings.first().hover();
+
+  const toolbar = page.locator('.avio-native-node-toolbar');
+  await expect(toolbar.getByRole('button', { name: 'Duplicate element' })).toBeVisible();
+  await toolbar.getByRole('button', { name: 'Duplicate element' }).click();
+
+  await expect(headings).toHaveCount(2);
+  const duplicatedId = await headings.last().getAttribute('data-avio-node-id');
+  expect(duplicatedId).toBeTruthy();
+  expect(duplicatedId).not.toBe(originalId);
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(headings).toHaveCount(1);
+
+  await headings.first().hover();
+  const deleteButton = page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Delete element' });
+  await expect(deleteButton).toBeVisible();
+  await deleteButton.click();
+  await expect(headings).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(headings).toHaveCount(1);
+});
+
 });
