@@ -1559,7 +1559,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(headerSection).toHaveCount(1);
   await headerSection.click();
   await headerSection.hover({ position: { x: 4, y: 4 } });
-  const headerSpacingHandle = page.locator('.avio-native-section-spacing-handle--top').first();
+  const headerSpacingHandle = headerSection.locator('.avio-native-section-spacing-handle--top');
   await expect(headerSpacingHandle).toBeVisible();
   const headerSpacingBefore = await headerSection.evaluate((element) => getComputedStyle(element).paddingTop);
   await headerSpacingHandle.focus();
