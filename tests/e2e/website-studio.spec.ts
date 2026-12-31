@@ -1716,6 +1716,10 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
 
   await openStudioTool(page, 'Site parts');
   await page.getByRole('button', { name: 'Footer', exact: true }).click();
+  const footerGlobalName = page.getByLabel('Global footer name');
+  await footerGlobalName.fill('AVIO Global Footer');
+  await footerGlobalName.press('Tab');
+  await expect(footerGlobalName).toHaveValue('AVIO Global Footer');
   page.once('dialog', (dialog) => { void dialog.dismiss(); });
   await page.getByRole('button', { name: 'Remove site-wide footer' }).click();
   await expect(page.getByLabel('Global footer name')).toHaveValue('AVIO Global Footer');
