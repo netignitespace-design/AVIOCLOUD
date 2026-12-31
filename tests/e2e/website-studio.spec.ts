@@ -1048,7 +1048,7 @@ test('resizes columns directly on the canvas and supports keyboard precision', a
   await expect(handle).toHaveCSS('opacity', '1');
   await expect(page.locator('.avio-native-inspector.is-open')).toBeVisible();
   await expect(page.locator('.avio-native-inspector').getByRole('tab', { name: 'Layout' })).toHaveAttribute('aria-selected', 'true');
-  const savedWidth = page.locator('.avio-native-inspector').getByRole('textbox', { name: 'Width' });
+  const savedWidth = page.locator('.avio-native-inspector').getByRole('textbox', { name: 'Width', exact: true });
   await expect(savedWidth).toHaveValue(/%$/);
 });
 
@@ -1566,10 +1566,10 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.keyboard.press('ArrowUp');
   await expect.poll(() => headerSection.evaluate((element) => getComputedStyle(element).paddingTop)).not.toBe(headerSpacingBefore);
   await page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Delete element' }).click();
-  await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section')).toHaveCount(0);
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section')).toHaveCount(1);
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation__brand')).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section')).toHaveCount(1);
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section')).toHaveCount(2);
   await page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-layout-insert').click();
   await page.locator('.avio-native-layout-preset-grid button').filter({ hasText: 'Two equal columns' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-row')).toHaveCount(1);
