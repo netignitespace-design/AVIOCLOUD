@@ -1634,6 +1634,9 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByRole('button', { name: 'Header & footer' }).click();
   await page.getByRole('button', { name: 'Footers' }).click();
   await page.locator('.avio-native-template-card').first().getByRole('button', { name: 'Use template' }).click();
+  await openStudioTool(page, 'Site parts');
+  await page.getByRole('button', { name: 'Footer', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit in canvas' }).click();
   await page.locator('.avio-native-canvas-scroll .avio-native-footer').hover();
   await page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Edit element' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer .avio-native-navigation-link')).toHaveCount(3);
