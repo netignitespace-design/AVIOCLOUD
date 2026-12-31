@@ -275,7 +275,7 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, mul
 
     if (pageMatch && method === 'PUT') {
       if (pageSaveDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, pageSaveDelayMs));
-      const found = pages.find((item) => item.id === pageMatch[1]);
+      const found = [...pages, ...secondPages].find((item) => item.id === pageMatch[1]);
       if (!found) return jsonResponse(route, 404, { success: false, error: 'Page not found' });
       if (forceConflictForPageId === pageMatch[1]) {
         forceConflictForPageId = null;
@@ -2137,6 +2137,33 @@ test('keeps quick-start dismissal separate for each website', async ({ page }) =
   await secondSiteQuickStart.getByRole('button', { name: 'Dismiss quick start' }).click();
   await page.reload();
   await expect(page.getByRole('region', { name: 'Website Studio quick start' })).toHaveCount(0);
+});
+
+test('keeps saved page content isolated between two websites', async ({ page }) => {
+  const { requests } = await installWebsiteStudioMocks(page, true, true);
+
+  await page.goto('/portal/website/studio?siteId=' + ids.secondSite);
+  const secondHeading = page.getByRole('heading', { name: 'Second website content stays separate.', exact: true });
+  await expect(secondHeading).toBeVisible();
+  await secondHeading.hover();
+  await page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Edit text' }).click();
+  const inlineEditor = page.locator('.avio-native-inline-editor');
+  await inlineEditor.fill('Updated second website only');
+  const saveRequest = page.waitForRequest((request) =>
+    request.method() === 'PUT' && request.url().includes('/website-builder/pages/' + ids.secondHome)
+  );
+  await inlineEditor.press('Enter');
+  await saveRequest;
+  await expect(page.getByText('All changes saved', { exact: true })).toBeVisible();
+
+  await page.goto('/portal/website/studio?siteId=' + ids.site);
+  await expect(page.getByRole('heading', { name: 'A better space for your business.', exact: true })).toBeVisible();
+  await expect(page.getByText('Updated second website only', { exact: true })).toHaveCount(0);
+
+  await page.goto('/portal/website/studio?siteId=' + ids.secondSite);
+  await expect(page.getByRole('heading', { name: 'Updated second website only', exact: true })).toBeVisible();
+  expect(requests.some((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.secondHome)).toBeTruthy();
+  expect(requests.some((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home)).toBeFalsy();
 });
 
 test('saves dirty page changes before exiting Website Studio', async ({ page }) => {
