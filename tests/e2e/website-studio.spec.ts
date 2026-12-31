@@ -376,7 +376,7 @@ async function openStudioTool(page: Page, label: string) {
       return;
     }
   }
-  await page.getByRole('button', { name: 'Tools', exact: true }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('menuitem', { name: label, exact: true }).click();
 }
 
