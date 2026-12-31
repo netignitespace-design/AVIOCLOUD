@@ -1710,7 +1710,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.locator('.avio-native-inspector').getByLabel('Text colour', { exact: true }).last().fill('#334455');
   await expect(page.locator('.avio-native-inspector').getByLabel('Text colour color picker').last()).toHaveValue('#334455');
   await page.getByRole('button', { name: 'Done editing footer' }).click();
-  await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer a').filter({ hasText: 'Privacy' })).toHaveAttribute('href', '/privacy');
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer a').filter({ hasText: 'Privacy policy' })).toHaveAttribute('href', '/privacy-policy');
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Footer');
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer')).toContainText('Your heading');
 
