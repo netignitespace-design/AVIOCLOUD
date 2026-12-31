@@ -2233,3 +2233,29 @@ test('workspace drawer dismisses when the canvas backdrop is clicked', async ({ 
   await expect(drawer).toHaveCount(0);
   await expect(backdrop).toHaveCount(0);
 });
+
+
+test('duplicates a selected canvas element as an independent editable node', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).click();
+
+  const headings = page.locator('.avio-native-canvas-scroll [data-avio-node-type="Heading"]');
+  await expect(headings).toHaveCount(1);
+  const originalId = await headings.first().getAttribute('data-avio-node-id');
+  await headings.first().click();
+
+  const duplicate = page.getByRole('button', { name: 'Duplicate', exact: true });
+  await expect(duplicate).toBeVisible();
+  await duplicate.click();
+
+  await expect(headings).toHaveCount(2);
+  const duplicatedId = await headings.last().getAttribute('data-avio-node-id');
+  expect(duplicatedId).toBeTruthy();
+  expect(duplicatedId).not.toBe(originalId);
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(headings).toHaveCount(1);
+});
