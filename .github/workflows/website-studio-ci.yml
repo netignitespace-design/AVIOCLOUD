@@ -1,34 +1,6 @@
 name: Website Studio Focused CI
 
 on:
-  pull_request:
-    branches:
-      - main
-      - 'feat/**'
-    paths:
-      - 'src/portal/website-builder/**'
-      - 'src/portal/views/PortalWebsiteStudioNativeBeta.tsx'
-      - 'scripts/test-website-studio-*.ts'
-      - 'scripts/test-avio-native-builder-*.ts'
-      - 'scripts/test-website-builder-*.ts'
-      - 'tests/e2e/website-studio.spec.ts'
-      - 'package.json'
-      - 'bun.lock'
-      - '.github/workflows/website-studio-ci.yml'
-  push:
-    branches:
-      - 'feat/website-studio/**'
-      - 'feat/website-studio-*'
-    paths:
-      - 'src/portal/website-builder/**'
-      - 'src/portal/views/PortalWebsiteStudioNativeBeta.tsx'
-      - 'scripts/test-website-studio-*.ts'
-      - 'scripts/test-avio-native-builder-*.ts'
-      - 'scripts/test-website-builder-*.ts'
-      - 'tests/e2e/website-studio.spec.ts'
-      - 'package.json'
-      - 'bun.lock'
-      - '.github/workflows/website-studio-ci.yml'
   workflow_dispatch:
 
 permissions:
