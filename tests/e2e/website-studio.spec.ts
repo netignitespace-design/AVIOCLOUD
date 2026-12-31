@@ -924,6 +924,10 @@ test('More menu supports keyboard navigation and restores focus when dismissed',
   await expect(items.last()).toBeFocused();
   await page.keyboard.press('Home');
   await expect(items.first()).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(items.last()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(items.first()).toBeFocused();
   await page.keyboard.press('Escape');
 
   await expect(page.getByRole('menu', { name: 'Website tools' })).not.toBeVisible();
