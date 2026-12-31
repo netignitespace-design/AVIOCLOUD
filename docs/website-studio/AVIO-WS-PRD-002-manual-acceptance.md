@@ -73,6 +73,8 @@ Use this checklist only against the latest approved preview deployment. Do not u
 - [ ] Confirm removal of a global header or footer; confirm it is removed from every page of the active website without deleting pages or saved library items.
 - [ ] Create a blank global header and footer from scratch, then add editable layout, text, media, navigation links and actions.
 - [ ] Edit a global part and confirm its changes are shared across all pages of the active website only.
+- [ ] With two client websites, edit and save a global header on the second website; switch to the first and confirm the second website's header is absent; switch back and confirm the second website's header remains intact.
+- [ ] Confirm global header/footer manifest writes use the active website ID and never update another website's manifest.
 
 - [ ] Preview a full-page layout and a section before insertion; confirm previews do not change the page.
 - [ ] Save an editable element/layout as a reusable component.
