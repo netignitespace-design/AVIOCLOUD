@@ -8,6 +8,8 @@ Use this checklist only against the latest approved preview deployment. Do not u
 - [ ] Dismiss quick start on one website, switch to a second website, and confirm the second website still shows its own first-run guide.
 - [ ] Confirm the selected website name and current page are visible in the editor.
 - [ ] Open the More menu, dismiss it with Escape, then reopen it and switch editing mode; confirm the menu closes cleanly.
+- [ ] Navigate the More menu with Arrow Up/Down, Home and End; confirm focus returns to the More button after Escape.
+- [ ] Confirm save-state changes are announced through a polite live status region without repeatedly announcing unchanged values.
 - [ ] Open a tool drawer, click the dimmed canvas outside it, and confirm the drawer closes; then open the Inspector and confirm its controls remain interactive above the backdrop.
 - [ ] Switch between two websites and confirm each website opens its own pages, media and saved libraries.
 - [ ] Edit and save a page on the second website, switch back to the first website, and confirm its content is unchanged; return to the second website and confirm its edit persisted.
@@ -64,11 +66,21 @@ Use this checklist only against the latest approved preview deployment. Do not u
 - [ ] Try an invalid token name and a normalized duplicate (for example, `accentHover` when `accent-hover` exists); confirm they are rejected.
 - [ ] Confirm the published/draft preview resolves the same token values as the editor.
 
-## 5. Templates and reusable components
+## 5. Templates, reusable components and global site parts
+- [ ] Rename the active global header and footer; confirm the new names persist after saving and reopening the site parts panel.
+- [ ] Replace an active global header or footer with a template and dismiss the confirmation; confirm the existing site part remains unchanged.
+- [ ] Remove a global header or footer and dismiss the confirmation; confirm the site part remains active.
+- [ ] Confirm removal of a global header or footer; confirm it is removed from every page of the active website without deleting pages or saved library items.
+- [ ] Create a blank global header and footer from scratch, then add editable layout, text, media, navigation links and actions.
+- [ ] Edit a global part and confirm its changes are shared across all pages of the active website only.
+- [ ] With two client websites, edit and save a global header on the second website; switch to the first and confirm the second website's header is absent; switch back and confirm the second website's header remains intact.
+- [ ] Confirm global header/footer manifest writes use the active website ID and never update another website's manifest.
+
 - [ ] Preview a full-page layout and a section before insertion; confirm previews do not change the page.
 - [ ] Save an editable element/layout as a reusable component.
 - [ ] Preview the saved component at Desktop, Tablet and Mobile widths.
 - [ ] Insert it twice and confirm each insertion has independent editable nodes.
+- [ ] Update a saved component from a selected element of the same type; confirm the overwrite prompt, then verify future insertions use the updated library version while existing copies remain unchanged.
 - [ ] Edit one inserted copy and confirm the saved library item and other copy do not change.
 - [ ] Remove the library item and confirm already inserted copies remain.
 

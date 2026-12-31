@@ -132,7 +132,7 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, mul
     updated_at: new Date().toISOString(),
   };
 
-  const secondSite: any = {
+  let secondSite: any = {
     id: ids.secondSite,
     client_id: ids.client,
     name: 'Second Studio Site',
@@ -307,14 +307,19 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, mul
       return jsonResponse(route, 200, { success: true, revisions: items });
     }
 
-    if (path === '/website-builder/sites/' + ids.site + '/manifest' && method === 'PUT') {
-      site = {
-        ...site,
+    const manifestMatch = path.match(/^\/website-builder\/sites\/([0-9a-f-]+)\/manifest$/i);
+    if (manifestMatch && method === 'PUT') {
+      const targetSite = manifestMatch[1] === ids.site ? site : manifestMatch[1] === ids.secondSite ? secondSite : null;
+      if (!targetSite) return jsonResponse(route, 404, { success: false, error: 'Site not found' });
+      const updatedSite = {
+        ...targetSite,
         manifest: clone(body.manifest),
-        manifest_revision: (site.manifest_revision ?? 0) + 1,
+        manifest_revision: (targetSite.manifest_revision ?? 0) + 1,
         updated_at: new Date().toISOString(),
       };
-      return jsonResponse(route, 200, { success: true, site: clone(site) });
+      if (manifestMatch[1] === ids.site) site = updatedSite;
+      else secondSite = updatedSite;
+      return jsonResponse(route, 200, { success: true, site: clone(updatedSite) });
     }
 
     const restoreMatch = path.match(/^\/website-builder\/pages\/([0-9a-f-]+)\/restore\/(\d+)$/i);
@@ -339,7 +344,7 @@ async function installWebsiteStudioMocks(page: Page, manifestEnabled = true, mul
     return route.continue();
   });
 
-  return { requests, getSite: () => clone(site), getPages: () => clone(pages), forceNextPageSaveConflict: (pageId = ids.home) => { forceConflictForPageId = pageId; }, failNextAssetList: () => { failNextAssetList = true; }, setPageSaveDelay: (milliseconds: number) => { pageSaveDelayMs = Math.max(0, milliseconds); } };
+  return { requests, getSite: () => clone(site), getSites: () => clone([site, secondSite]), getPages: () => clone(pages), forceNextPageSaveConflict: (pageId = ids.home) => { forceConflictForPageId = pageId; }, failNextAssetList: () => { failNextAssetList = true; }, setPageSaveDelay: (milliseconds: number) => { pageSaveDelayMs = Math.max(0, milliseconds); } };
 }
 
 async function setRangeValue(locator: import('@playwright/test').Locator, value: string) {
@@ -918,6 +923,33 @@ test('keeps layers hidden by default and allows collapsing layer branches', asyn
   await expect(collapse).toHaveAttribute('aria-expanded', 'true');
 });
 
+test('More menu supports keyboard navigation and restores focus when dismissed', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+
+  const trigger = page.getByRole('button', { name: 'More', exact: true });
+  await expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+  await expect(page.locator('.avio-native-save-state')).toHaveAttribute('aria-live', 'polite');
+  await trigger.click();
+
+  const items = page.getByRole('menuitem');
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(items.nth(1)).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(items.last()).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(items.last()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press('Escape');
+
+  await expect(page.getByRole('menu', { name: 'Website tools' })).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+});
+
 test('opens accessibility, design assistant and performance review panels', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
@@ -1411,6 +1443,63 @@ test('saves reusable sections and independent blocks across pages and exposes th
   await expect(page.getByRole('textbox', { name: 'Wide content width' })).toBeVisible();
 });
 
+
+test('updates a saved reusable component from a selected element without changing existing copies', async ({ page }) => {
+  await installWebsiteStudioMocks(page);
+  await page.goto('/portal/website/studio/native-lab');
+
+  await openStudioTool(page, 'Layers');
+  const sourceSection = page.locator('.avio-native-layer-row').filter({ hasText: 'Section' }).first();
+  await expect(sourceSection).toBeVisible();
+  await sourceSection.locator('.avio-native-layer').click();
+
+  await openStudioTool(page, 'Start & templates');
+  await page.getByRole('button', { name: 'Saved blocks', exact: true }).click();
+  await page.getByLabel('Block name').fill('Reusable component to update');
+  await page.getByRole('button', { name: 'Save as block' }).click();
+  const componentCard = page.locator('.avio-native-saved-component-card').filter({ hasText: 'Reusable component to update' });
+  await expect(componentCard).toBeVisible();
+
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).click();
+  const sourceHeading = page.locator('.avio-native-canvas-scroll [data-avio-node-type="Heading"]').last();
+  await expect(sourceHeading).toBeVisible();
+  await sourceHeading.hover();
+  await page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Edit text' }).click();
+  const inlineEditor = page.locator('.avio-native-inline-editor');
+  await inlineEditor.fill('Library snapshot heading');
+  await inlineEditor.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Library snapshot heading', exact: true })).toBeVisible();
+
+  await openStudioTool(page, 'Layers');
+  const updatedSection = page.locator('.avio-native-layer-row').filter({ hasText: 'Section' }).first();
+  await updatedSection.locator('.avio-native-layer').click();
+  await openStudioTool(page, 'Start & templates');
+  await page.getByRole('button', { name: 'Saved blocks', exact: true }).click();
+
+  page.once('dialog', (dialog) => dialog.accept());
+  await componentCard.getByRole('button', { name: 'Update from selected', exact: true }).click();
+  await expect(page.locator('.avio-native-save-state')).toHaveText('Unsaved changes');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
+
+  await sourceHeading.hover();
+  await page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Edit text' }).click();
+  await inlineEditor.fill('Live copy diverged');
+  await inlineEditor.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Live copy diverged', exact: true })).toBeVisible();
+
+  await openStudioTool(page, 'Layers');
+  await page.getByRole('button', { name: 'Select layer Page', exact: true }).click();
+  await openStudioTool(page, 'Start & templates');
+  await page.getByRole('button', { name: 'Saved blocks', exact: true }).click();
+  await componentCard.getByRole('button', { name: 'Insert copy', exact: true }).click();
+
+  const canvasHeadings = page.locator('.avio-native-canvas-scroll [data-avio-node-type="Heading"]');
+  await expect(canvasHeadings.filter({ hasText: 'Library snapshot heading' })).toHaveCount(1);
+  await expect(canvasHeadings.filter({ hasText: 'Live copy diverged' })).toHaveCount(1);
+});
+
 test('native AVIO workspace manages pages, global parts, design tokens and media library', async ({ page }) => {
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
@@ -1496,6 +1585,16 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Header');
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('Your heading');
   await openStudioTool(page, 'Site parts');
+  await expect(page.getByLabel('Global header name')).not.toHaveValue('');
+  await page.getByLabel('Global header name').fill('AVIO Main Header');
+  await page.getByRole('button', { name: 'Footer', exact: true }).click();
+  await page.getByRole('button', { name: 'Header', exact: true }).click();
+  await expect(page.locator('.avio-native-global-part-card')).toContainText('AVIO Main Header');
+  await page.getByRole('button', { name: 'Replace template' }).click();
+  page.once('dialog', (dialog) => { void dialog.dismiss(); });
+  await page.locator('.avio-native-template-card').first().getByRole('button', { name: 'Use template' }).click();
+  await openStudioTool(page, 'Site parts');
+  await expect(page.locator('.avio-native-global-part-card')).toContainText('AVIO Main Header');
   await page.getByRole('button', { name: 'Footer', exact: true }).click();
   await openStudioTool(page, 'Start & templates');
   await page.getByRole('button', { name: 'Header & footer' }).click();
@@ -1556,6 +1655,22 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer a').filter({ hasText: 'Privacy' })).toHaveAttribute('href', '/privacy');
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Footer');
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer')).toContainText('Your heading');
+
+  await openStudioTool(page, 'Site parts');
+  await page.getByRole('button', { name: 'Footer', exact: true }).click();
+  page.once('dialog', (dialog) => { void dialog.dismiss(); });
+  await page.getByRole('button', { name: 'Remove site-wide footer' }).click();
+  await expect(page.locator('.avio-native-global-part-card')).toContainText('AVIO Global Footer');
+  page.once('dialog', (dialog) => { void dialog.accept(); });
+  await page.getByRole('button', { name: 'Remove site-wide footer' }).click();
+  await expect(page.getByText('No global footer yet')).toBeVisible();
+  await page.getByRole('button', { name: '＋ Start from scratch' }).click();
+  await expect(page.locator('.avio-native-global-part-card')).toContainText('Active site-wide footer');
+  await page.getByRole('button', { name: 'Edit in canvas' }).click();
+  await openStudioTool(page, 'Content blocks');
+  await page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).click();
+  await expect(page.locator('.avio-native-canvas-scroll .avio-native-footer')).toContainText('Your heading');
+  await page.getByRole('button', { name: 'Done editing footer' }).click();
 
   await openStudioTool(page, 'Media library');
   await expect(page.locator('.avio-native-coming-soon')).toContainText('No images yet');
@@ -2050,6 +2165,36 @@ test('website switcher changes the active client website without mixing page con
   await expect.poll(() => switcher.inputValue()).toBe(ids.site);
   await expect(page.getByText('A better space for your business.', { exact: true })).toBeVisible();
   await expect(page.getByText('Second website content stays separate.', { exact: true })).toHaveCount(0);
+});
+
+test('global site parts persist independently when switching between client websites', async ({ page }) => {
+  const { requests, getSites } = await installWebsiteStudioMocks(page, true, true);
+  await page.goto('/portal/website/studio');
+
+  const switcher = page.getByLabel('Switch website');
+  await expect(switcher.locator('option')).toHaveCount(2);
+
+  await switcher.selectOption(ids.secondSite);
+  await expect.poll(() => switcher.inputValue()).toBe(ids.secondSite);
+  await openStudioTool(page, 'Site parts');
+  await page.getByRole('button', { name: 'Header', exact: true }).click();
+  await page.getByRole('button', { name: '＋ Start from scratch' }).click();
+  await expect(page.locator('.avio-native-global-part-card')).toContainText('Active site-wide header');
+  await page.getByLabel('Global header name').fill('Second Site Header');
+  await page.getByLabel('Global header name').press('Tab');
+  await expect.poll(() => getSites().find((item) => item.id === ids.secondSite)?.manifest?.globalParts?.header?.name).toBe('Second Site Header');
+  expect(requests.some((item) => item.method === 'PUT' && item.path === '/website-builder/sites/' + ids.secondSite + '/manifest')).toBeTruthy();
+  expect(requests.some((item) => item.method === 'PUT' && item.path === '/website-builder/sites/' + ids.site + '/manifest')).toBeFalsy();
+
+  await switcher.selectOption(ids.site);
+  await expect.poll(() => switcher.inputValue()).toBe(ids.site);
+  await openStudioTool(page, 'Site parts');
+  await expect(page.locator('.avio-native-global-part-card')).not.toContainText('Second Site Header');
+
+  await switcher.selectOption(ids.secondSite);
+  await expect.poll(() => switcher.inputValue()).toBe(ids.secondSite);
+  await openStudioTool(page, 'Site parts');
+  await expect(page.getByLabel('Global header name')).toHaveValue('Second Site Header');
 });
 
 test('touch pointer dragging can reorder canvas sections without HTML drag-and-drop', async ({ browser }) => {

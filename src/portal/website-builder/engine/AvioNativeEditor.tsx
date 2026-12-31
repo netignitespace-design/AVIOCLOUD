@@ -519,6 +519,8 @@ export function AvioNativeEditor({
   const [layoutPickerOpen, setLayoutPickerOpen] = React.useState(false);
   const [layoutInsertSectionId, setLayoutInsertSectionId] = React.useState<string | null>(null);
   const [moreMenuOpen, setMoreMenuOpen] = React.useState(false);
+  const moreMenuTriggerRef = React.useRef<HTMLButtonElement | null>(null);
+  const previousMoreMenuOpenRef = React.useRef(false);
   const [collapsedLayerIds, setCollapsedLayerIds] = React.useState<Set<string>>(() => new Set());
   const [blockSearch, setBlockSearch] = React.useState('');
   const [blockCategory, setBlockCategory] = React.useState<'all' | 'layout' | 'text' | 'media' | 'business' | 'icons'>('all');
@@ -655,7 +657,9 @@ export function AvioNativeEditor({
   }, [document, siteManifest, onDocumentChange, globalPartEditingKind]);
 
   const currentHistory = historyRef.current!.getState();
-  const editorSnapshot = JSON.stringify({ document, siteManifest });
+  // Avoid serialising the full site document when only transient UI state changes.
+  // Large pages now pay this cost only when the document or site manifest changes.
+  const editorSnapshot = React.useMemo(() => JSON.stringify({ document, siteManifest }), [document, siteManifest]);
   if (!externalDirty) externalDirtyAcknowledgedRef.current = false;
   const isDirty = editorSnapshot !== savedSnapshot || (externalDirty && !externalDirtyAcknowledgedRef.current);
   React.useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
@@ -1056,6 +1060,17 @@ export function AvioNativeEditor({
     return () => window.removeEventListener('keydown', handleKeys);
   });
 
+  React.useEffect(() => {
+    if (moreMenuOpen) {
+      window.document.getElementById('avio-native-more-menu')
+        ?.querySelector<HTMLButtonElement>('[role="menuitem"]')
+        ?.focus();
+    } else if (previousMoreMenuOpenRef.current) {
+      moreMenuTriggerRef.current?.focus();
+    }
+    previousMoreMenuOpenRef.current = moreMenuOpen;
+  }, [moreMenuOpen]);
+
   const insertTemplateAtTarget = (templateId: string, targetId: string, position: 'inside' | 'before' | 'after') => {
     const template = getAvioTemplates().find((item) => item.id === templateId);
     const target = document.nodes[targetId];
@@ -1265,6 +1280,8 @@ export function AvioNativeEditor({
       const template = getAvioTemplates().find((item) => item.id === templateId);
       if (!template) throw new Error('Unknown template.');
       if (template.category === 'header' || template.category === 'footer') {
+        const currentPart = siteManifest.globalParts[template.category];
+        if (currentPart && !window.confirm('Replace the active site-wide ' + template.category + ' with "' + template.name + '"? The current global part will be replaced across this website.')) return;
         const part = createAvioGlobalPartFromTemplate(template.category, template.id, 'sitepart-' + makeId(), template.name, makeId);
         setSiteManifest((current) => ({ ...current, globalParts: { ...current.globalParts, [template.category]: part } }));
         setStatus('Unsaved changes');
@@ -1962,6 +1979,45 @@ export function AvioNativeEditor({
     });
   };
 
+  const updateSavedComponentFromSelection = (componentId: string) => {
+    if (!siteManifestEnabled || globalPartEditingKind || !selectedNode || selectedNode.type === 'PageRoot' || selectedNode.meta?.locked) return;
+    const existing = savedComponents.find((item) => item.id === componentId);
+    if (!existing) return;
+    if (selectedNode.type !== existing.rootType) {
+      setSaveError('Select an element of type ' + (getAvioComponent(existing.rootType)?.label ?? existing.rootType) + ' to update this reusable component.');
+      return;
+    }
+    if (typeof window !== 'undefined' && !window.confirm('Update "' + existing.name + '" from the selected element? Existing inserted copies will not change.')) return;
+    try {
+      const updated = createAvioSavedComponent(document, selectedNode.id, existing.name, existing.id);
+      setSiteManifest((currentSite) => {
+        const currentComponents = readAvioSavedComponents(currentSite.settings);
+        if (!currentComponents.some((item) => item.id === componentId)) {
+          setSaveError('This reusable component is no longer in the website library. Refresh the library and try again.');
+          return currentSite;
+        }
+        const next = {
+          ...currentSite,
+          settings: {
+            ...currentSite.settings,
+            savedComponents: currentComponents.map((item) => item.id === componentId ? updated : item) as unknown as JsonValue,
+          },
+        };
+        const validation = validateAvioSiteManifest(next);
+        if (!validation.valid) {
+          setSaveError(validation.issues.map((item) => item.message).join(' '));
+          return currentSite;
+        }
+        setSaveError('');
+        setAutosavePaused(false);
+        setStatus('Unsaved changes');
+        return next;
+      });
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'This reusable component could not be updated.');
+    }
+  };
+
   const updateNodeStyle = (nodeId: string, property: AvioStyleProperty, value: string) => {
     const target = document.nodes[nodeId];
     if (!target || target.meta?.locked) return;
@@ -2500,19 +2556,36 @@ export function AvioNativeEditor({
           </div>
           <ThemeToggle variant="portal" className="avio-native-theme-toggle" />
           <button type="button" className={'avio-native-wireframe-toggle ' + (wireframeMode ? 'is-active' : '')} onClick={() => setWireframeMode((value) => !value)} aria-pressed={wireframeMode} title="Show page structure without visual styling"><Layers3 size={14} /><span>Wireframe</span></button>
-          <button type="button" className="avio-native-more-trigger" onClick={() => { setMoreMenuOpen((open) => !open); setPanelOpen(false); setInspectorOpen(false); }} aria-expanded={moreMenuOpen} aria-controls="avio-native-more-menu">More</button>
+          <button ref={moreMenuTriggerRef} type="button" className="avio-native-more-trigger" onClick={() => { setMoreMenuOpen((open) => !open); setPanelOpen(false); setInspectorOpen(false); }} aria-haspopup="menu" aria-expanded={moreMenuOpen} aria-controls="avio-native-more-menu">More</button>
           <button type="button" onClick={undo} disabled={!currentHistory.undoStack.length} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
           <button type="button" onClick={redo} disabled={!currentHistory.redoStack.length} aria-label="Redo" title="Redo (Ctrl+Y)">↷</button>
           <button type="button" className="avio-native-inspector-toggle" onClick={() => { setInspectorOpen((open) => !open); setPanelOpen(false); }} aria-expanded={inspectorOpen} aria-label="Inspector">Inspector</button>
           <button type="button" className="avio-native-preview-btn" onClick={openPreview} disabled={Boolean(globalPartEditingKind)} aria-label="Preview website">Preview</button>
-          <span className={`avio-native-save-state ${saveError || externalError ? 'is-error' : isDirty ? 'is-dirty' : ''}`}>
+          <span className={`avio-native-save-state ${saveError || externalError ? 'is-error' : isDirty ? 'is-dirty' : ''}`} role="status" aria-live="polite" aria-atomic="true">
             {saving ? 'Saving…' : isDirty ? 'Unsaved changes' : saveError || externalError ? 'Save failed' : saveStatus || status}
           </span>
           {globalPartEditingKind ? <button type="button" className="avio-native-save" onClick={finishGlobalPartEdit} disabled={Boolean(inlineEdit)}>Done editing {globalPartEditingKind}</button> : <button type="button" className="avio-native-save" onClick={() => void save()} disabled={!isDirty || saving || !onSave || Boolean(inlineEdit)}>{saving ? 'Saving' : 'Save'}</button>}
         </div>
       </header>
       {moreMenuOpen && (
-        <div id="avio-native-more-menu" className="avio-native-more-menu" role="menu" aria-label="Website tools">
+        <div id="avio-native-more-menu" className="avio-native-more-menu" role="menu" aria-label="Website tools" onKeyDown={(event) => {
+          const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+          if (!items.length) return;
+          const currentIndex = items.indexOf(window.document.activeElement as HTMLButtonElement);
+          if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            items[(currentIndex + 1 + items.length) % items.length]?.focus();
+          } else if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            items[currentIndex <= 0 ? items.length - 1 : currentIndex - 1]?.focus();
+          } else if (event.key === 'Home') {
+            event.preventDefault();
+            items[0]?.focus();
+          } else if (event.key === 'End') {
+            event.preventDefault();
+            items[items.length - 1]?.focus();
+          }
+        }}>
           {([
             ['pages', 'Pages'], ['templates', 'Start & templates'], ['add', 'Add anything'], ['layers', 'Layers'],
             ['site', 'Site parts'], ['assets', 'Media library'], ['design', 'Site design'],
@@ -2741,7 +2814,26 @@ export function AvioNativeEditor({
                 <p className="avio-native-panel-copy">These parts are shared across pages using this site manifest.</p>
                 <div className="avio-native-site-switch"><button type="button" className={sitePartKind === 'header' ? 'is-active' : ''} onClick={() => setSitePartKind('header')}>Header</button><button type="button" className={sitePartKind === 'footer' ? 'is-active' : ''} onClick={() => setSitePartKind('footer')}>Footer</button></div>
                 {siteManifest.globalParts[sitePartKind] ? (
-                  <div className="avio-native-global-part-card"><span className="avio-native-global-part-status">Active site-wide {sitePartKind}</span><strong>{siteManifest.globalParts[sitePartKind]?.name}</strong><button type="button" className="avio-native-site-part" onClick={() => enterGlobalPartEdit(sitePartKind)}>Edit in canvas</button><button type="button" className="avio-native-site-part" onClick={() => { setTemplateCategory(sitePartKind); setStartMode('siteParts'); setTemplateSearch(''); setActivePanel('templates'); setPanelOpen(true); setDesktopPanelCollapsed(false); }}>Replace template</button><button type="button" className="avio-native-global-part-remove" onClick={() => { setSiteManifest((current) => { const globalParts = { ...current.globalParts }; delete globalParts[sitePartKind]; return { ...current, globalParts }; }); setStatus('Unsaved changes'); }}>Remove site-wide {sitePartKind}</button></div>
+                  <div className="avio-native-global-part-card">
+                    <span className="avio-native-global-part-status">Active site-wide {sitePartKind}</span>
+                    <label className="avio-native-field"><span>Global part name</span><input key={sitePartKind + siteManifest.globalParts[sitePartKind]!.name} aria-label={'Global ' + sitePartKind + ' name'} defaultValue={siteManifest.globalParts[sitePartKind]!.name} maxLength={80} onBlur={(event) => {
+                      const name = event.currentTarget.value.trim();
+                      const currentName = siteManifest.globalParts[sitePartKind]?.name;
+                      if (!name) { event.currentTarget.value = currentName ?? ''; return; }
+                      if (name !== currentName) setSiteManifest((current) => {
+                        const part = current.globalParts[sitePartKind];
+                        return part ? { ...current, globalParts: { ...current.globalParts, [sitePartKind]: { ...part, name } } } : current;
+                      });
+                    }} /></label>
+                    <button type="button" className="avio-native-site-part" onClick={() => enterGlobalPartEdit(sitePartKind)}>Edit in canvas</button>
+                    <button type="button" className="avio-native-site-part" onClick={() => { setTemplateCategory(sitePartKind); setStartMode('siteParts'); setTemplateSearch(''); setActivePanel('templates'); setPanelOpen(true); setDesktopPanelCollapsed(false); }}>Replace template</button>
+                    <button type="button" className="avio-native-global-part-remove" onClick={() => {
+                      const confirmed = window.confirm('Remove the site-wide ' + sitePartKind + '? It will no longer appear across this website. This does not delete pages or saved library items.');
+                      if (!confirmed) return;
+                      setSiteManifest((current) => { const globalParts = { ...current.globalParts }; delete globalParts[sitePartKind]; return { ...current, globalParts }; });
+                      setStatus('Unsaved changes');
+                    }}>Remove site-wide {sitePartKind}</button>
+                  </div>
                 ) : (
                   <div className="avio-native-coming-soon"><strong>No global {sitePartKind} yet</strong><p>Start with a professionally designed template or build this {sitePartKind} from an empty canvas.</p><button type="button" className="avio-native-site-part" onClick={() => { setTemplateCategory(sitePartKind); setStartMode('siteParts'); setActivePanel('templates'); setPanelOpen(true); setDesktopPanelCollapsed(false); }}>Browse {sitePartKind} templates</button><button type="button" className="avio-native-site-part" onClick={() => { const root = defaultNode(sitePartKind === 'header' ? 'Navigation' : 'Footer'); if (!root) return; root.meta = { ...(root.meta ?? {}), label: 'Blank ' + sitePartKind }; root.props = { ...root.props, builderMode: 'modular', links: [], buttonLabel: '', buttonUrl: '' }; setSiteManifest((current) => ({ ...current, globalParts: { ...current.globalParts, [sitePartKind]: { id: makeId(), kind: sitePartKind, name: 'Blank ' + sitePartKind, rootId: root.id, nodes: { [root.id]: root }, enabled: true } } })); setStatus('Unsaved changes'); }}>＋ Start from scratch</button></div>
                 )}
@@ -2801,6 +2893,7 @@ export function AvioNativeEditor({
                           <div className="avio-native-saved-component-copy"><strong>{item.name}</strong><small>{getAvioComponent(item.rootType)?.label ?? item.rootType} · {Object.keys(item.nodes).length} elements</small></div>
                           <div className="avio-native-saved-section-actions">
                             <button type="button" className="avio-native-template-preview-action" onClick={() => { setSavedComponentPreview(item); setTemplatePreviewViewport('desktop'); }}>Preview</button>
+                            <button type="button" onClick={() => updateSavedComponentFromSelection(item.id)} disabled={saving || globalPartEditingKind !== null || !selectedNode || selectedNode.type !== item.rootType || Boolean(selectedNode.meta?.locked)}>Update from selected</button>
                             <button type="button" onClick={() => insertSavedComponent(item.id)} disabled={saving || globalPartEditingKind !== null}>Insert copy</button>
                             <button type="button" className="avio-native-saved-section-remove" onClick={() => removeSavedComponent(item.id)} disabled={saving} aria-label={'Remove saved block ' + item.name} title="Remove from library">×</button>
                           </div>
@@ -3981,12 +4074,6 @@ export function AvioNativeEditor({
                     <>
                       <ColorControl label="Background" value={String(selectedNode.props.background ?? '#f3f6fa')} onChange={(value) => updateProp('background', value)} />
                       <ColorControl label="Text colour" value={String(selectedNode.props.textColor ?? '#172438')} onChange={(value) => updateProp('textColor', value)} />
-                    </>
-                  )}
-                  {(selectedNode.type === 'Navigation' || selectedNode.type === 'Footer') && (
-                    <>
-                      <ColorControl label="Background" value={String(selectedNode.props.background ?? (selectedNode.type === 'Navigation' ? '#ffffff' : '#101827'))} onChange={(value) => updateProp('background', value)} />
-                      <ColorControl label="Text colour" value={String(selectedNode.props.textColor ?? (selectedNode.type === 'Navigation' ? '#172438' : '#ffffff'))} onChange={(value) => updateProp('textColor', value)} />
                     </>
                   )}
                   {(selectedNode.type === 'Navigation' || selectedNode.type === 'Footer') && (

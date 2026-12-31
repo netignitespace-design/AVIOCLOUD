@@ -88,7 +88,7 @@ Status: partially implemented; custom colour, typography, spacing, corner-radius
 Acceptance: changing a global token updates all intended references; local overrides remain intact; published output receives the same resolved values.
 
 ### Phase 6 — Templates and reusable components
-Status: core library implemented in PR #173; copy semantics are now stated clearly in the library and preview.
+Status: core library implemented in PR #173; PR #180 adds a validated Update from selected workflow for saved components, with confirmation and regression coverage proving existing copies remain independent.
 - Keep both full-page and section libraries.
 - Preserve live preview before insertion.
 - Make categories, search, favourites and recently used items useful without clutter.
@@ -107,7 +107,7 @@ Status: partially implemented; quick-start teaches direct editing and non-drag l
 Acceptance: a first-time user can build and preview a multi-section page without needing technical support.
 
 ### Phase 8 — Release validation
-Status: blocked on final validation. The last Vercel preview build passed TypeScript and Vite at commit `ffee7469bace05e349e615f2c04795fabd13a439`, but subsequent responsive Inspector, hierarchy, multi-site onboarding/state, menu accessibility, Simple-mode Layers and Add-placement changes are not rebuilt. Vercel is rejecting new deployments with its 100-deployments-per-day limit (retry after 24 hours). GitHub Actions still fails before a runner starts (runner ID 0, no job steps or logs); Playwright has not executed against the current head.
+Status: blocked on final validation. The last recorded Vercel preview build passed TypeScript and Vite at commit `ffee7469bace05e349e615f2c04795fabd13a439`; it predates the current implementation stack. GitHub Actions runners are now executing jobs. On the first consolidated PR #179 head, TypeScript and contract/engine tests passed, but the focused Playwright suite reported 22 passed and 47 failed. The failures include outdated selectors/workspace assumptions and interaction checks that still need diagnosis. A test-modernisation pass is now running on the updated branches; no current-head browser suite or production build is accepted as green yet. No fresh Vercel preview has been created for the current head.
 - Run unit, contract, renderer, export, website-builder and Playwright suites.
 - Add targeted theme-token tests for valid custom colour/typography/spacing tokens, unsafe token names, normalized-name collisions and unsafe token values.
 - Expand CI pull-request triggers to stacked feature branches and include the theme-token regression script in the full test command.
@@ -116,6 +116,27 @@ Status: blocked on final validation. The last Vercel preview build passed TypeSc
 - Use the step-by-step manual acceptance checklist in `AVIO-WS-PRD-002-manual-acceptance.md` once the latest preview is available.
 - Review console/runtime errors and deployment logs.
 - Keep production unchanged until a separate explicit release approval.
+
+## Current implementation stack — 31 December 2026
+
+The approved Website Studio 2.1 work is being carried as a dependency-ordered draft PR stack:
+
+- **PR #179 — Consolidation:** reconciles overlapping autosave, selection, Layers, responsive, theme-token, template and CI changes from earlier draft work.
+- **PR #180 — Reusable component lifecycle:** adds a validated Update from selected workflow for saved components; existing inserted copies remain independent.
+- **PR #181 — Global site parts:** adds global header/footer naming, explicit confirmation before replacement/removal, and safer management controls.
+- **PR #182 — Accessibility and performance:** adds keyboard navigation and focus restoration for the More menu, polite save-status announcements, and avoids reserialising the full document on transient UI state changes.
+- **PR #183 — Release acceptance and site isolation:** adds an end-to-end regression for per-website global header persistence and confirms manifest writes are scoped to the active website.
+
+All five PRs remain draft and unmerged. They are preview/development work only. The earlier overlapping PRs #174, #175 and #178 remain open until the consolidated replacement is validated; they must not be merged independently.
+
+### Validation record and current blockers
+
+- The first consolidated PR #179 focused browser run completed with **22 passed / 47 failed**. TypeScript and Website Studio contract/engine tests passed before Playwright ran.
+- The failures are not being waived. Test selectors and workflows are being aligned with the current Simple/Advanced, Add/Library and contextual Inspector UX. Canvas sizing, responsive interactions, autosave, drag/drop and save-before-exit failures remain release blockers until verified.
+- Subsequent exact-head CI runs are being started after each test correction. Only the latest head SHA for each PR counts.
+- A fresh Vercel preview is still required after CI and production-build checks pass. No deployment URL is considered valid until Vercel returns it for that exact commit.
+- Manual authenticated acceptance must cover website switching, global part isolation, reusable components, save recovery, responsive rendering and the full page-building workflow.
+- Production remains untouched. Merge and production deployment require separate approval.
 
 ## Known baseline observations
 
