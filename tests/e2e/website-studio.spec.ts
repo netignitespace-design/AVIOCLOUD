@@ -1569,7 +1569,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByRole('button', { name: /Select layer .*Section/ }).last().click();
   await page.getByRole('button', { name: 'Close builder panel' }).click();
   await expect(page.locator('.avio-native-inspector')).toContainText('Section');
-  await page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Delete element' }).click();
+  await page.locator('.avio-native-inspector').getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section')).toHaveCount(1);
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation__brand')).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
