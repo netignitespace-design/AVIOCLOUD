@@ -1555,7 +1555,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByRole('button', { name: '＋ Add section or layout' }).click();
   await expect(page.getByRole('dialog', { name: 'Add a section' })).toBeVisible();
   await page.locator('.avio-native-section-template-grid button').first().click();
-  const headerSection = page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section').first();
+  const headerSection = page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section').last();
   await expect(headerSection).toHaveCount(1);
   await headerSection.click();
   await headerSection.hover({ position: { x: 4, y: 4 } });
