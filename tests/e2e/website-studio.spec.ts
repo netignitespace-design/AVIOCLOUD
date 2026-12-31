@@ -1742,9 +1742,9 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(page.getByRole('heading', { name: 'Typography', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Preview website' }).click();
-  const footerPreviewForm = page.locator('.avio-native-preview-body .avio-native-contact-form');
+  const footerPreviewForm = page.getByRole('group', { name: 'Contact form preview' }).last();
   await expect(footerPreviewForm.locator('form')).toHaveCount(0);
-  await expect(footerPreviewForm.getByRole('group', { name: 'Contact form preview' })).toBeVisible();
+  await expect(footerPreviewForm).toBeVisible();
   await expect(footerPreviewForm.getByRole('note')).toContainText('disabled in draft preview');
 });
 
