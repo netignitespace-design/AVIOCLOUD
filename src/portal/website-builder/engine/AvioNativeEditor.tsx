@@ -2577,7 +2577,7 @@ export function AvioNativeEditor({
             items[(currentIndex + 1 + items.length) % items.length]?.focus();
           } else if (event.key === 'ArrowUp') {
             event.preventDefault();
-            items[(currentIndex - 1 + items.length) % items.length]?.focus();
+            items[currentIndex <= 0 ? items.length - 1 : currentIndex - 1]?.focus();
           } else if (event.key === 'Home') {
             event.preventDefault();
             items[0]?.focus();
