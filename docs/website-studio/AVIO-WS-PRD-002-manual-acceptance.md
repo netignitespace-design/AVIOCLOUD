@@ -66,6 +66,7 @@ Use this checklist only against the latest approved preview deployment. Do not u
 
 ## 5. Templates, reusable components and global site parts
 - [ ] Rename the active global header and footer; confirm the new names persist after saving and reopening the site parts panel.
+- [ ] Replace an active global header or footer with a template and dismiss the confirmation; confirm the existing site part remains unchanged.
 - [ ] Remove a global header or footer and dismiss the confirmation; confirm the site part remains active.
 - [ ] Confirm removal of a global header or footer; confirm it is removed from every page of the active website without deleting pages or saved library items.
 - [ ] Create a blank global header and footer from scratch, then add editable layout, text, media, navigation links and actions.
