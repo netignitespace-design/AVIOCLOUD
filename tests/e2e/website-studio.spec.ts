@@ -1605,8 +1605,14 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await globalHeadingBlock.dragTo(page.locator('.avio-native-column').last());
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('Your heading');
   await page.getByRole('button', { name: 'Close builder panel' }).click();
-  await page.locator('.avio-native-canvas-scroll .avio-native-navigation h3').first().click();
-  await page.getByLabel('Heading text').fill('AVIO Global Header');
+  const insertedGlobalHeading = page.locator('.avio-native-canvas-scroll .avio-native-navigation h3').last();
+  await insertedGlobalHeading.scrollIntoViewIfNeeded();
+  await insertedGlobalHeading.hover();
+  await page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Edit text' }).click();
+  const globalHeadingEditor = page.locator('.avio-native-inline-editor');
+  await expect(globalHeadingEditor).toBeVisible();
+  await globalHeadingEditor.fill('AVIO Global Header');
+  await globalHeadingEditor.press('Enter');
   await page.getByRole('button', { name: 'Done editing header' }).click();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation a').filter({ hasText: 'Home' })).toHaveAttribute('href', '/');
   await expect(page.locator('.avio-native-canvas-scroll')).toContainText('AVIO Global Header');
