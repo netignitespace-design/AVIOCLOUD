@@ -451,7 +451,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
     await page.getByRole('tab', { name: 'Layout' }).click();
     const elementWidth = page.getByRole('textbox', { name: 'Width', exact: true });
-    await setRangeValue(page.getByRole('slider', { name: 'Width slider' }), '640');
+    await setRangeValue(page.getByRole('slider', { name: 'Width slider', exact: true }), '640');
     await expect(elementWidth).toHaveValue('640px');
     await page.getByRole('tab', { name: 'Style' }).click();
     const cornerRadius = page.getByRole('textbox', { name: 'Corner radius', exact: true });
@@ -995,7 +995,7 @@ test('creates responsive row and column layouts from the section insertion contr
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(row).toHaveCSS('flex-direction', 'column');
-  await expect(row.locator('.avio-native-column').first()).toHaveCSS('width', '100%');
+  await expect(row.locator('.avio-native-column').first()).toHaveCSS('flex-basis', '100%');
 
   await openStudioTool(page, 'Layers');
   await page.getByRole('button', { name: 'Select layer Two equal columns', exact: true }).click();
@@ -1021,6 +1021,7 @@ test('resizes columns directly on the canvas and supports keyboard precision', a
   await expect(handle).toHaveAttribute('aria-label', 'Resize column boundary');
   await expect(handle).toHaveAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight');
   const before = await columns.first().evaluate((element) => getComputedStyle(element).flexBasis);
+  await handle.scrollIntoViewIfNeeded();
   const handleBounds = await handle.boundingBox();
   expect(handleBounds).not.toBeNull();
   await page.mouse.move((handleBounds?.x ?? 0) + (handleBounds?.width ?? 12) / 2, (handleBounds?.y ?? 0) + (handleBounds?.height ?? 40) / 2);
@@ -1055,6 +1056,7 @@ test('resizes grid tracks directly on the canvas and through keyboard controls',
   await expect(handle).toHaveAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight');
   await expect(handle).toHaveCSS('opacity', '1');
   const before = await grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns);
+  await handle.scrollIntoViewIfNeeded();
   const bounds = await handle.boundingBox();
   expect(bounds).not.toBeNull();
 
@@ -1538,7 +1540,8 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.locator('.avio-native-template-card').first().getByRole('button', { name: 'Use template' }).click();
   await expect(page.locator('.avio-native-global-part-card')).toContainText('Active site-wide header');
   await page.getByRole('button', { name: 'Edit in canvas' }).click();
-  await expect(page.getByText('Northstar Demo / Editing global header')).toBeVisible();
+  await expect(page.getByText('Editing global header', { exact: true })).toBeVisible();
+  await expect(page.getByText('Northstar Demo', { exact: true })).toBeVisible();
   await expect(page.locator('.avio-native-inspector.is-open')).toBeVisible();
   await page.getByRole('button', { name: '＋ Add section or layout' }).click();
   await expect(page.getByRole('dialog', { name: 'Add a section' })).toBeVisible();
@@ -1568,7 +1571,8 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByLabel('Destination').fill('/start');
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation-link').first()).toHaveText('Start');
   await page.getByRole('button', { name: 'Done editing header' }).click();
-  await expect(page.getByText('Northstar Demo / Editing global header')).toBeVisible();
+  await expect(page.getByText('Editing global header', { exact: true })).toBeVisible();
+  await expect(page.getByText('Northstar Demo', { exact: true })).toBeVisible();
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section-spacing-handle')).toHaveCount(0);
   await expect(page.locator('.avio-native-canvas-scroll .avio-native-navigation-link').first()).toHaveAttribute('href', '/start');
 
