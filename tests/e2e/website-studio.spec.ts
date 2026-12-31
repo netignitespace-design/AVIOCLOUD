@@ -1674,7 +1674,16 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await page.getByRole('button', { name: 'Close inspector' }).click();
   const footerDragHandle = page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Drag element' });
   await expect(footerDragHandle).toHaveAttribute('draggable', 'true');
-  await footerDragHandle.dragTo(footerColumn);
+  await footerDragHandle.scrollIntoViewIfNeeded();
+  await footerColumn.scrollIntoViewIfNeeded();
+  const footerDragStart = await footerDragHandle.boundingBox();
+  const footerDropTarget = await footerColumn.boundingBox();
+  expect(footerDragStart).not.toBeNull();
+  expect(footerDropTarget).not.toBeNull();
+  await page.mouse.move(footerDragStart!.x + footerDragStart!.width / 2, footerDragStart!.y + footerDragStart!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(footerDropTarget!.x + footerDropTarget!.width / 2, footerDropTarget!.y + footerDropTarget!.height / 2, { steps: 8 });
+  await page.mouse.up();
   await expect(footerColumn.locator('[data-avio-inline-prop="text"]').filter({ hasText: 'Your heading' })).toHaveCount(1);
 
   await page.getByRole('button', { name: 'Undo' }).click();
