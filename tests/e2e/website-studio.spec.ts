@@ -399,6 +399,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await openStudioTool(page, 'Content blocks');
     await page.locator('.avio-native-add-groups button').filter({ hasText: 'Section' }).click();
     const section = page.locator('.avio-native-canvas-scroll .avio-native-section').last();
+    await page.getByRole('tab', { name: 'Style' }).click();
     await expect(page.getByLabel('Section background')).toBeVisible();
     await expect(page.getByLabel('Section background color picker')).toBeVisible();
     await page.getByLabel('Section background').fill('#0f172a');
@@ -530,7 +531,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await page.getByRole('button', { name: /New page/ }).click();
     await page.getByLabel('New page name').fill('Contact');
     await page.getByRole('button', { name: 'Create page' }).click();
-    await expect(page.getByText('Studio Test Site / Contact')).toBeVisible();
+    await expect(page.locator('.avio-native-context-label')).toContainText('Contact');
 
     // Delete the newly created page while it is still the active, clean page.
     // This isolates the destructive workflow from the later history-restore flow.
@@ -556,7 +557,8 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     if (!(await homePageButton.getAttribute('class'))?.includes('is-active')) await homePageButton.click();
     const heading = page.getByText('A better space for your business.', { exact: true });
     await expect(heading).toBeVisible();
-    await heading.dblclick();
+    await heading.hover();
+  await page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Edit text' }).click();
     const inlineEditor = page.locator('.avio-native-inline-editor');
     await expect(inlineEditor).toBeVisible();
     await inlineEditor.fill('A stronger AVIO-native headline');
@@ -760,7 +762,7 @@ test('media library reports load failures and supports retry without blocking pa
   await expect(page.getByText('No images yet', { exact: true })).toBeVisible();
   await openStudioTool(page, 'Content blocks');
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
-  await expect(page.locator('.avio-native-canvas-scroll .avio-native-heading')).toBeVisible();
+  await expect(page.locator('.avio-native-canvas-scroll [data-avio-node-type="Heading"]')).toBeVisible();
 });
 
 
@@ -785,7 +787,8 @@ test('autosave queues a second save when an edit happens during an in-flight sav
   await page.goto('/portal/website/studio');
 
   const firstHeading = page.getByRole('heading', { name: 'A better space for your business.', exact: true });
-  await firstHeading.dblclick();
+  await firstHeading.hover();
+  await page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Edit text' }).click();
   let editor = page.locator('.avio-native-inline-editor');
   await editor.fill('First edit');
   await editor.press('Enter');
@@ -794,7 +797,8 @@ test('autosave queues a second save when an edit happens during an in-flight sav
   await expect.poll(pageSaveCount).toBe(1);
   await expect(page.locator('.avio-native-save-state')).toContainText('Saving');
 
-  await page.getByRole('heading', { name: 'First edit', exact: true }).dblclick();
+  await page.getByRole('heading', { name: 'First edit', exact: true }).hover();
+  await page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Edit text' }).click();
   editor = page.locator('.avio-native-inline-editor');
   await editor.fill('Second edit during save');
   await editor.press('Enter');
@@ -2072,7 +2076,7 @@ test('template preview switches desktop, tablet and mobile widths without insert
   const viewport = dialog.locator('.avio-native-template-live-preview__viewport');
   await expect(viewport).toHaveAttribute('style', /width: 100%/);
   await expect(viewport.locator('.avio-native-renderer')).toHaveCSS('container-type', 'inline-size');
-  await expect(viewport.locator('style').first()).toContainText('@container avio-page');
+  await expect(viewport.locator('style')).toContainText('@container avio-page');
 
   await dialog.getByRole('button', { name: 'Mobile', exact: true }).click();
   await expect(viewport).toHaveAttribute('style', /width: 390px/);
