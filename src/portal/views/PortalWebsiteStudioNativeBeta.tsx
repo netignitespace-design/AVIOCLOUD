@@ -3,7 +3,7 @@ import { useRouter } from '../../router/RouterContext';
 import { usePortalAuth } from '../../context/PortalAuthContext';
 import { PortalLoadingScreen } from '../../components/portal-ui';
 import { supabase } from '../../lib/supabase';
-import { AvioNativeEditor, type AvioNativeRevisionOption } from '../website-builder/engine/AvioNativeEditor';
+import { AvioNativeEditor, type AvioNativeRevisionOption, type AvioNativeSiteOption } from '../website-builder/engine/AvioNativeEditor';
 import { createEmptyAvioSiteManifest, validateAvioSiteManifest } from '../website-builder/engine/site';
 import { createAvioSiteStarter, AVIO_SITE_STARTERS } from '../website-builder/engine/siteStarters';
 import { validateAvioPageDocument } from '../website-builder/engine/document';
@@ -719,7 +719,7 @@ export function PortalWebsiteStudioNativeBeta() {
     }
   };
 
-  const saveWorkspace = async (nextDocument: AvioPageDocument, nextManifest: AvioSiteManifest) => {
+  const saveWorkspace = React.useCallback(async (nextDocument: AvioPageDocument, nextManifest: AvioSiteManifest) => {
     if (!site || !page) throw new Error('The website or page is no longer selected.');
     savingRef.current = true;
     setSaving(true);
@@ -777,7 +777,7 @@ export function PortalWebsiteStudioNativeBeta() {
       savingRef.current = false;
       setSaving(false);
     }
-  };
+  }, [site, page, manifestBaseline]);
 
   const loadPreviewPage = React.useCallback(async (pageId: string): Promise<AvioPageDocument | null> => {
     const result = await websiteBuilderRequest<{ page: PageRecord }>('/website-builder/pages/' + pageId);
@@ -999,7 +999,8 @@ export function PortalWebsiteStudioNativeBeta() {
   return (
     <div className={isAdmin ? 'avio-native-admin-workspace avio-native-studio-host' : 'avio-native-studio-host'}>
       <AvioNativeEditor
-      key={page.id + ':' + page.title + ':' + page.slug}
+      key={site.id + ':' + page.id + ':' + page.title + ':' + page.slug}
+      siteId={site.id}
       initialDocument={document}
       pageRevision={page.revision}
       manifestRevision={site.manifest_revision}
@@ -1008,6 +1009,9 @@ export function PortalWebsiteStudioNativeBeta() {
       siteStatus={site.status}
       pageTitle={activePageTitle}
       siteName={site.name}
+      sites={allSites.filter((item) => item.client_id === activeClientId).map((item): AvioNativeSiteOption => ({ id: item.id, name: item.name, status: item.status }))}
+      currentSiteId={site.id}
+      onSelectSite={selectSite}
       pages={displayPages}
       currentPageId={page.id}
       onLoadPreviewPage={loadPreviewPage}

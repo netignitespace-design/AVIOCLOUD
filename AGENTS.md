@@ -434,3 +434,18 @@ PR #3 was closed after confirming it duplicates Analytics PR #1; its branch was 
 - Added a Playwright regression case for breadcrumb navigation; not executed yet.
 - Preview dpl_7jhbu24CjCNC9pKRpARAqSBUdiwy reached READY for code head 0dfe31292a01c38bd1e1e39eac5e5face96ed1ab; tsc --noEmit && vite build passed. Preview route: https://aviocloud-p7dseb6xs-netignitespace-designs-projects.vercel.app/portal/website/studio.
 - Authenticated manual browser acceptance and automated browser tests remain outstanding.
+
+## Active workstream — WEB-10: Website Studio 2.0 (owner-approved 29 Dec 2026)
+
+- Canonical specification: `docs/AVIO_WEBSITE_STUDIO_2_PRD.md`. The owner approved the full programme; Phase 0 audit is mandatory before broader refactoring.
+- Reference Divi 5 for product principles, not as a runtime or a feature-for-feature clone. Preserve the AVIO-owned document schema, renderer, command/history system, validation and persistence APIs.
+- Current implementation PR: #174, branch `feat/website-studio-2-phase0-2026-12-30`, stacked after #173. Preserve merge order #169 → #172 → #173 → #174. These PRs are draft/unmerged at this checkpoint.
+- Owner approval covers development work and preview builds under the PRD. It does **not** authorise production deployment, production schema/data changes, DNS/provider changes, payment/customer-email actions, secret changes or paid plan upgrades. Obtain separate approval for those actions.
+- Keep the editor canvas-first and beginner-friendly. Prefer one editor with progressive disclosure over separate Simple and Advanced products.
+- Keep saved copies labelled **Saved Blocks** until linked components with slots and synchronised updates are implemented and verified. Do not imply that copied blocks stay synchronised.
+- Keep Add focused on individual elements/layouts; the Library owns section/page/site templates, saved sections and saved blocks.
+- Multi-website selection must remain scoped to the active client and must refuse switching when there are unsaved changes or an in-flight save.
+- Treat autosave, recovery, revision conflicts, responsive overrides, touch/keyboard interactions, renderer parity and tenant isolation as release-critical.
+- Run `test:website-studio`, TypeScript and build checks for each meaningful change. Playwright browser tests are not passed until they execute in a supported browser environment; a `--list` parse/discovery result is not browser acceptance.
+- At the current checkpoint, GitHub Actions runner capacity is exhausted until 1 January 2027 and Vercel's build image cannot launch Chromium because required OS libraries are absent and `apt-get` is unavailable. Record this limitation; do not claim browser verification.
+
