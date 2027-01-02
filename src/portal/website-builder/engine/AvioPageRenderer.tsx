@@ -149,7 +149,7 @@ function baseStyle(node: AvioNode): CSSProperties {
   return { ...(node.styles?.base ?? {}), ...(node.meta?.hidden ? { display: 'none' } : {}) } as CSSProperties;
 }
 
-function responsiveCss(document: AvioPageDocument, nodeIndexes: Map<string, number>, containerOnly = false): string {
+function responsiveCss(document: AvioPageDocument, nodeIndexes: Map<string, number>): string {
   const rules: string[] = [];
   for (const breakpoint of ['tablet', 'mobile'] as const) {
     const declarations: string[] = [];
@@ -173,7 +173,7 @@ function responsiveCss(document: AvioPageDocument, nodeIndexes: Map<string, numb
     }
     if (declarations.length) {
       const ruleBody = declarations.join('');
-      if (!containerOnly) rules.push(`@media ${RESPONSIVE_MEDIA[breakpoint]}{${ruleBody}}`);
+      rules.push(`@media ${RESPONSIVE_MEDIA[breakpoint]}{${ruleBody}}`);
       rules.push(`@container avio-page ${RESPONSIVE_MEDIA[breakpoint]}{${ruleBody}}`);
     }
   }
@@ -1383,9 +1383,9 @@ export function AvioPageRenderer({
     }
     positionToolbarForNode(nodeId);
   };
-  const responsiveStyles = React.useMemo(() => responsiveCss(document, nodeIndexes, interactive), [document, nodeIndexes, interactive]);
+  const responsiveStyles = React.useMemo(() => responsiveCss(document, nodeIndexes), [document, nodeIndexes]);
   const responsiveLayoutCss = React.useMemo(() => {
-    const mediaFallback = interactive ? '' : `@media(max-width:767px){.avio-native-grid:not([data-avio-mobile-grid="true"]),.avio-native-grid-layout:not([data-avio-mobile-grid="true"]){grid-template-columns:minmax(0,1fr)!important;}}
+    const mediaFallback = `@media(max-width:767px){.avio-native-grid:not([data-avio-mobile-grid="true"]),.avio-native-grid-layout:not([data-avio-mobile-grid="true"]){grid-template-columns:minmax(0,1fr)!important;}}
 @media(max-width:767px){.avio-native-row:not([data-avio-mobile-direction="custom"]){flex-direction:column!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column:not([data-avio-mobile-width="custom"]){flex:1 1 auto!important;width:100%!important;max-width:100%!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}.avio-native-row[data-avio-mobile-direction="custom"]>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}}`;
     return `${mediaFallback}
 @container avio-page (max-width:767px){.avio-native-grid:not([data-avio-mobile-grid="true"]),.avio-native-grid-layout:not([data-avio-mobile-grid="true"]){grid-template-columns:minmax(0,1fr)!important;}.avio-native-row:not([data-avio-mobile-direction="custom"]){flex-direction:column!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column:not([data-avio-mobile-width="custom"]){flex:1 1 auto!important;width:100%!important;max-width:100%!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}.avio-native-row[data-avio-mobile-direction="custom"]>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}}`;
