@@ -749,7 +749,7 @@ test('contextual add action opens Blocks with the canvas element as its insertio
   await expect(page.locator('.avio-native-left-panel.is-open')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Add anything', exact: true })).toBeVisible();
 
-  const headingBlock = page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).first();
+  const headingBlock = page.locator('.avio-native-add-groups').getByRole('button', { name: 'Heading ＋', exact: true }).first();
   await headingBlock.click();
   const insertedHeading = page.locator('.avio-native-canvas-scroll [data-avio-inline-prop="text"]').filter({ hasText: 'Your heading' }).last();
   await expect(insertedHeading).toBeVisible();
@@ -769,7 +769,7 @@ test('media library reports load failures and supports retry without blocking pa
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByText('No images yet', { exact: true })).toBeVisible();
   await openStudioTool(page, 'Content blocks');
-  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
+  await page.locator('.avio-native-add-groups').getByRole('button', { name: 'Heading ＋', exact: true }).click();
   await expect(page.locator('.avio-native-canvas-scroll [data-avio-node-type="Heading"]').filter({ hasText: 'Your heading' }).last()).toBeVisible();
 });
 
@@ -1316,7 +1316,7 @@ test('allows section insertion at both page-root canvas edges', async ({ page })
   expect(rootBox).not.toBeNull();
   const sections = page.locator('.avio-native-canvas-scroll .avio-native-section');
   const initialCount = await sections.count();
-  const sectionBlock = page.locator('.avio-native-add-groups button').filter({ hasText: /^Section/ }).first();
+  const sectionBlock = page.locator('.avio-native-add-groups').getByRole('button', { name: 'Section ＋', exact: true }).first();
 
   await sectionBlock.dragTo(root, {
     targetPosition: { x: Math.max(4, Math.floor((rootBox?.width ?? 20) / 2)), y: 2 },
@@ -1360,7 +1360,7 @@ test('reorders sections by dragging them in the collapsible Layers navigator', a
   await page.goto('/portal/website/studio/native-lab');
 
   await openStudioTool(page, 'Content blocks');
-  await page.locator('.avio-native-add-groups button').filter({ hasText: 'Section' }).click();
+  await page.locator('.avio-native-add-groups').getByRole('button', { name: 'Section ＋', exact: true }).click();
   const sections = page.locator('.avio-native-canvas-scroll .avio-native-section');
   const initialSectionCount = await sections.count();
   await expect(sections).toHaveCount(initialSectionCount + 1);
