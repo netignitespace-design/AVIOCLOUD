@@ -1772,7 +1772,7 @@ export function AvioNativeEditor({
   };
 
   const addCustomColorToken = () => {
-    const key = customColorTokenName.trim().toLowerCase().replace(/\s+/g, '-');
+    const key = customColorTokenName.trim().replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase().replace(/\s+/g, '-');
     if (key.length > 40 || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(key)) {
       setSaveError('Use a token name starting with a letter and containing only letters, numbers or hyphens.');
       return;
@@ -2701,7 +2701,7 @@ export function AvioNativeEditor({
                       </div>
                     </section>
                   )}
-                  {globalPartEditingKind && (blockCategory === 'all' || blockCategory === 'site') && <><h3>Site</h3>{['NavigationLink'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.currentTarget.closest('.avio-native-workspace')?.classList.add('is-dragging-component'); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={(event) => { setDraggingComponentType(null); event.currentTarget.closest('.avio-native-workspace')?.classList.remove('is-dragging-component'); }} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}</>}
+                  {(blockCategory === 'all' || blockCategory === 'site') && <><h3>Site</h3>{['NavigationLink'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.currentTarget.closest('.avio-native-workspace')?.classList.add('is-dragging-component'); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={(event) => { setDraggingComponentType(null); event.currentTarget.closest('.avio-native-workspace')?.classList.remove('is-dragging-component'); }} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}</>}
                 </div>
               </>
             )}
@@ -2826,10 +2826,15 @@ export function AvioNativeEditor({
                       const name = event.currentTarget.value.trim();
                       const currentName = siteManifest.globalParts[sitePartKind]?.name;
                       if (!name) { event.currentTarget.value = currentName ?? ''; return; }
-                      if (name !== currentName) setSiteManifest((current) => {
-                        const part = current.globalParts[sitePartKind];
-                        return part ? { ...current, globalParts: { ...current.globalParts, [sitePartKind]: { ...part, name } } } : current;
-                      });
+                      if (name !== currentName) {
+                        setSiteManifest((current) => {
+                          const part = current.globalParts[sitePartKind];
+                          return part ? { ...current, globalParts: { ...current.globalParts, [sitePartKind]: { ...part, name } } } : current;
+                        });
+                        setSaveError('');
+                        setAutosavePaused(false);
+                        setStatus('Unsaved changes');
+                      }
                     }} /></label>
                     <button type="button" className="avio-native-site-part" onClick={() => enterGlobalPartEdit(sitePartKind)}>Edit in canvas</button>
                     <button type="button" className="avio-native-site-part" onClick={() => { setTemplateCategory(sitePartKind); setStartMode('siteParts'); setTemplateSearch(''); setActivePanel('templates'); setPanelOpen(true); setDesktopPanelCollapsed(false); }}>Replace template</button>
@@ -2914,7 +2919,7 @@ export function AvioNativeEditor({
                   <>
                     <section className="avio-native-page-start" aria-label="Start here">
                       <div className="avio-native-site-starters__heading">
-                        <strong>Start here</strong>
+                        <h3>Start here</h3>
                         <span>Give this page a name, then choose a ready-made layout or build it yourself.</span>
                       </div>
                     </section>
@@ -2983,7 +2988,7 @@ export function AvioNativeEditor({
                     {startMode === 'sections' && (
                       <section className="avio-native-saved-sections" aria-label="Your saved sections">
                         <div className="avio-native-site-starters__heading">
-                          <strong>Your saved sections</strong>
+                          <h3>Your saved sections</h3>
                           <span>Reuse your own layouts on any page in this website.</span>
                         </div>
                         {siteManifestEnabled ? (
