@@ -1210,6 +1210,7 @@ test('native inspector exposes editable properties for layout and content compon
   await expect(dividerThickness).toHaveValue('3');
 
   await addBlock('Progress bar');
+  await expect(page.getByRole('tab', { name: 'Content' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByLabel('Progress value (%)')).toHaveValue('75');
   await page.getByLabel('Progress label').fill('Project completion');
   await page.getByLabel('Progress value (%)').fill('60');
