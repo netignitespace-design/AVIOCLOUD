@@ -525,7 +525,7 @@ export function AvioNativeEditor({
   const previousMoreMenuOpenRef = React.useRef(false);
   const [collapsedLayerIds, setCollapsedLayerIds] = React.useState<Set<string>>(() => new Set());
   const [blockSearch, setBlockSearch] = React.useState('');
-  const [blockCategory, setBlockCategory] = React.useState<'all' | 'layout' | 'text' | 'media' | 'business' | 'icons'>('all');
+  const [blockCategory, setBlockCategory] = React.useState<'all' | 'layout' | 'text' | 'media' | 'business' | 'site' | 'icons'>('all');
   const [savedSectionName, setSavedSectionName] = React.useState('');
   const [savedComponentName, setSavedComponentName] = React.useState('');
   const [stylePresetName, setStylePresetName] = React.useState('');
@@ -1427,6 +1427,7 @@ export function AvioNativeEditor({
     setDocument(backup);
     setSelectedId(backup.rootNodeId);
     setGlobalPartEditingKind(null);
+    setBlockCategory('all');
     setActivePanel('site');
     setStatus('Unsaved changes');
     setSaveError('');
@@ -1491,8 +1492,8 @@ export function AvioNativeEditor({
   };
 
   const addComponent = (type: string) => {
-    if (globalPartEditingKind && selectedId === document.rootNodeId) {
-      setSaveError('Select the global header/footer or one of its nested layout elements before adding content.');
+    if (globalPartEditingKind && selectedId === document.rootNodeId && type !== 'Section') {
+      setSaveError('Add a section to the global header/footer first, then place content inside that section.');
       return;
     }
     const node = defaultNode(type);
@@ -1502,8 +1503,10 @@ export function AvioNativeEditor({
       setSaveError(`${getAvioComponent(type)?.label ?? type} cannot be placed here. Select a section or layout container first.`);
       return;
     }
-    commit({ type: 'insert-node', node, ...target }, `Add ${node.meta?.label ?? type}`);
+    const result = commit({ type: 'insert-node', node, ...target }, `Add ${node.meta?.label ?? type}`);
+    if (!result) return;
     setSelectedId(node.id);
+    setInspectorTab('content');
     setPanelOpen(false);
     setInspectorOpen(true);
   };
@@ -1521,8 +1524,10 @@ export function AvioNativeEditor({
       setSaveError('An icon cannot be placed here. Select a section or layout container first.');
       return;
     }
-    commit({ type: 'insert-node', node, ...target }, 'Add ' + (AVIO_ICON_LIBRARY.find((item) => item.name === name)?.label ?? 'icon'));
+    const result = commit({ type: 'insert-node', node, ...target }, 'Add ' + (AVIO_ICON_LIBRARY.find((item) => item.name === name)?.label ?? 'icon'));
+    if (!result) return;
     setSelectedId(node.id);
+    setInspectorTab('content');
     setPanelOpen(false);
     setInspectorOpen(true);
   };
@@ -1768,7 +1773,7 @@ export function AvioNativeEditor({
   };
 
   const addCustomColorToken = () => {
-    const key = customColorTokenName.trim().toLowerCase().replace(/\s+/g, '-');
+    const key = customColorTokenName.trim().replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase().replace(/\s+/g, '-');
     if (key.length > 40 || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(key)) {
       setSaveError('Use a token name starting with a letter and containing only letters, numbers or hyphens.');
       return;
@@ -2662,7 +2667,7 @@ export function AvioNativeEditor({
                 </div>
                 <label className="avio-native-field avio-native-block-search"><span>Find anything</span><input value={blockSearch} onChange={(event) => setBlockSearch(event.target.value)} placeholder="Search layout, text, images, forms…" aria-label="Search blocks" /></label>
                 <div className="avio-native-block-categories" role="group" aria-label="Block categories">
-                  {([['all', 'All'], ['layout', 'Layout'], ['text', 'Text'], ['media', 'Media'], ['business', 'Business'], ['icons', 'Icons']] as const).map(([id, label]) => (
+                  {([['all', 'All'], ['layout', 'Layout'], ['text', 'Text'], ['media', 'Media'], ['business', 'Business'], ['site', 'Site'], ['icons', 'Icons']] as const).filter(([id]) => id !== 'site' || Boolean(globalPartEditingKind)).map(([id, label]) => (
                     <button key={id} type="button" className={blockCategory === id ? 'is-active' : ''} aria-pressed={blockCategory === id} onClick={() => setBlockCategory(id)}>{label}</button>
                   ))}
                 </div>
@@ -2697,7 +2702,7 @@ export function AvioNativeEditor({
                       </div>
                     </section>
                   )}
-                  {globalPartEditingKind && <><h3>Site</h3>{['NavigationLink'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.currentTarget.closest('.avio-native-workspace')?.classList.add('is-dragging-component'); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={(event) => { setDraggingComponentType(null); event.currentTarget.closest('.avio-native-workspace')?.classList.remove('is-dragging-component'); }} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}</>}
+                  {globalPartEditingKind && <><h3>Site</h3>{(blockCategory === 'all' || blockCategory === 'site') && ['NavigationLink'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.currentTarget.closest('.avio-native-workspace')?.classList.add('is-dragging-component'); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={(event) => { setDraggingComponentType(null); event.currentTarget.closest('.avio-native-workspace')?.classList.remove('is-dragging-component'); }} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}</>}
                 </div>
               </>
             )}
@@ -2822,10 +2827,15 @@ export function AvioNativeEditor({
                       const name = event.currentTarget.value.trim();
                       const currentName = siteManifest.globalParts[sitePartKind]?.name;
                       if (!name) { event.currentTarget.value = currentName ?? ''; return; }
-                      if (name !== currentName) setSiteManifest((current) => {
-                        const part = current.globalParts[sitePartKind];
-                        return part ? { ...current, globalParts: { ...current.globalParts, [sitePartKind]: { ...part, name } } } : current;
-                      });
+                      if (name !== currentName) {
+                        setSiteManifest((current) => {
+                          const part = current.globalParts[sitePartKind];
+                          return part ? { ...current, globalParts: { ...current.globalParts, [sitePartKind]: { ...part, name } } } : current;
+                        });
+                        setSaveError('');
+                        setAutosavePaused(false);
+                        setStatus('Unsaved changes');
+                      }
                     }} /></label>
                     <button type="button" className="avio-native-site-part" onClick={() => enterGlobalPartEdit(sitePartKind)}>Edit in canvas</button>
                     <button type="button" className="avio-native-site-part" onClick={() => { setTemplateCategory(sitePartKind); setStartMode('siteParts'); setTemplateSearch(''); setActivePanel('templates'); setPanelOpen(true); setDesktopPanelCollapsed(false); }}>Replace template</button>
@@ -2908,6 +2918,12 @@ export function AvioNativeEditor({
                 )}
                 {startMode === 'page' && (
                   <>
+                    <section className="avio-native-page-start" aria-label="Start here">
+                      <div className="avio-native-site-starters__heading">
+                        <h3>Start here</h3>
+                        <span>Give this page a name, then choose a ready-made layout or build it yourself.</span>
+                      </div>
+                    </section>
                     {onCreatePage && (
                       <section className="avio-native-page-start" aria-label="Create a page">
                         <div className="avio-native-site-starters__heading">
@@ -2973,7 +2989,7 @@ export function AvioNativeEditor({
                     {startMode === 'sections' && (
                       <section className="avio-native-saved-sections" aria-label="Your saved sections">
                         <div className="avio-native-site-starters__heading">
-                          <strong>Your saved sections</strong>
+                          <h3>Your saved sections</h3>
                           <span>Reuse your own layouts on any page in this website.</span>
                         </div>
                         {siteManifestEnabled ? (
@@ -3404,7 +3420,7 @@ export function AvioNativeEditor({
         <main className="avio-native-main">
           <div className={`avio-native-canvas-scroll avio-native-canvas-scroll--${viewport}`}>
             <div className="avio-native-canvas-frame" style={{ width: viewportWidth, transform: `scale(${zoom})`, transformOrigin: 'top center' }}>
-              {globalPartEditingKind ? <AvioPageRenderer document={document} theme={theme} wireframe={wireframeMode} interactive selectedNodeId={selectedId} protectedNodeIds={[siteManifest.globalParts[globalPartEditingKind]?.rootId ?? '']} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onDeleteNode={removeNode} onDuplicateNode={duplicateNode} onMoveNodeBy={moveNodeBy} onResizeColumn={resizeColumnPair} onSpacingChange={(nodeId, property, value) => updateNodeStyle(nodeId, property, value)} onResizeGrid={resizeGridTracks} onInsertRowAt={openLayoutPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onRequestAdd={openAddPanelForNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} /> : <AvioSiteRenderer page={document} site={siteManifest} wireframe={wireframeMode} interactive selectedNodeId={selectedId} onSelectNode={(nodeId, globalKind) => { if (globalKind) { enterGlobalPartEdit(globalKind); return; } setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onDeleteNode={removeNode} onDuplicateNode={duplicateNode} onMoveNodeBy={moveNodeBy} onResizeColumn={resizeColumnPair} onResizeGrid={resizeGridTracks} onInsertSectionAt={openSectionPicker} onInsertRowAt={openLayoutPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onRequestAdd={openAddPanelForNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} />}
+              {globalPartEditingKind ? <AvioPageRenderer document={document} theme={theme} wireframe={wireframeMode} interactive selectedNodeId={selectedId} protectedNodeIds={[siteManifest.globalParts[globalPartEditingKind]?.rootId ?? '']} onSelectNode={(nodeId) => { setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onDeleteNode={removeNode} onDuplicateNode={duplicateNode} onMoveNodeBy={moveNodeBy} onResizeColumn={resizeColumnPair} onSpacingChange={(nodeId, property, value) => updateNodeStyle(nodeId, property, value)} onResizeGrid={resizeGridTracks} onInsertRowAt={openLayoutPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onRequestAdd={openAddPanelForNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} /> : <AvioSiteRenderer page={document} site={siteManifest} wireframe={wireframeMode} interactive selectedNodeId={selectedId} onSelectNode={(nodeId, globalKind) => { if (globalKind) { enterGlobalPartEdit(globalKind); return; } setSelectedId(nodeId); setInspectorOpen(true); setPanelOpen(false); setMoreMenuOpen(false); }} onDeleteNode={removeNode} onDuplicateNode={duplicateNode} onMoveNodeBy={moveNodeBy} onResizeColumn={resizeColumnPair} onResizeGrid={resizeGridTracks} onSpacingChange={(nodeId, property, value) => updateNodeStyle(nodeId, property, value)} onInsertSectionAt={openSectionPicker} onInsertRowAt={openLayoutPicker} onInlineEdit={beginInlineEdit} editing={inlineEdit} onInlineEditChange={changeInlineEdit} onInlineEditCommit={commitInlineEdit} onInlineEditCancel={cancelInlineEdit} onMoveNode={handleMoveNode} onRequestAdd={openAddPanelForNode} onInsertComponent={handleInsertComponent} externalDragType={draggingComponentType} resolveAsset={(assetId) => assetLibrary.find((asset) => asset.id === assetId)?.url ?? resolveAsset?.(assetId)} />}
             </div>
           </div>
         </main>
@@ -3842,6 +3858,9 @@ export function AvioNativeEditor({
                       onChange={(value) => updateStyleProperties({
                         marginLeft: value === 'end' || value === 'center' ? 'auto' : '0px',
                         marginRight: value === 'start' || value === 'center' ? 'auto' : '0px',
+                        width: value === 'start'
+                          ? (selectedStyle.width === 'fit-content' ? '' : String(selectedStyle.width ?? ''))
+                          : String(selectedStyle.width ?? 'fit-content'),
                       })}
                       columns={3}
                     />

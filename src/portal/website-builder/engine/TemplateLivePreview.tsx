@@ -4,7 +4,7 @@ import React from 'react';
 import { AvioPageRenderer } from './AvioPageRenderer';
 import { AvioSiteRenderer } from './AvioSiteRenderer';
 import { createEmptyAvioPageDocument } from './document';
-import type { AvioPageDocument } from './types';
+import type { AvioPageDocument, AvioSiteManifest } from './types';
 import { AVIO_PAGE_LAYOUTS } from './siteStarters';
 import { createAvioSiteStarter } from './siteStarters';
 import { createAvioTemplateSubtree } from './templates';
@@ -31,7 +31,7 @@ function safePreviewId(value: string) {
 export function TemplateLivePreview({ kind, templateId, label, viewport = 'desktop', document, resolveAsset }: TemplateLivePreviewProps) {
   const previewWidth = viewport === 'mobile' ? '390px' : viewport === 'tablet' ? '768px' : '100%';
   const preview = React.useMemo(() => {
-    if (document) return { page: document, site: null };
+    if (document) return { pages: [document], site: null as AvioSiteManifest | null };
     const safeId = safePreviewId(templateId);
     let pageCounter = 0;
     let nodeCounter = 0;
@@ -46,8 +46,7 @@ export function TemplateLivePreview({ kind, templateId, label, viewport = 'deskt
           createPageId,
           createNodeId,
         );
-        const homepage = result.pages.find((page) => page.isHomepage) ?? result.pages[0];
-        return homepage ? { page: homepage.document, site: result.manifest } : null;
+        return result.pages.length ? { pages: result.pages.map((page) => page.document), site: result.manifest } : null;
       } catch {
         return null;
       }
@@ -67,7 +66,7 @@ export function TemplateLivePreview({ kind, templateId, label, viewport = 'deskt
       Object.assign(page.nodes, subtree.nodes);
       page.nodes[page.rootNodeId].slots.content.push(subtree.rootId);
     }
-    return { page, site: null };
+    return { pages: [page], site: null as AvioSiteManifest | null };
   }, [kind, templateId, document]);
 
   if (!preview) {
@@ -78,9 +77,9 @@ export function TemplateLivePreview({ kind, templateId, label, viewport = 'deskt
     <div className="avio-native-template-live-preview" role="img" aria-label={label + ' preview'}>
       <div className="avio-native-template-live-preview__viewport" aria-hidden="true" style={{ width: previewWidth, maxWidth: '100%' }}>
         <div className="avio-native-template-live-preview__surface">
-          {preview.site
-            ? <AvioSiteRenderer page={preview.page} site={preview.site} />
-            : <AvioPageRenderer document={preview.page} resolveAsset={resolveAsset} />}
+          {preview.pages.map((page) => preview.site
+            ? <AvioSiteRenderer key={page.pageId} page={page} site={preview.site} />
+            : <AvioPageRenderer key={page.pageId} document={page} resolveAsset={resolveAsset} />)}
         </div>
       </div>
     </div>
