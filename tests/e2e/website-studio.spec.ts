@@ -1481,7 +1481,7 @@ test('updates a saved reusable component from a selected element without changin
   await expect(componentCard).toBeVisible();
 
   await openStudioTool(page, 'Content blocks');
-  await page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).click();
+  await page.locator('.avio-native-add-groups').getByRole('button', { name: 'Heading ＋', exact: true }).click();
   const sourceHeading = page.locator('.avio-native-canvas-scroll [data-avio-node-type="Heading"]').last();
   await expect(sourceHeading).toBeVisible();
   await sourceHeading.hover();
@@ -1841,7 +1841,7 @@ test('section spacing saves and reloads the selected responsive breakpoint', asy
   const topHandle = page.getByRole('slider', { name: 'Section top spacing' }).first();
   await expect(topHandle).toHaveAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown Shift+ArrowUp Shift+ArrowDown PageUp PageDown Home End');
   await topHandle.focus();
-  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowRight');
   const expected = initial + 4;
   await expect.poll(() => section.evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingTop))).toBe(expected);
 
@@ -2001,7 +2001,7 @@ test('row column layouts can be changed directly without losing their columns', 
   await expect(section).toBeVisible();
   await section.click({ position: { x: 2, y: 2 } });
   await page.getByRole('tab', { name: 'Content' }).click();
-  await page.getByRole('button', { name: /Add row and columns/ }).click();
+  await section.getByRole('button', { name: 'Add columns to section' }).click();
   await page.getByRole('button', { name: 'Three equal columns' }).click();
 
   const row = page.locator('.avio-native-canvas-scroll .avio-native-row').last();
@@ -2180,7 +2180,7 @@ test('curated icon library inserts editable icons with safe style controls', asy
   await expect(iconSelect).toHaveValue('mail');
   await iconSelect.selectOption('shield-check');
   await expect(iconSelect).toHaveValue('shield-check');
-  await expect(page.getByLabel('Icon size (px)')).toBeVisible();
+  await expect(page.getByRole('spinbutton', { name: 'Icon size (px)' })).toBeVisible();
   await expect(page.getByLabel('Icon colour')).toBeVisible();
 });
 
@@ -2206,7 +2206,7 @@ test('element hierarchy breadcrumbs navigate back to parent elements', async ({ 
   await page.goto('/portal/website/studio');
 
   await openStudioTool(page, 'Content blocks');
-  await page.getByRole('button', { name: 'Heading', exact: true }).click();
+  await page.locator('.avio-native-add-groups').getByRole('button', { name: 'Heading ＋', exact: true }).click();
 
   const hierarchy = page.getByRole('navigation', { name: 'Element hierarchy' });
   await expect(hierarchy).toBeVisible();
@@ -2257,11 +2257,13 @@ test('global site parts persist independently when switching between client webs
   await switcher.selectOption(ids.site);
   await expect.poll(() => switcher.inputValue()).toBe(ids.site);
   await openStudioTool(page, 'Site parts');
+  await page.getByRole('button', { name: 'Header', exact: true }).click();
   await expect(page.locator('.avio-native-global-part-card').filter({ hasText: 'Second Site Header' })).toHaveCount(0);
 
   await switcher.selectOption(ids.secondSite);
   await expect.poll(() => switcher.inputValue()).toBe(ids.secondSite);
   await openStudioTool(page, 'Site parts');
+  await page.getByRole('button', { name: 'Header', exact: true }).click();
   await expect(page.getByLabel('Global header name')).toHaveValue('Second Site Header');
 });
 
@@ -2434,7 +2436,7 @@ test('adds a validated custom brand colour token for use in the Inspector', asyn
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
   await page.getByRole('tab', { name: 'Style' }).click();
   const tokenSelect = page.locator('.avio-native-theme-token-control select').first();
-  await expect(tokenSelect.locator('option[value="highlight-alt"]')).toHaveText(/Highlight alt/);
+  await expect(tokenSelect.locator('option[value="highlight-alt"]')).toHaveText(/Highlight-alt/);
 
   await openStudioTool(page, 'Site design');
   await page.getByRole('textbox', { name: 'New typography token name' }).fill('display');
@@ -2574,6 +2576,10 @@ test('labels the active website and page separately in the workspace header', as
   await page.goto('/portal/website/studio/native-lab');
   const context = page.locator('.avio-native-context-label');
   await expect(context).toHaveAttribute('aria-label', /Website: .*; Page:/);
+  await openStudioTool(page, 'Pages');
+  await page.getByRole('button', { name: /New page/ }).click();
+  await page.getByLabel('New page name').fill('About');
+  await page.getByRole('button', { name: 'Create page' }).click();
   await expect(page.getByLabel('Switch page')).toBeVisible();
   await expect(context).toContainText('SITE');
   await expect(context).toContainText('PAGE');
