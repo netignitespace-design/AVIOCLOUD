@@ -66,7 +66,7 @@ export function TemplateLivePreview({ kind, templateId, label, viewport = 'deskt
       Object.assign(page.nodes, subtree.nodes);
       page.nodes[page.rootNodeId].slots.content.push(subtree.rootId);
     }
-    return { page, site: null };
+    return { pages: [page], site: null as AvioSiteManifest | null };
   }, [kind, templateId, document]);
 
   if (!preview) {
