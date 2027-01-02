@@ -11,7 +11,7 @@
 - PR #185 is open/draft, 378 commits ahead of main and 0 behind at the inspected comparison. Its exact-head CI run #1904 completed TypeScript validation and the full regression script successfully; Playwright browser smoke tests were still running at the last check. Production build had not started.
 - PR #186 is open/draft and targets the PR #185 integration branch. Its CI run #1908 failed in the regression suite at `scripts/test-website-builder-contract.ts:157`: the static contract expected the old global-part palette condition after the Site category was introduced.
 - Corrected the Site palette condition so the NavigationLink block remains available only while editing a global header/footer, and updated the contract assertion to match the category-aware implementation. Commits: `88ec124e6c63d39d1de5b0e928f3e5178d3a9ac4` and `a249ab36c89d4f780ec9fa2b9f8e92972da7edad`. The corrected exact head has not yet produced a new CI run; do not treat the correction as validated until CI passes.
-- No PR was merged and no deployment was created.
+- No PR was merged and no deployment was initiated by this audit.
 
 ## Live Supabase read-only findings
 
@@ -57,6 +57,15 @@ This is repository/mock/HTTP regression evidence, not live provider transaction,
 - Vercel Hobby remains the required target. Current official limits include 100 GB fast data transfer, 1,000,000 function invocations, 2 build vCPUs, a 300-second function maximum and one concurrent deployment. Exceeding most free-tier allowances pauses that feature until its usage window resets. See [Vercel Hobby plan](https://vercel.com/docs/plans/hobby) (page updated 12 November 2026).
 - Supabase Free currently lists 500 MB database size, 1 GB file storage, 5 GB egress and automatic pausing after one week of inactivity; it does not include automatic backups. See [Supabase pricing](https://supabase.com/pricing).
 - No plan upgrades were requested or made.
+
+
+## Vercel read-only release check (2 January 2027)
+
+- Project `aviocloud` was inspected without reading environment-variable values or changing settings.
+- Latest observed production deployment is READY: `dpl_C3ZGr14kfCYHcFQ3cHPnC5B7rT2f`, source `main` at `5199dc712b5a347705ef4f0f7dbe2730ab495e79`, aliases `www.aviocloud.space`, `aviocloud.vercel.app` and `aviocloud.space`, with no alias error. This is the existing production release, not a deployment created by this audit.
+- Latest observed preview deployment is READY but stale relative to PR #185: `dpl_FZkDzFYzwvpYqhByFWAYMpk7nHHR`, source `integration/website-studio-2-1-reconciled-2026-12-31` at `665d028047fae733272b05121cacf17579d80504`, target `null`, with only a Vercel preview hostname. It is not the exact PR #185 head and cannot satisfy exact-head preview acceptance.
+- Vercel project SSO protection is enabled for all deployments except custom domains. No access setting was changed. A fresh preview acceptance path must account for this protection without weakening it.
+- No deployment, promotion, rollback, cancellation or Vercel configuration change was performed.
 
 ## Outstanding blockers and next steps
 
