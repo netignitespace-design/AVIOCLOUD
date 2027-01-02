@@ -1136,16 +1136,16 @@ test('positions selected elements with one-click horizontal placement controls',
   await page.getByRole('tab', { name: 'Layout' }).click();
   const placement = page.getByRole('group', { name: 'Horizontal placement' });
   await placement.getByRole('button', { name: 'Centre' }).click();
-  await expect(heading).toHaveCSS('margin-left', 'auto');
-  await expect(heading).toHaveCSS('margin-right', 'auto');
+  await expect.poll(() => heading.evaluate((element) => (element as HTMLElement).style.marginLeft)).toBe('auto');
+  await expect.poll(() => heading.evaluate((element) => (element as HTMLElement).style.marginRight)).toBe('auto');
 
   await placement.getByRole('button', { name: 'Right' }).click();
-  await expect(heading).toHaveCSS('margin-left', 'auto');
-  await expect(heading).toHaveCSS('margin-right', '0px');
+  await expect.poll(() => heading.evaluate((element) => (element as HTMLElement).style.marginLeft)).toBe('auto');
+  await expect.poll(() => heading.evaluate((element) => (element as HTMLElement).style.marginRight)).toBe('0px');
 
   await placement.getByRole('button', { name: 'Left' }).click();
-  await expect(heading).toHaveCSS('margin-left', '0px');
-  await expect(heading).toHaveCSS('margin-right', 'auto');
+  await expect.poll(() => heading.evaluate((element) => (element as HTMLElement).style.marginLeft)).toBe('0px');
+  await expect.poll(() => heading.evaluate((element) => (element as HTMLElement).style.marginRight)).toBe('auto');
 });
 
 test('native inspector exposes editable properties for layout and content components', async ({ page }) => {
