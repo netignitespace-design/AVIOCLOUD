@@ -1900,7 +1900,7 @@ test('design assistant applies balanced spacing as one undoable edit', async ({ 
   await page.goto('/portal/website/studio');
   const section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
   await expect(section).toBeVisible();
-  await section.click({ position: { x: 20, y: 20 } });
+  await section.click({ position: { x: 2, y: 2 } });
   await openStudioTool(page, 'Design assistant');
   const action = page.getByRole('button', { name: 'Apply to selected area' });
   await expect(action).toBeVisible();
@@ -1966,7 +1966,7 @@ test('sections expose flex and responsive grid layout controls', async ({ page }
 
   const section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
   await expect(section).toBeVisible();
-  await section.click();
+  await section.click({ position: { x: 2, y: 2 } });
   await page.getByRole('tab', { name: 'Layout' }).click();
 
   const layoutMode = page.getByRole('group', { name: 'Layout mode' });
@@ -2098,14 +2098,14 @@ test('element reorder controls disable impossible moves and allow valid sibling 
   await expect(sections).toHaveCount(2);
   const firstId = await sections.nth(0).getAttribute('data-avio-node-id');
   const secondId = await sections.nth(1).getAttribute('data-avio-node-id');
-  await sections.nth(0).click();
+  await sections.nth(0).click({ position: { x: 2, y: 2 } });
 
   const moveUp = page.getByRole('button', { name: 'Move selected element up' });
   const moveDown = page.getByRole('button', { name: 'Move selected element down' });
   await expect(moveUp).toBeDisabled();
   await expect(moveDown).toBeEnabled();
 
-  await sections.nth(1).click();
+  await sections.nth(1).click({ position: { x: 2, y: 2 } });
   await expect(moveUp).toBeEnabled();
   await moveUp.click();
   await expect.poll(() => sections.first().getAttribute('data-avio-node-id')).toBe(secondId);
