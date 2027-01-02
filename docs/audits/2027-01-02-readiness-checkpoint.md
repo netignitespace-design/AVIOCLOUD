@@ -43,6 +43,16 @@ The PR #186 CI run executed the regression chain until the Website Builder contr
 
 This is repository/mock/HTTP regression evidence, not live provider transaction, payout, email-delivery or authenticated production-browser evidence. The entire chain did not pass because the later Website Builder contract assertion failed. The updated PR #186 head still needs a fresh full run.
 
+
+## Additional source-level boundary review
+
+- Express captures the original request bytes in `req.rawBody` during JSON parsing. Paystack webhook verification consumes those raw bytes and uses HMAC-SHA512 with constant-time comparison; the handler records webhook idempotency before settlement paths. No webhook was replayed or sent.
+- Portal authentication verifies the bearer token with Supabase Auth, resolves the profile/available roles server-side, and applies explicit admin/affiliate/client guards. Affiliate access requires canonical `Approved` status and a linked affiliate ID.
+- Client document retrieval filters by the authenticated client profile ID and visibility flag before issuing 15-minute signed URLs. Invoice/project queries are also client-scoped. This remains source/mock-test evidence; no private customer document was opened.
+- Email outbox delivery uses a conditional processing claim, a timestamp fencing token, a bounded provider timeout, retry scheduling and stale-worker recovery. The Resend lifecycle tests exercise duplicate events and compare-and-set conflict recovery.
+- Affiliate commission reversal and manual EFT payout use database RPC paths with idempotency keys. Banking account numbers are encrypted with the dedicated `ENCRYPTION_SECRET` in production and masked through the decrypt-and-mask helper. No bank data was read and no payout was performed.
+- CRM stage history and lead conversion use atomic database RPC paths; the existing regression suite passed these mocked/HTTP cases before the Website Builder contract assertion stopped the run.
+
 ## Payments, affiliates, CRM and email
 
 - Paystack source tests cover key-environment consistency, signed webhook secret handling, atomic invoice settlement, idempotency and failure-closed checkout behaviour. No real or test-mode transaction was initiated in this audit.
