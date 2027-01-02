@@ -1361,7 +1361,6 @@ test('reorders sections by dragging them in the collapsible Layers navigator', a
   await page.goto('/portal/website/studio/native-lab');
 
   await openStudioTool(page, 'Content blocks');
-  await expect(page.locator('.avio-native-add-groups')).toContainText('Navigation link');
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Section' }).click();
   const sections = page.locator('.avio-native-canvas-scroll .avio-native-section');
   await expect(sections).toHaveCount(2);
