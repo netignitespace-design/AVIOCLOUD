@@ -1159,7 +1159,7 @@ test('native inspector exposes editable properties for layout and content compon
   };
   const addBlock = async (name: string) => {
     await openAdd();
-    await page.locator('.avio-native-add-groups').getByRole('button', { name: new RegExp('^' + name + '\\s*＋?
+    await page.locator('.avio-native-add-groups').getByRole('button', { name: new RegExp('^' + name + '\\s*＋?$') }).click();
   };
 
   await addBlock('Section');
