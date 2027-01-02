@@ -380,7 +380,7 @@ async function openStudioTool(page: Page, label: string) {
   const directLabel = railLabel[label];
   if (directLabel) {
     const directButton = page.getByRole('button', { name: directLabel, exact: true });
-    if (await directButton.count()) {
+    if (await directButton.count() && await directButton.isVisible()) {
       await directButton.click();
       return;
     }
