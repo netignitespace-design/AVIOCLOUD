@@ -448,7 +448,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(page.locator('.avio-native-flex').last()).toHaveCSS('flex-direction', 'column');
 
     await openStudioTool(page, 'Content blocks');
-    await page.locator('.avio-native-add-groups button').filter({ hasText: 'Heading' }).click();
+    await page.locator('.avio-native-add-groups').getByRole('button', { name: 'Heading', exact: true }).click();
     await page.getByRole('tab', { name: 'Layout' }).click();
     const elementWidth = page.getByRole('textbox', { name: 'Width', exact: true });
     await setRangeValue(page.getByRole('slider', { name: 'Width slider', exact: true }), '640');
@@ -2434,7 +2434,7 @@ test('adds a validated custom brand colour token for use in the Inspector', asyn
   const tokenSelect = page.locator('.avio-native-theme-token-control select').first();
   await expect(tokenSelect.locator('option[value="highlight-alt"]')).toHaveText(/Highlight alt/);
 
-  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await openStudioTool(page, 'Site design');
   await page.getByRole('textbox', { name: 'New typography token name' }).fill('display');
   await page.getByRole('button', { name: 'Add typography token' }).click();
   await page.getByRole('textbox', { name: 'New spacing token name' }).fill('compact');
