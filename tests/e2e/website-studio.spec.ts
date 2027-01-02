@@ -404,7 +404,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(page.locator('.avio-native-editor')).toBeVisible();
 
     await openStudioTool(page, 'Content blocks');
-    await page.locator('.avio-native-add-groups').getByRole('button', { name: /^Section\\s*＋?$/ }).click();
+    await page.locator('.avio-native-add-groups').getByRole('button', { name: /^Section\s*＋?$/ }).click();
     const section = page.locator('.avio-native-canvas-scroll .avio-native-section').last();
     await page.getByRole('tab', { name: 'Style' }).click();
     await expect(page.getByRole('textbox', { name: 'Section background', exact: true })).toBeVisible();
@@ -448,7 +448,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(page.locator('.avio-native-flex').last()).toHaveCSS('flex-direction', 'column');
 
     await openStudioTool(page, 'Content blocks');
-    await page.locator('.avio-native-add-groups').getByRole('button', { name: /^Heading\\s*＋?$/ }).click();
+    await page.locator('.avio-native-add-groups').getByRole('button', { name: /^Heading\s*＋?$/ }).click();
     await page.getByRole('tab', { name: 'Layout' }).click();
     const elementWidth = page.getByRole('textbox', { name: 'Width', exact: true });
     await setRangeValue(page.getByRole('slider', { name: 'Width slider', exact: true }), '640');
@@ -1130,7 +1130,7 @@ test('positions selected elements with one-click horizontal placement controls',
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
   await openStudioTool(page, 'Content blocks');
-  await page.locator('.avio-native-add-groups').getByRole('button', { name: 'Heading', exact: true }).click();
+  await page.locator('.avio-native-add-groups').getByRole('button', { name: /^Heading\s*＋?$/ }).click();
 
   const heading = page.locator('.avio-native-canvas-scroll [data-avio-node-type="Heading"]').last();
   await page.getByRole('tab', { name: 'Layout' }).click();
@@ -1915,7 +1915,7 @@ test('responsive visibility and image focal-point controls save per breakpoint',
 
   await openStudioTool(page, 'Content blocks');
   await page.getByRole('button', { name: 'Media' }).click();
-  await page.locator('.avio-native-add-groups').getByRole('button', { name: /^Image\\s*＋?$/ }).click();
+  await page.locator('.avio-native-add-groups').getByRole('button', { name: /^Image\s*＋?$/ }).click();
 
   await page.getByLabel('Image URL').fill('https://example.com/avio-test-image.jpg');
   await page.getByLabel('Alternative text').fill('A modern workspace with natural light');
