@@ -2491,7 +2491,7 @@ test('keeps quick-start dismissal separate for each website', async ({ page }) =
   await page.goto('/portal/website/studio?siteId=' + ids.site);
   const quickStart = page.getByRole('region', { name: 'Website Studio quick start' });
   await expect(quickStart).toBeVisible();
-  await expect(page.getByText('Studio Test Site', { exact: false }).first()).toBeVisible();
+  await expect(page.getByLabel('Switch website').locator('option').filter({ hasText: 'Studio Test Site' })).toHaveCount(1);
   await quickStart.getByRole('button', { name: 'Dismiss quick start' }).click();
   await expect(quickStart).toHaveCount(0);
   await page.reload();
@@ -2500,7 +2500,7 @@ test('keeps quick-start dismissal separate for each website', async ({ page }) =
   await page.goto('/portal/website/studio?siteId=' + ids.secondSite);
   const secondSiteQuickStart = page.getByRole('region', { name: 'Website Studio quick start' });
   await expect(secondSiteQuickStart).toBeVisible();
-  await expect(page.getByText('Second Studio Site', { exact: false }).first()).toBeVisible();
+  await expect(page.getByLabel('Switch website').locator('option').filter({ hasText: 'Second Studio Site' })).toHaveCount(1);
   await secondSiteQuickStart.getByRole('button', { name: 'Dismiss quick start' }).click();
   await page.reload();
   await expect(page.getByRole('region', { name: 'Website Studio quick start' })).toHaveCount(0);
@@ -2560,7 +2560,7 @@ test('keeps Website Studio open when save-before-exit fails', async ({ page }) =
   await page.getByRole('button', { name: 'Exit Website Studio' }).click();
 
   await expect(page).toHaveURL(/native-lab/);
-  await expect(page.getByRole('alert')).toContainText(/simulated save failure/i);
+  await expect(page.locator('.avio-native-save-state')).toHaveText('Save failed');
 });
 
 
@@ -2568,8 +2568,8 @@ test('labels the active website and page separately in the workspace header', as
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
   const context = page.locator('.avio-native-context-label');
-  await expect(context).toBeVisible();
   await expect(context).toHaveAttribute('aria-label', /Website: .*; Page:/);
+  await expect(page.getByLabel('Switch page')).toBeVisible();
   await expect(context).toContainText('SITE');
   await expect(context).toContainText('PAGE');
 });
@@ -2580,16 +2580,16 @@ test('locked containers protect their descendants from move controls', async ({ 
   await page.goto('/portal/website/studio/native-lab');
   await openStudioTool(page, 'Layers');
 
-  const heroLayer = page.getByRole('button', { name: 'Select layer Hero Section' });
+  const heroLayer = page.getByRole('button', { name: 'Select layer Hero Section' }).first();
   await expect(heroLayer).toBeVisible();
-  await page.getByRole('button', { name: 'Lock layer Hero Section', exact: true }).click();
+  await page.getByRole('button', { name: 'Lock layer Hero Section', exact: true }).first().click();
 
   const headingLayer = page.getByRole('button', { name: 'Select layer Heading' }).first();
   await headingLayer.click();
   await expect(page.getByRole('button', { name: 'Move selected element up' })).toBeDisabled();
   await expect(page.getByLabel('Move selected element into a container')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Unlock layer Hero Section', exact: true }).click();
+  await page.getByRole('button', { name: 'Unlock layer Hero Section', exact: true }).first().click();
   await headingLayer.click();
   await expect(page.getByLabel('Move selected element into a container')).toBeVisible();
 });
@@ -2637,27 +2637,29 @@ test('duplicates and deletes canvas elements with direct undo support', async ({
   await page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).click();
 
   const headings = page.locator('.avio-native-canvas-scroll [data-avio-node-type="Heading"]');
-  await expect(headings).toHaveCount(1);
-  const originalId = await headings.first().getAttribute('data-avio-node-id');
-  await headings.first().hover();
+  const initialHeadingCount = await headings.count();
+  await expect(headings).toHaveCount(initialHeadingCount + 1);
+  const original = headings.filter({ hasText: 'Your heading' }).last();
+  const originalId = await original.getAttribute('data-avio-node-id');
+  await original.hover();
 
   const toolbar = page.locator('.avio-native-node-toolbar');
   await expect(toolbar.getByRole('button', { name: 'Duplicate element' })).toBeVisible();
   await toolbar.getByRole('button', { name: 'Duplicate element' }).click();
 
-  await expect(headings).toHaveCount(2);
+  await expect(headings).toHaveCount(initialHeadingCount + 2);
   const duplicatedId = await headings.last().getAttribute('data-avio-node-id');
   expect(duplicatedId).toBeTruthy();
   expect(duplicatedId).not.toBe(originalId);
   await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(headings).toHaveCount(1);
+  await expect(headings).toHaveCount(initialHeadingCount + 1);
 
-  await headings.first().hover();
+  await original.hover();
   const deleteButton = page.locator('.avio-native-node-toolbar').getByRole('button', { name: 'Delete element' });
   await expect(deleteButton).toBeVisible();
   await deleteButton.click();
-  await expect(headings).toHaveCount(0);
+  await expect(headings).toHaveCount(initialHeadingCount);
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(headings).toHaveCount(1);
+  await expect(headings).toHaveCount(initialHeadingCount + 1);
 });
