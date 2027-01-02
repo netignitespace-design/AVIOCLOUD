@@ -1923,6 +1923,7 @@ test('responsive visibility and image focal-point controls save per breakpoint',
   await page.getByLabel('Image link', { exact: true }).fill('https://example.com/workspaces');
   await page.getByLabel('Open image link').selectOption('_blank');
   const image = page.locator('.avio-native-canvas-scroll .avio-native-image').last();
+  const imageNode = page.locator('.avio-native-canvas-scroll [data-avio-node-type="Image"]').last();
   await expect(image).toBeVisible();
   await expect(image).toHaveAttribute('alt', 'A modern workspace with natural light');
   await expect(page.locator('.avio-native-image-figure figcaption')).toHaveText('A workspace designed for focus');
@@ -1941,7 +1942,7 @@ test('responsive visibility and image focal-point controls save per breakpoint',
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('tab', { name: 'Layout' }).click();
   await page.getByRole('group', { name: 'Visibility on this device' }).getByRole('button', { name: 'Hide' }).click();
-  await expect.poll(() => image.evaluate((element) => getComputedStyle(element).display)).toBe('none');
+  await expect.poll(() => imageNode.evaluate((element) => getComputedStyle(element).display)).toBe('none');
   await expect(toolbar).toBeHidden();
   await expect(page.getByRole('button', { name: 'mobile' }).locator('.avio-native-breakpoint-count')).toHaveText('1');
   await page.getByRole('button', { name: 'desktop' }).click();
@@ -1950,7 +1951,7 @@ test('responsive visibility and image focal-point controls save per breakpoint',
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
   const saved = requests.filter((item) => item.method === 'PUT' && item.path === '/website-builder/pages/' + ids.home).at(-1);
-  const nodeId = await image.getAttribute('data-avio-node-id');
+  const nodeId = await imageNode.getAttribute('data-avio-node-id');
   expect(nodeId).toBeTruthy();
   expect(saved?.body?.data?.nodes?.[nodeId!]?.styles?.mobile?.display).toBe('none');
   expect(saved?.body?.data?.nodes?.[nodeId!]?.styles?.base?.objectPosition).toBe('right top');
