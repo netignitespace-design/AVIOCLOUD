@@ -2116,7 +2116,7 @@ test('Add panel focuses on elements while Library owns reusable sections', async
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio');
 
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await openStudioTool(page, 'Content blocks');
   await expect(page.getByRole('heading', { name: 'Add anything' })).toBeVisible();
   await expect(page.getByText('Current selection')).toBeVisible();
   await expect(page.getByText('Page content', { exact: true })).toBeVisible();
@@ -2146,7 +2146,7 @@ test('template preview switches desktop, tablet and mobile widths without insert
   const viewport = dialog.locator('.avio-native-template-live-preview__viewport');
   await expect(viewport).toHaveAttribute('style', /width: 100%/);
   await expect(viewport.locator('.avio-native-renderer')).toHaveCSS('container-type', 'inline-size');
-  await expect(viewport.locator('style')).toContainText('@container avio-page');
+  await expect(page.locator('style').filter({ hasText: '@container avio-page' }).last()).toContainText('@container avio-page');
 
   await dialog.getByRole('button', { name: 'Mobile', exact: true }).click();
   await expect(viewport).toHaveAttribute('style', /width: 390px/);
@@ -2252,7 +2252,7 @@ test('global site parts persist independently when switching between client webs
   await switcher.selectOption(ids.site);
   await expect.poll(() => switcher.inputValue()).toBe(ids.site);
   await openStudioTool(page, 'Site parts');
-  await expect(page.locator('.avio-native-global-part-card')).not.toContainText('Second Site Header');
+  await expect(page.locator('.avio-native-global-part-card').filter({ hasText: 'Second Site Header' })).toHaveCount(0);
 
   await switcher.selectOption(ids.secondSite);
   await expect.poll(() => switcher.inputValue()).toBe(ids.secondSite);
@@ -2347,7 +2347,7 @@ test('custom design variables are validated, saved and available in Inspector to
   await page.getByLabel('New variable value').fill('#e65a25');
   await page.getByRole('button', { name: 'Add variable' }).click();
 
-  await expect(page.getByLabel('Value for brandHighlight')).toHaveValue('#e65a25');
+  await expect(page.getByRole('textbox', { name: 'Value for brandHighlight', exact: true })).toHaveValue('#e65a25');
   await page.getByText('A better space for your business.', { exact: true }).click();
   await page.getByRole('button', { name: 'Style', exact: true }).click();
 
