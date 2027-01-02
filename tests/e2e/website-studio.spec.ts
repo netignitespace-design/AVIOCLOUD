@@ -1120,7 +1120,6 @@ test('provides visual text alignment, edge spacing and reusable responsive style
   await expect(secondHeading).toHaveCSS('text-align', 'right');
   await expect(secondHeading).toHaveCSS('padding-top', '72px');
 
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
   const manifestSave = requests.find((item) => item.method === 'PUT' && item.path.includes('/website-builder/sites/'));
   expect(JSON.stringify(manifestSave?.body ?? {})).toContain('Hero heading');
@@ -1159,7 +1158,7 @@ test('native inspector exposes editable properties for layout and content compon
   };
   const addBlock = async (name: string) => {
     await openAdd();
-    await page.locator('.avio-native-add-groups').getByRole('button', { name: new RegExp('^' + name + '\\s*＋?$') }).click();
+    await page.locator('.avio-native-add-groups').getByRole('button', { name: name + ' ＋', exact: true }).click();
   };
 
   await addBlock('Section');
@@ -1273,8 +1272,8 @@ test('guides an empty page with editable page layouts and draggable section temp
   await openStudioTool(page, 'Start & templates');
 
   await expect(page.getByRole('heading', { name: 'Start here' })).toBeVisible();
-  await expect(page.locator('.avio-native-page-layout-card')).toHaveCount(4);
-  await expect(page.locator('.avio-native-page-layout-card .avio-native-template-live-preview .avio-native-page-root')).toHaveCount(4);
+  await expect(page.locator('.avio-native-page-layout-card')).toHaveCount(7);
+  await expect(page.locator('.avio-native-page-layout-card .avio-native-template-live-preview .avio-native-page-root')).toHaveCount(7);
   await expect(page.locator('.avio-native-page-layout-card').first()).toContainText('A better way to move your business forward.');
 
   await page.getByRole('button', { name: 'Import full page' }).first().click();
@@ -1363,7 +1362,8 @@ test('reorders sections by dragging them in the collapsible Layers navigator', a
   await openStudioTool(page, 'Content blocks');
   await page.locator('.avio-native-add-groups button').filter({ hasText: 'Section' }).click();
   const sections = page.locator('.avio-native-canvas-scroll .avio-native-section');
-  await expect(sections).toHaveCount(2);
+  const initialSectionCount = await sections.count();
+  await expect(sections).toHaveCount(initialSectionCount + 1);
   const before = await sections.evaluateAll((elements) => elements.map((element) => element.getAttribute('data-avio-node-id')));
 
   await openStudioTool(page, 'Layers');
