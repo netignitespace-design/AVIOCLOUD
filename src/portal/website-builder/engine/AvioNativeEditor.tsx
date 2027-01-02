@@ -525,7 +525,7 @@ export function AvioNativeEditor({
   const previousMoreMenuOpenRef = React.useRef(false);
   const [collapsedLayerIds, setCollapsedLayerIds] = React.useState<Set<string>>(() => new Set());
   const [blockSearch, setBlockSearch] = React.useState('');
-  const [blockCategory, setBlockCategory] = React.useState<'all' | 'layout' | 'text' | 'media' | 'business' | 'icons'>('all');
+  const [blockCategory, setBlockCategory] = React.useState<'all' | 'layout' | 'text' | 'media' | 'business' | 'site' | 'icons'>('all');
   const [savedSectionName, setSavedSectionName] = React.useState('');
   const [savedComponentName, setSavedComponentName] = React.useState('');
   const [stylePresetName, setStylePresetName] = React.useState('');
