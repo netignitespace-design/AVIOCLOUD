@@ -2026,7 +2026,7 @@ test('supports independent flex and grid item order on each device', async ({ pa
   await page.goto('/portal/website/studio/native-lab');
 
   const section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
-  await section.click();
+  await section.click({ position: { x: 2, y: 2 } });
   await page.getByRole('tab', { name: 'Content' }).click();
   await page.getByRole('button', { name: /Add row and columns/ }).click();
   await page.getByRole('button', { name: 'Two equal columns' }).click();
@@ -2062,7 +2062,7 @@ test('selected empty columns offer direct content insertion and a full block bro
 
   const section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
   await expect(section).toBeVisible();
-  await section.click();
+  await section.click({ position: { x: 2, y: 2 } });
   await page.getByRole('tab', { name: 'Content' }).click();
   await page.getByRole('button', { name: /Add row and columns/ }).click();
   await page.getByRole('button', { name: 'Two equal columns' }).click();
@@ -2449,7 +2449,7 @@ test('adds a validated custom brand colour token for use in the Inspector', asyn
   await page.getByLabel('New design token value').fill('0 8px 24px rgba(0,0,0,.12)');
   await page.getByRole('button', { name: 'Add custom token' }).click();
 
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await openStudioTool(page, 'Content blocks');
   await page.getByRole('tab', { name: 'Style' }).click();
   const typographySelect = page.getByLabel('Use site typography');
   await expect(typographySelect.locator('option[value="display"]')).toHaveText(/Display/);
