@@ -2465,7 +2465,7 @@ test('keeps the Layers workspace available in Simple mode', async ({ page }) => 
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
   await expect(page.getByRole('button', { name: 'Simple', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Layers', exact: true }).click();
+  await openStudioTool(page, 'Layers');
   await expect(page.getByRole('heading', { name: 'Layers', exact: true })).toBeVisible();
 });
 
