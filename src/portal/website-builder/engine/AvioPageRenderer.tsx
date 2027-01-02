@@ -1019,9 +1019,15 @@ function AvioNodeView({ node, document, nodeIndexes, selectedNodeId, resolveAsse
       const caption = stringProp(node, 'caption');
       const linkUrl = safeUrl(node.props.linkUrl);
       const image = <img className="avio-native-image" src={src} alt={alt} loading="lazy" style={baseStyle(node)} />;
-      const linkedImage = linkUrl ? <a href={linkUrl} target={node.props.target === '_blank' ? '_blank' : undefined} rel={node.props.target === '_blank' ? 'noopener noreferrer' : undefined} className="avio-native-image-link">{image}</a> : image;
+      const handleImageLinkClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+        if (!interactive) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onSelectNode?.(node.id);
+      };
+      const linkedImage = linkUrl ? <a href={linkUrl} target={node.props.target === '_blank' ? '_blank' : undefined} rel={node.props.target === '_blank' ? 'noopener noreferrer' : undefined} className="avio-native-image-link" onClick={interactive ? handleImageLinkClick : undefined}>{image}</a> : image;
       if (caption) return <figure {...common} className="avio-native-image-figure">{linkedImage}<figcaption>{caption}</figcaption></figure>;
-      return linkUrl ? <a {...common} href={linkUrl} target={node.props.target === '_blank' ? '_blank' : undefined} rel={node.props.target === '_blank' ? 'noopener noreferrer' : undefined} className="avio-native-image-link">{image}</a> : <img {...common} className="avio-native-image" src={src} alt={alt} loading="lazy" />;
+      return linkUrl ? <a {...common} href={linkUrl} target={node.props.target === '_blank' ? '_blank' : undefined} rel={node.props.target === '_blank' ? 'noopener noreferrer' : undefined} className="avio-native-image-link" onClick={interactive ? handleImageLinkClick : common.onClick}>{image}</a> : <img {...common} className="avio-native-image" src={src} alt={alt} loading="lazy" />;
     }
     case 'Progress': {
       const value = Math.min(100, Math.max(0, numberProp(node, 'value', 0)));
