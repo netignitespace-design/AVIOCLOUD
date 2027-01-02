@@ -1178,25 +1178,40 @@ export function AvioPageRenderer({
   const [toolbarTarget, setToolbarTarget] = React.useState<{ nodeId: string; top: number; left: number } | null>(null);
 
   const getPointerDropTarget = (sourceId: string, clientX: number, clientY: number) => {
-    const targetElement = window.document.elementFromPoint(clientX, clientY)?.closest<HTMLElement>('[data-avio-node-id]');
-    const targetId = targetElement?.dataset.avioNodeId;
     const sourceType = document.nodes[sourceId]?.type;
-    const targetNode = targetId ? document.nodes[targetId] : undefined;
-    if (!targetId || targetId === sourceId || !sourceType || !targetNode || !targetElement) return null;
-    const targetDefinition = getAvioComponent(targetNode.type);
-    const acceptsInside = targetDefinition && Object.values(targetDefinition.slots).some((slot) => slot.accepts.includes(sourceType));
-    const parentElement = targetElement.parentElement?.closest<HTMLElement>('[data-avio-node-id]');
-    const parentDisplay = parentElement ? window.getComputedStyle(parentElement) : undefined;
-    const axis: 'horizontal' | 'vertical' = parentDisplay?.display === 'grid'
-      || parentDisplay?.display === 'flex' && parentDisplay.flexDirection.startsWith('row')
-      ? 'horizontal'
-      : 'vertical';
-    const rect = targetElement.getBoundingClientRect();
-    const ratio = axis === 'horizontal'
-      ? (rect.width > 0 ? (clientX - rect.left) / rect.width : 0.5)
-      : (rect.height > 0 ? (clientY - rect.top) / rect.height : 0.5);
-    const position: 'inside' | 'before' | 'after' = acceptsInside && ratio > 0.2 && ratio < 0.8 ? 'inside' : ratio < 0.5 ? 'before' : 'after';
-    return { nodeId: targetId, position, axis };
+    let targetElement = window.document.elementFromPoint(clientX, clientY)?.closest<HTMLElement>('[data-avio-node-id]') ?? null;
+    while (targetElement) {
+      const targetId = targetElement.dataset.avioNodeId;
+      const targetNode = targetId ? document.nodes[targetId] : undefined;
+      if (targetId && targetId !== sourceId && sourceType && targetNode) {
+        const targetDefinition = getAvioComponent(targetNode.type);
+        const acceptsInside = Boolean(targetDefinition && Object.values(targetDefinition.slots).some((slot) => slot.accepts.includes(sourceType)));
+        const parentLocation = nodeParents.get(targetId);
+        const parent = parentLocation ? document.nodes[parentLocation.parentId] : undefined;
+        const parentDefinition = parent ? getAvioComponent(parent.type) : undefined;
+        const acceptsBeside = Boolean(parent && parentLocation && parentDefinition?.slots[parentLocation.slot]?.accepts.includes(sourceType));
+        if (acceptsInside || acceptsBeside) {
+          const parentElement = targetElement.parentElement?.closest<HTMLElement>('[data-avio-node-id]');
+          const parentDisplay = parentElement ? window.getComputedStyle(parentElement) : undefined;
+          const axis: 'horizontal' | 'vertical' = parentDisplay?.display === 'grid'
+            || parentDisplay?.display === 'flex' && parentDisplay.flexDirection.startsWith('row')
+            ? 'horizontal'
+            : 'vertical';
+          const rect = targetElement.getBoundingClientRect();
+          const ratio = axis === 'horizontal'
+            ? (rect.width > 0 ? (clientX - rect.left) / rect.width : 0.5)
+            : (rect.height > 0 ? (clientY - rect.top) / rect.height : 0.5);
+          const position: 'inside' | 'before' | 'after' = acceptsInside && ratio > 0.2 && ratio < 0.8
+            ? 'inside'
+            : ratio < 0.5 ? 'before' : 'after';
+          if (position === 'inside' ? acceptsInside && !targetNode.meta?.locked : acceptsBeside) {
+            return { nodeId: targetId, position, axis };
+          }
+        }
+      }
+      targetElement = targetElement.parentElement?.closest<HTMLElement>('[data-avio-node-id]') ?? null;
+    }
+    return null;
   };
 
   const handleNodePointerDown = (event: React.PointerEvent<HTMLButtonElement>, nodeId: string, locked: boolean) => {
