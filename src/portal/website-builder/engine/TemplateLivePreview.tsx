@@ -46,8 +46,7 @@ export function TemplateLivePreview({ kind, templateId, label, viewport = 'deskt
           createPageId,
           createNodeId,
         );
-        const orderedPages = [...result.pages].sort((a, b) => a.order - b.order);
-        return orderedPages.length ? { pages: orderedPages.map((page) => page.document), site: result.manifest } : null;
+        return result.pages.length ? { pages: result.pages.map((page) => page.document), site: result.manifest } : null;
       } catch {
         return null;
       }
