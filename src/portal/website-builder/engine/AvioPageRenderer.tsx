@@ -1184,6 +1184,13 @@ export function AvioPageRenderer({
       const targetId = targetElement.dataset.avioNodeId;
       const targetNode = targetId ? document.nodes[targetId] : undefined;
       if (targetId && targetId !== sourceId && sourceType && targetNode) {
+        let ancestorId = nodeParents.get(targetId)?.parentId;
+        const visited = new Set<string>();
+        while (ancestorId && !visited.has(ancestorId)) {
+          if (ancestorId === sourceId) return null;
+          visited.add(ancestorId);
+          ancestorId = nodeParents.get(ancestorId)?.parentId;
+        }
         const targetDefinition = getAvioComponent(targetNode.type);
         const acceptsInside = Boolean(targetDefinition && Object.values(targetDefinition.slots).some((slot) => slot.accepts.includes(sourceType)));
         const parentLocation = nodeParents.get(targetId);
@@ -1204,9 +1211,9 @@ export function AvioPageRenderer({
           const position: 'inside' | 'before' | 'after' = acceptsInside && ratio > 0.2 && ratio < 0.8
             ? 'inside'
             : ratio < 0.5 ? 'before' : 'after';
-          if (position === 'inside' ? acceptsInside && !targetNode.meta?.locked : acceptsBeside) {
-            return { nodeId: targetId, position, axis };
-          }
+          if (position === 'inside' && acceptsInside && !targetNode.meta?.locked) return { nodeId: targetId, position, axis };
+          if (position !== 'inside' && acceptsBeside) return { nodeId: targetId, position, axis };
+          return null;
         }
       }
       targetElement = targetElement.parentElement?.closest<HTMLElement>('[data-avio-node-id]') ?? null;
