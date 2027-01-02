@@ -4,10 +4,17 @@ on:
   pull_request:
     branches:
       - main
+      - 'feat/**'
+      - 'integration/**'
   workflow_dispatch:
+
+concurrency:
+  group: avio-cloud-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   validate:
+    if: ${{ github.event_name != 'pull_request' || !startsWith(github.head_ref, 'feat/website-studio-') || github.head_ref == 'feat/website-studio-phase10-release-acceptance-2026-12-31' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

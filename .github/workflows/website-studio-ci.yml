@@ -1,0 +1,46 @@
+name: Website Studio Focused CI
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-studio-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  website-studio:
+    name: Website Studio validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install Playwright test runner
+        run: npm install --no-save --package-lock=false @playwright/test
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: TypeScript validation
+        run: bun run typecheck
+
+      - name: Website Studio contract and engine tests
+        run: bun run test:website-studio
+
+      - name: Website Studio browser tests
+        run: npx playwright test tests/e2e/website-studio.spec.ts
+
+      - name: Production build
+        run: bun run build

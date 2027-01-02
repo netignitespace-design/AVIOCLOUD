@@ -72,9 +72,11 @@ export type AvioStyleProperty =
   | 'borderRight'
   | 'borderRadius'
   | 'boxShadow'
+  | 'backdropFilter'
   | 'overflow'
   | 'aspectRatio'
   | 'objectFit'
+  | 'objectPosition'
   | 'visibility';
 
 export type AvioStyleValue = string | number;
@@ -82,10 +84,15 @@ export type AvioStyleProperties = Partial<Record<AvioStyleProperty, AvioStyleVal
 
 export type AvioResponsiveStyles = Partial<Record<AvioBreakpoint, AvioStyleProperties>>;
 
+export type AvioNodeMotionPreset = 'none' | 'fade-in' | 'fade-up' | 'slide-up' | 'scale-in';
+export type AvioNodeHoverPreset = 'none' | 'lift' | 'glow' | 'scale';
+
 export type AvioNodeMeta = {
   label?: string;
   locked?: boolean;
   hidden?: boolean;
+  motion?: AvioNodeMotionPreset;
+  hover?: AvioNodeHoverPreset;
 };
 
 export type AvioNode = {
@@ -112,6 +119,8 @@ export type AvioSiteTheme = {
   spacing: Record<string, string | number>;
   radii?: Record<string, string | number>;
   shadows?: Record<string, string>;
+  backgrounds?: Record<string, string>;
+  effects?: Record<string, string>;
   contentWidths?: Record<string, string | number>;
 };
 

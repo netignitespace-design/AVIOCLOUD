@@ -1,7 +1,8 @@
 import type { AvioComponentDefinition, AvioComponentRegistry, JsonObject } from './types';
+import { AVIO_ICON_LIBRARY } from './iconLibrary.js';
 
 const noSlots = {} as const;
-const anyContent = ['Section', 'Container', 'Row', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'CallToAction', 'Testimonial', 'Gallery', 'Accordion', 'PricingTable', 'ContactForm', 'Image', 'NavigationLink', 'Spacer', 'Divider', 'Navigation', 'Footer', 'Progress', 'VideoEmbed', 'MapEmbed'] as const;
+const anyContent = ['Section', 'Container', 'Row', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Icon', 'Button', 'CallToAction', 'Testimonial', 'Gallery', 'Accordion', 'PricingTable', 'ContactForm', 'Image', 'NavigationLink', 'Spacer', 'Divider', 'Navigation', 'Footer', 'Progress', 'VideoEmbed', 'MapEmbed'] as const;
 
 const isString = (value: unknown): value is string => typeof value === 'string';
 const isSafeCssValue = (value: unknown): boolean =>
@@ -203,6 +204,22 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     slots: noSlots,
     inlineEditableProps: ['content'],
     validateProps: propsValidator(['content']),
+  }),
+  Icon: component({
+    type: 'Icon',
+    version: 1,
+    label: 'Icon',
+    category: 'content',
+    description: 'A scalable, accessible icon from the AVIO icon library.',
+    defaultProps: { name: 'sparkles', size: 28, strokeWidth: 2, color: '#2563eb', ariaLabel: '' },
+    slots: noSlots,
+    validateProps: propsValidator(['name'], {
+      name: (value) => isOneOf(value, AVIO_ICON_LIBRARY.map((item) => item.name)),
+      size: (value) => isNumber(value) && value >= 8 && value <= 128,
+      strokeWidth: (value) => isNumber(value) && value >= 1 && value <= 4,
+      color: isSafeCssValue,
+      ariaLabel: isString,
+    }),
   }),
   Button: component({
     type: 'Button',

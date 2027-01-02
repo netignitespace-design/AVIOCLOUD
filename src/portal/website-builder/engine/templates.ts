@@ -8,6 +8,50 @@ export type AvioTemplateSubtree = {
   nodes: Record<string, AvioNode>;
 };
 
+/** Versioned envelope for every reusable native template. */
+export const AVIO_TEMPLATE_SCHEMA_VERSION = 1 as const;
+export type AvioTemplateDocument = {
+  schemaVersion: typeof AVIO_TEMPLATE_SCHEMA_VERSION;
+  templateId: string;
+  category: AvioTemplateCategory;
+  subtree: AvioTemplateSubtree;
+};
+
+export function validateAvioTemplateDocument(value: unknown): { valid: boolean; issues: string[] } {
+  const issues: string[] = [];
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return { valid: false, issues: ['A template document must be an object.'] };
+  }
+  const document = value as Record<string, unknown>;
+  if (document.schemaVersion !== AVIO_TEMPLATE_SCHEMA_VERSION) issues.push('The template schema version is not supported.');
+  if (typeof document.templateId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(document.templateId)) issues.push('The template ID is invalid.');
+  if (!['header', 'footer', 'section'].includes(String(document.category))) issues.push('The template category is invalid.');
+  if (!document.subtree || typeof document.subtree !== 'object' || Array.isArray(document.subtree)) {
+    issues.push('A template must contain a native editable subtree.');
+  } else {
+    const subtree = document.subtree as Record<string, unknown>;
+    if (typeof subtree.rootId !== 'string' || !subtree.nodes || typeof subtree.nodes !== 'object' || Array.isArray(subtree.nodes)) {
+      issues.push('The native template subtree is incomplete.');
+    } else {
+      const nodes = subtree.nodes as Record<string, unknown>;
+      const root = nodes[subtree.rootId];
+      if (!root || typeof root !== 'object' || (root as Record<string, unknown>).id !== subtree.rootId) {
+        issues.push('The template root node is missing or invalid.');
+      } else {
+        const expectedRoot = document.category === 'header' ? 'Navigation' : document.category === 'footer' ? 'Footer' : 'Section';
+        if ((root as Record<string, unknown>).type !== expectedRoot) issues.push('The template root does not match its category.');
+      }
+      for (const [nodeId, node] of Object.entries(nodes)) {
+        if (!node || typeof node !== 'object' || (node as Record<string, unknown>).id !== nodeId) {
+          issues.push('Template node IDs must match their map keys.');
+          break;
+        }
+      }
+    }
+  }
+  return { valid: issues.length === 0, issues };
+}
+
 export type AvioTemplateDefinition = {
   id: string;
   name: string;
@@ -314,6 +358,90 @@ function pricingTemplate(createId: () => string): AvioTemplateSubtree {
   return { rootId, nodes: builder.nodes };
 }
 
+function showcaseGridTemplate(
+  createId: () => string,
+  config: {
+    title: string;
+    eyebrow: string;
+    description: string;
+    cards: Array<{ title: string; description: string; image: string; detail?: string; actionLabel?: string }>;
+  },
+): AvioTemplateSubtree {
+  const builder = createNodeBuilder(createId);
+  const rootId = builder.add('Section', {}, { base: { backgroundColor: '#f7f8fa', paddingBlock: '76px', paddingInline: '5%' } }, { content: [] }, config.title);
+  const stackId = builder.add('Stack', { direction: 'column', gap: '18px', align: 'stretch' }, {}, { items: [] }, 'Showcase content');
+  builder.nodes[rootId].slots.content.push(stackId);
+  const eyebrow = builder.add('RichText', { content: config.eyebrow }, { base: { fontSize: '11px', fontWeight: 700, letterSpacing: '0.13em', textAlign: 'center', color: '#64748b' } }, {}, 'Section eyebrow');
+  const heading = builder.add('Heading', { text: config.title, level: 'h2', align: 'center' }, { base: { fontSize: 'clamp(30px, 4vw, 46px)', lineHeight: 1.1, textAlign: 'center', maxWidth: '820px', marginInline: 'auto' } }, {}, 'Showcase heading');
+  const intro = builder.add('RichText', { content: config.description }, { base: { maxWidth: '680px', marginInline: 'auto', color: '#64748b', lineHeight: 1.7, textAlign: 'center' } }, {}, 'Showcase introduction');
+  const grid = builder.add('Grid', { columns: 3, gap: '20px' }, {}, { items: [] }, 'Showcase cards');
+  builder.nodes[stackId].slots.items.push(eyebrow, heading, intro, grid);
+  for (const item of config.cards) {
+    const card = builder.add('Stack', { direction: 'column', gap: '12px', align: 'stretch' }, { base: { padding: '16px', border: '1px solid #e2e8f0', borderRadius: '16px', backgroundColor: '#ffffff', boxShadow: '0 8px 24px rgba(23, 36, 56, 0.06)' } }, { items: [] }, item.title);
+    const image = builder.add('Image', { src: item.image, alt: item.title + ' visual', fit: 'cover' }, { base: { width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: '11px' } }, {}, 'Card image');
+    const title = builder.add('Heading', { text: item.title, level: 'h3', align: 'left' }, { base: { fontSize: '19px' } }, {}, 'Card title');
+    const body = builder.add('RichText', { content: item.description }, { base: { color: '#64748b', lineHeight: 1.6, fontSize: '13px' } }, {}, 'Card description');
+    builder.nodes[card].slots.items.push(image, title);
+    if (item.detail) builder.nodes[card].slots.items.push(builder.add('Heading', { text: item.detail, level: 'h4', align: 'left' }, { base: { fontSize: '16px' } }, {}, 'Card detail'));
+    builder.nodes[card].slots.items.push(body);
+    if (item.actionLabel) builder.nodes[card].slots.items.push(builder.add('Button', { label: item.actionLabel, url: '#contact', variant: 'outline' }, {}, {}, 'Card action'));
+    builder.nodes[grid].slots.items.push(card);
+  }
+  return { rootId, nodes: builder.nodes };
+}
+
+function servicesGridTemplate(createId: () => string): AvioTemplateSubtree {
+  return showcaseGridTemplate(createId, {
+    eyebrow: 'WHAT WE DO',
+    title: 'Services designed around your goals.',
+    description: 'Make your offer easy to understand with clear service descriptions and a practical next step.',
+    cards: [
+      { title: 'Strategy and planning', description: 'Define the priorities, audience and direction before the work begins.', image: 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=900', actionLabel: 'Explore service' },
+      { title: 'Design and experience', description: 'Create a consistent, useful experience across the moments that matter.', image: 'https://images.unsplash.com/photo-1558655146-9f40138edfeb?w=900', actionLabel: 'Explore service' },
+      { title: 'Technology and support', description: 'Use reliable tools and ongoing support to keep moving forward.', image: 'https://images.unsplash.com/photo-1519389950473-47ba0277781c?w=900', actionLabel: 'Explore service' },
+    ],
+  });
+}
+
+function productGridTemplate(createId: () => string): AvioTemplateSubtree {
+  return showcaseGridTemplate(createId, {
+    eyebrow: 'THE COLLECTION',
+    title: 'Find the right fit for your everyday.',
+    description: 'Present products with strong imagery, concise descriptions and clear product actions.',
+    cards: [
+      { title: 'Essential', detail: 'From R 499', description: 'A versatile starting point for everyday use.', image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=900', actionLabel: 'View product' },
+      { title: 'Signature', detail: 'From R 899', description: 'A considered upgrade with more room to personalise.', image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=900', actionLabel: 'View product' },
+      { title: 'Premium', detail: 'From R 1,499', description: 'A refined option for customers who want more.', image: 'https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?w=900', actionLabel: 'View product' },
+    ],
+  });
+}
+
+function portfolioGridTemplate(createId: () => string): AvioTemplateSubtree {
+  return showcaseGridTemplate(createId, {
+    eyebrow: 'SELECTED WORK',
+    title: 'A closer look at what we create.',
+    description: 'Showcase a focused selection of projects and explain the thinking behind each one.',
+    cards: [
+      { title: 'Brand identity', description: 'A clear visual system built to make a growing brand recognisable.', image: 'https://images.unsplash.com/photo-1634942536790-253d6f7a2b89?w=900', actionLabel: 'View project' },
+      { title: 'Digital experience', description: 'A considered website experience designed around real customer needs.', image: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=900', actionLabel: 'View project' },
+      { title: 'Campaign system', description: 'A connected set of creative assets with one consistent direction.', image: 'https://images.unsplash.com/photo-1558655146-d09347e92766?w=900', actionLabel: 'View project' },
+    ],
+  });
+}
+
+function blogGridTemplate(createId: () => string): AvioTemplateSubtree {
+  return showcaseGridTemplate(createId, {
+    eyebrow: 'FROM THE JOURNAL',
+    title: 'Ideas worth spending time with.',
+    description: 'Give visitors a useful preview of your latest articles, updates and practical insights.',
+    cards: [
+      { title: 'A clearer digital strategy', description: 'Start with the customer problem, then choose the tools that support it.', image: 'https://images.unsplash.com/photo-1455390582262-044cdead277a?w=900', actionLabel: 'Read article' },
+      { title: 'What makes a useful website?', description: 'Clarity, structure and a good next step matter more than decoration.', image: 'https://images.unsplash.com/photo-1499951360447-b19be8fe80f5?w=900', actionLabel: 'Read article' },
+      { title: 'Building trust online', description: 'Small details can make a digital experience feel more dependable.', image: 'https://images.unsplash.com/photo-1521737711867-e3b97375f902?w=900', actionLabel: 'Read article' },
+    ],
+  });
+}
+
 type ContactFormField = {
   name: string;
   label: string;
@@ -425,6 +553,10 @@ const sectionTemplates: AvioTemplateDefinition[] = [
   { id: 'section-contact', name: 'Contact details', category: 'section', description: 'A contact introduction with practical details.', create: contactTemplate },
   { id: 'section-contact-property', name: 'Property enquiry form', category: 'section', description: 'A property enquiry form with property type, unit count, location and service fields.', create: propertyContactTemplate },
   { id: 'section-contact-professional', name: 'Professional services enquiry form', category: 'section', description: 'A business enquiry form with service, team size and project timeline fields.', create: professionalContactTemplate },
+  { id: 'section-services-grid', name: 'Services showcase', category: 'section', description: 'Three image-led service cards with descriptions and clear actions.', create: servicesGridTemplate },
+  { id: 'section-products-grid', name: 'Product collection', category: 'section', description: 'An image-led product grid with editable product details and actions.', create: productGridTemplate },
+  { id: 'section-portfolio-grid', name: 'Portfolio gallery', category: 'section', description: 'A visual project showcase for creative studios and service businesses.', create: portfolioGridTemplate },
+  { id: 'section-blog-grid', name: 'Journal and articles', category: 'section', description: 'A three-card article preview for blogs, news and insights.', create: blogGridTemplate },
 ];
 
 export const avioTemplateLibrary: readonly AvioTemplateDefinition[] = [
@@ -437,8 +569,20 @@ export function getAvioTemplates(category?: AvioTemplateCategory): readonly Avio
   return category ? avioTemplateLibrary.filter((template) => template.category === category) : avioTemplateLibrary;
 }
 
-export function createAvioTemplateSubtree(templateId: string, createId: () => string): AvioTemplateSubtree {
+export function createAvioTemplateDocument(templateId: string, createId: () => string): AvioTemplateDocument {
   const template = avioTemplateLibrary.find((item) => item.id === templateId);
   if (!template) throw new Error('Unknown AVIO template: ' + templateId);
-  return template.create(createId);
+  const document: AvioTemplateDocument = {
+    schemaVersion: AVIO_TEMPLATE_SCHEMA_VERSION,
+    templateId: template.id,
+    category: template.category,
+    subtree: template.create(createId),
+  };
+  const validation = validateAvioTemplateDocument(document);
+  if (!validation.valid) throw new Error('Invalid AVIO template ' + templateId + ': ' + validation.issues.join(' '));
+  return document;
+}
+
+export function createAvioTemplateSubtree(templateId: string, createId: () => string): AvioTemplateSubtree {
+  return createAvioTemplateDocument(templateId, createId).subtree;
 }

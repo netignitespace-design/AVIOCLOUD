@@ -149,7 +149,7 @@ assert.ok(nativeEditor.includes('onMovePage'));
 assert.ok(nativeEditor.includes('siteManifestEnabled ?'));
 assert.ok(nativeEditor.includes('editingPageSlug'));
 assert.ok(nativeEditor.includes('autosaveDelayMs'));
-assert.ok(nativePageRenderer.includes('onDrop={interactive') && nativePageRenderer.includes('onInsertComponent?.(componentType, targetId, position)'), 'Canvas drag-and-drop must route compatible block drops into the editor insertion command.');
+assert.ok(nativePageRenderer.includes('onDrop={interactive ?') && nativePageRenderer.includes('else if (intent.componentType) onInsertComponent?.(intent.componentType, intent.targetId, intent.position)'), 'Canvas drag-and-drop must route compatible block drops into the editor insertion command.');
 assert.ok(nativePageRenderer.includes('disableSubmission = interactive || previewMode'), 'Contact forms must not submit from the editor or draft preview.');
 assert.ok(nativePageRenderer.includes('role="group" aria-label="Contact form preview"') && nativePageRenderer.includes("type={disableSubmission ? 'button' : 'submit'}"), 'Draft forms must render without a form element or submit-capable control.');
 assert.ok(nativeEditor.includes('previewMode') && nativeEditor.includes("'ContactForm'"), 'Draft preview must opt into safe form mode and expose the approved contact form block.');
@@ -169,7 +169,7 @@ assert.ok(nativeEditorCss.includes('.avio-native-canvas--interactive .avio-nativ
 assert.ok(nativeEditor.includes("['Section', 'Container', 'Row', 'Column', 'Stack'"), 'The block palette must expose row and column layout primitives.');
 assert.ok(nativePageRenderer.includes('data-avio-drop-position') && nativeEditorCss.includes('[data-avio-drop-position="inside"]'), 'Canvas drag-and-drop must show a visible insertion target.');
 assert.ok(nativeEditor.includes('latestDocumentRef.current') && nativeEditor.includes('latestSiteManifestRef.current'), 'Autosave must detect edits made while a save request is in flight.');
-assert.ok(nativeEditor.includes('if (latestSnapshot === savedSnapshot)') && nativeEditor.includes('New changes need saving'), 'Autosave must preserve newer local recovery drafts instead of clearing them after an older save completes.');
+assert.ok(nativeEditor.includes('const hasNewerChanges = latestSnapshot !== savedSnapshot') && nativeEditor.includes('if (!hasNewerChanges)') && nativeEditor.includes('New changes need saving') && nativeEditor.includes('followUpSaveRef.current = true'), 'Autosave must preserve newer local recovery drafts instead of clearing them after an older save completes.');
 assert.ok(nativeEditor.includes('evaluateAvioLocalDraftRecovery'));
 assert.ok(nativeEditor.includes('AvioSiteRenderer'));
 assert.ok(nativeEditor.includes('editablePartNodes'), 'Legacy global parts must be normalized with newly declared slots before entering the shared editor.');
@@ -370,7 +370,7 @@ assert.ok(nativeEditor.includes("type: 'batch', commands"), 'Applying a page lay
 assert.ok(nativeEditor.includes('Replace the current page content with the '), 'Replacing an existing page with a layout must require confirmation.');
 assert.ok(nativeEditor.includes("useState<NativePanel>(initialCanvasIsEmpty ? 'templates' : 'add')"),
   'An empty page must open the starting choices instead of an empty component list.');
-assert.ok(nativeEditor.includes("activePanel === 'templates' ? 'Start here'"),
+assert.ok(nativeEditor.includes("activePanel === 'templates' ? 'Library'"),
   'The template library must be presented as a guided starting point.');
 assert.ok(nativeEditor.includes('Page name') && nativeEditor.includes('Create page'),
   'New pages must have an explicit name field and create action.');
@@ -380,12 +380,12 @@ assert.ok(nativeEditor.includes('aria-label="Search templates"') && nativeEditor
   'The Start here panel must provide a working search across page layouts and section templates.');
 assert.ok(nativeEditor.includes("draggable={template.category === 'section'}") && nativeEditor.includes("type.startsWith('template:')"),
   'Section template cards must support drag-and-drop insertion onto the page canvas.');
-assert.ok(nativePageRenderer.includes("event.dataTransfer.dropEffect = componentType ? 'copy' : 'move';"),
+assert.ok(nativePageRenderer.includes("event.dataTransfer.dropEffect = intent.componentType ? 'copy' : 'move';"),
   'Section template copy drags must use a compatible copy drop effect instead of being rejected as move operations.');
 assert.ok(nativePageRenderer.includes("componentType?.startsWith('template:') ? 'Section' : componentType"),
   'The canvas must validate section template drops against Section-compatible targets.');
-assert.ok(nativePageRenderer.includes("const position = acceptsInside && ratio > 0.2 && ratio < 0.8 ? 'inside' : ratio < 0.5 ? 'before' : 'after';") && nativePageRenderer.includes('onInsertComponent?.(componentType, targetId, position);'),
-  'The final drop must recompute its target position synchronously instead of depending on asynchronous hover state.');
+assert.ok(nativePageRenderer.includes("const position: 'inside' | 'before' | 'after' = forcedInside || (acceptsInside && ratio > 0.2 && ratio < 0.8)") && nativePageRenderer.includes('else if (intent.componentType) onInsertComponent?.(intent.componentType, intent.targetId, intent.position)'),
+  'The final drop must use a synchronously resolved target position instead of depending on asynchronous hover state.');
 assert.ok(nativeEditor.includes("type: 'restore-subtree'"),
   'Dropped section templates must insert the full editable subtree, not a placeholder block.');
 

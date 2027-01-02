@@ -9,6 +9,52 @@ export type AvioStylePreset = {
   styles: AvioResponsiveStyles;
 };
 
+
+export const AVIO_BUILT_IN_STYLE_PRESETS: readonly AvioStylePreset[] = [
+  {
+    id: 'builtin-button-gradient',
+    name: 'Gradient action',
+    componentType: 'Button',
+    styles: { base: { background: 'var(--avio-background-brandGradient)', color: '#ffffff', borderRadius: '999px', paddingBlock: '12px', paddingInline: '22px', fontWeight: '700', boxShadow: 'var(--avio-shadow-glow)' } },
+  },
+  {
+    id: 'builtin-button-outline',
+    name: 'Quiet outline',
+    componentType: 'Button',
+    styles: { base: { background: 'transparent', color: 'var(--avio-color-primary)', border: '1px solid var(--avio-color-border)', borderRadius: '10px', paddingBlock: '11px', paddingInline: '20px', fontWeight: '650' } },
+  },
+  {
+    id: 'builtin-section-gradient',
+    name: 'Gradient feature section',
+    componentType: 'Section',
+    styles: { base: { background: 'var(--avio-background-brandGradient)', color: '#ffffff', paddingBlock: '72px', paddingInline: '32px', borderRadius: '18px', boxShadow: 'var(--avio-shadow-elevated)' } },
+  },
+  {
+    id: 'builtin-container-glass',
+    name: 'Frosted glass panel',
+    componentType: 'Container',
+    styles: { base: { background: 'var(--avio-background-glassSurface)', backdropFilter: 'var(--avio-effect-glassBlur)', border: '1px solid rgba(255, 255, 255, 0.48)', borderRadius: '18px', padding: '24px', boxShadow: 'var(--avio-shadow-card)' } },
+  },
+  {
+    id: 'builtin-image-rounded',
+    name: 'Soft image card',
+    componentType: 'Image',
+    styles: { base: { width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: '16px', boxShadow: 'var(--avio-shadow-card)' } },
+  },
+  {
+    id: 'builtin-heading-editorial',
+    name: 'Editorial heading',
+    componentType: 'Heading',
+    styles: { base: { fontFamily: 'var(--avio-font-heading)', fontSize: 'clamp(32px, 4vw, 52px)', fontWeight: '700', lineHeight: '1.08', letterSpacing: '-0.03em' } },
+  },
+];
+
+export function getAvioBuiltInStylePresets(componentType?: string): AvioStylePreset[] {
+  return AVIO_BUILT_IN_STYLE_PRESETS
+    .filter((preset) => !componentType || preset.componentType === componentType)
+    .map((preset) => JSON.parse(JSON.stringify(preset)) as AvioStylePreset);
+}
+
 const PRESET_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const MAX_PRESETS = 40;
 const isRecord = (value: unknown): value is Record<string, unknown> =>

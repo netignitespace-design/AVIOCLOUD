@@ -1,7 +1,7 @@
 # AVIO CLOUD — Project Master, Product Requirements & Technical Audit
 
 **Document ID:** AVIO-PM-001  
-**Version:** 3.21 — Website Studio visual-builder release and direct-canvas UX follow-up  
+**Version:** 3.24 — Website Studio 2.0 navigation, page context and touch interaction refinements  
 **Audit snapshot:** 29 December 2026 (South Africa, Africa/Johannesburg)  
 **Repository:** `netignitespace-design/AVIOCLOUD` (private)  
 **Default branch:** `main`  
@@ -3745,3 +3745,157 @@ These follow-up changes are source-only and are not yet approved for production.
 Acceptance must include selection without accidental drag, Edit text, Add element insertion into the intended compatible container, intentional movement with the grip, Layers-based movement, undo/redo, save/reload, responsive breakpoints and multi-site isolation. The user should review the preview before any separate production release decision.
 
 No production database, customer data, Vercel project setting, DNS/provider configuration, payment, customer email or secret was changed in this follow-up.
+
+
+## Website Studio follow-up — direct section spacing (29 December 2026)
+
+- Carried section spacing work forward on the current production baseline rather than merging stale PR #161.
+- Added top/bottom spacing handles to editable Sections, pointer drag previews, responsive breakpoint commits, keyboard adjustment, and touch-friendly styling.
+- Changes use the existing validated style model, command history and autosave path. Published output does not render editor handles.
+- Added static renderer assertions and Playwright pointer/keyboard coverage. Coverage also includes nested-container propagation, global header/footer editing, responsive save/reload, and undo/redo expectations. Protected global-part sections keep handles hidden in the composed page editor and expose them only in dedicated header/footer edit mode.
+- No database migration, production data mutation or production deployment.
+
+**Validation pending:** Exact-head Vercel preview build and available browser test execution. Keep this branch isolated until those checks and review are complete.
+
+
+## Website Studio redesign — template library and global design system (29 December 2026)
+
+**Workstream:** WEB-09 — Website Studio end-to-end experience redesign  
+**Owner decisions:** Both full-page and section libraries; balanced visual direction with optional expressive styles; full Studio experience scope.  
+**Implementation branch:** `feat/website-studio-redesign-library-system-2026-12-29`  
+**Draft PR:** https://github.com/netignitespace-design/AVIOCLOUD/pull/173  
+**Dependency chain:** PR #169 (base `main`) → PR #172 (base PR #169 branch) → PR #173 (base PR #172 branch). All three remain open drafts. Merge order must be preserved.
+
+### Implemented in this batch
+
+- Added a versioned native template envelope (`AVIO_TEMPLATE_SCHEMA_VERSION = 1`). Every existing `createAvioTemplateSubtree` call now routes through envelope validation before returning the editable native subtree.
+- Added a template-library metadata/filter contract and an audit function that validates section, header, footer, page-layout and complete website-starter compositions through the existing document/site validators.
+- Added category and style filters to the page-layout, full-website, section, header and footer libraries, with reset and empty-result behaviour.
+- Added a dedicated live-preview dialog with an explicit insert/build action. Previewing does not modify the active page or site manifest.
+- Replaced decorative section-picker wireframes with renderer-backed previews of the actual editable template.
+- Expanded the built-in section collection with Services, Products, Portfolio and Blog/Journals layouts.
+- Added Portfolio, Blog and Products page layouts.
+- Added Creative Studio and Product Brand four-page website starters.
+- Extended global site themes with validated background/gradient tokens, glass surface presets, a blur token and additional shadow/glow tokens.
+- Added `backdropFilter` to the safe native responsive style contract, document allowlist and renderer CSS-property map.
+- Added curated heading/body font pairings and site-wide background/effect token controls to Site Design. Section styling can apply global background tokens, custom CSS gradients and backdrop blur.
+- Added `scripts/test-website-studio-template-library.ts` and included it in `test:website-studio`.
+
+### Validation evidence
+
+- Live production Vercel deployment rechecked: `dpl_C3ZGr14kfCYHcFQ3cHPnC5B7rT2f`, READY, main commit `5199dc712b5a347705ef4f0f7dbe2730ab495e79`. Production aliases remain assigned. No production deployment was created by this work.
+- Live Supabase migration ledger rechecked read-only. Latest recorded migration is `20261223074641` (`restrict_project_deliverable_client_updates`). No database operation or migration was performed.
+- Full `test:website-studio` regression script passed in a preview build for code commit `43b843e47ae7b5bd1fcad392394f68b2677f118c`. This includes the template/theme contract test, all five global design presets, built-in element style presets, persisted favourite/recent filters, and entrance/hover metadata plus undo tests. The later container-query/device-preview changes were not included in that test run. The audit reported 18 sections, 10 headers, 10 footers, 7 page layouts and 5 complete website starters.
+- Standard production build command (`tsc --noEmit && vite build`) passed on source head `696f0b596237716ae534769076aa6a33ee883f69`, before the container-query/device-preview changes. That earlier preview `dpl_3B9EniPsuShJnQouhjq8sGU3bQCw` is READY at https://aviocloud-ofqg1qbua-netignitespace-designs-projects.vercel.app/portal/website/studio. A new preview request for the latest branch was rejected by Vercel with HTTP 403; no CLI fallback is available. Latest branch head `7c955b9cd2b4f8c462985a71ff431278eb931ec6` is therefore not build-verified.
+- GitHub Actions minutes are exhausted until 1 January 2027. Playwright browser tests have not been executed for this head; the protected preview still requires an authenticated team member for manual browser acceptance.
+
+### Remaining programme work
+
+- Complete the redesigned editor workspace and responsive layout manipulation, including stronger contextual controls and hierarchy/layers workflows.
+- Expand the icon library and reusable component collection, and add richer global component management for shared headers, footers and other reusable blocks.
+- Validate the new container-query responsive preview and device-width controls once preview deployment access is available; then complete saved-section preview/management and icon/global component libraries.
+- Complete quality/performance/accessibility checks, authenticated browser acceptance and exact-head Playwright execution when Actions minutes are available.
+- Review and test the complete stacked PR chain in dependency order.
+
+### Release boundary
+
+Source implementation and preview only. PR #173 remains draft and unmerged. No production database/schema/data, customer content, payment, email, DNS, provider setting, secret, Vercel project setting or production deployment was changed. Production release requires a separate explicit owner approval after preview review.
+
+
+## WEB-09 follow-up implementation checkpoint — 29 December 2026
+
+**Current branch:** feat/website-studio-redesign-library-system-2026-12-29  
+**Draft PR:** #173 — https://github.com/netignitespace-design/AVIOCLOUD/pull/173  
+**Current source head at checkpoint:** 855ec414b3285a42d9418aaa4159cd45c8e0a9c9
+
+### Implemented in source after the initial WEB-09 batch
+
+- Added a curated 47-icon library as framework-neutral metadata plus an isolated Lucide renderer. The new native Icon component is registered in the document contract, renders through the AVIO renderer, and exposes accessible label, icon name, size, stroke width and colour controls in the inspector.
+- Added icon-library browsing in Add anything, including categories, search and click-to-insert behaviour.
+- Added saved-section live previews using the actual native page renderer, including desktop/tablet/mobile width controls. Preview is separate from insertion and does not mutate the page.
+- Added saved-section Preview, Insert and Remove actions in both the Add panel and Start/Templates library.
+- Added a per-website reusable component library in the existing site-manifest settings JSON. Any unlocked non-root native element/layout (excluding PageRoot, Navigation and Footer) can be saved, previewed, inserted as a fresh independent copy into a compatible slot, and removed from the library. Existing page instances remain unchanged when a library entry is removed.
+- Added native preview document wrappers for reusable components, including a synthetic Row wrapper when the saved root is a Column.
+- Saved section/component previews resolve media references through the existing per-site asset list.
+- Added regression assertions for icon validation, saved-section preview validity, reusable-component cloning and Column preview wrapping; added Playwright cases for icon insertion, saved-section preview without mutation and reusable-component preview/insertion.
+
+### Validation and evidence state
+
+- The exact source head is 855ec414b3285a42d9418aaa4159cd45c8e0a9c9. New regression and Playwright tests are committed but have not been executed on this exact head.
+- Earlier evidence remains historical only: Website Studio regression suite passed on 43b843e47ae7b5bd1fcad392394f68b2677f118c; standard TypeScript/build passed on 696f0b596237716ae534769076aa6a33ee883f69. Neither validates the new icon/component code.
+- GitHub Actions minutes remain exhausted until 1 January 2027. Existing Vercel READY previews target earlier commits. No current-head preview build or authenticated browser acceptance is confirmed at this checkpoint.
+- PR #173 remains open, draft and stacked on PR #172. Merge order remains #169 → #172 → #173.
+- No production database/schema/data/RLS/grants/Auth/Storage, payment, DNS, customer email, secrets, Vercel project settings or production deployment were changed.
+
+### Remaining WEB-09 work
+
+- Complete deeper workspace and layout manipulation refinements, including clearer hierarchy/layers workflows and stronger contextual controls.
+- Decide whether reusable components should support linked/synchronised instances. Current My components are copy-on-insert reusable library entries; they are not linked instances. Existing shared global header/footer parts remain the site's synchronised global parts.
+- Complete full accessibility, keyboard, responsive, performance and large-document review.
+- Execute the Website Studio regression suite, production build and Playwright browser tests on the exact PR head when CI capacity is available; obtain authenticated owner preview acceptance.
+- Preserve the release boundary: preview-only until exact-head validation and separate owner production approval.
+
+
+### WEB-09 exact-head build checkpoint — 29 December 2026
+
+- A Vercel preview was created for branch feat/website-studio-redesign-library-system-2026-12-29 at exact source head 4b1dbe84789bb214652e2fef5618b3c325add0fc.
+- Preview deployment dpl_FbQExnn6K3K9Bumb3b7t8QGPSKx8 reached READY: https://aviocloud-24icna1my-netignitespace-designs-projects.vercel.app/portal/website/studio.
+- Standard build command tsc --noEmit && vite build passed on that exact head; Vite transformed 2,253 modules and completed the production build.
+- The immediately preceding preview exposed TS2367 in the new My components filter. The redundant comparison was removed because the enclosing branch already excludes components mode; the subsequent exact-head TypeScript/build passed.
+- This is a preview build only. The URL is subject to Vercel SSO. No authenticated browser acceptance or Playwright run is confirmed. GitHub Actions minutes remain exhausted until 1 January 2027.
+- Latest PR #173 head is 4b1dbe84789bb214652e2fef5618b3c325add0fc; PR remains open/draft and stacked on #172. No merge or production deployment occurred.
+- No database/schema/data/RLS/grants/Auth/Storage, DNS, provider settings, payments, customer emails, secrets or Vercel project settings were changed.
+
+
+### WEB-09 workspace structure mode — 29 December 2026
+
+- Added an editor-only Wireframe toggle in the top toolbar.
+- The renderer now exposes node-type metadata and a wireframe class that outlines native page nodes, reduces image/video emphasis and removes visual background treatments for structure-focused editing.
+- Wireframe mode is passed through both page and site renderers; it does not alter the saved document, site theme or published output.
+- Added a Playwright regression case for enabling/disabling wireframe mode and asserting the renderer state. This test is committed but not yet executed.
+- Preview deployment dpl_DLYKBvFww1P12GVh7x5rJdea1bhE for source head 5616b416f5933e6a14a014d06418afdef862f274 reached READY; standard tsc --noEmit && vite build passed. Preview URL: https://aviocloud-q13wnrppq-netignitespace-designs-projects.vercel.app/portal/website/studio.
+- No production deployment or data/schema changes.
+
+
+### WEB-09 hierarchy navigation follow-up — 29 December 2026
+
+- Added a breadcrumb path above the canvas showing the selected node's ancestry from PageRoot to the current element.
+- Parent crumbs are clickable and select that ancestor in the editor, opening the inspector and closing the Add panel. This reduces dependence on manually expanding Layers for nested layouts.
+- Added Playwright coverage for adding a heading, navigating from the heading to its Page ancestor and verifying the current selection crumb.
+- Preview deployment dpl_7jhbu24CjCNC9pKRpARAqSBUdiwy reached READY for code head 0dfe31292a01c38bd1e1e39eac5e5face96ed1ab; standard tsc --noEmit && vite build passed. Preview: https://aviocloud-p7dseb6xs-netignitespace-designs-projects.vercel.app/portal/website/studio.
+- The new browser test is committed but not run; authenticated browser acceptance and the full regression suite remain outstanding.
+
+## 38. Website Studio 2.0 — approved PRD and Phase 0 / Phase 1 initial implementation (29–30 December 2026)
+
+**Workstream:** WEB-10 — AVIO Website Studio 2.0, Divi-informed redesign  
+**Specification:** [AVIO Website Studio 2.0 PRD](./AVIO_WEBSITE_STUDIO_2_PRD.md)  
+**Owner decision:** Full PRD approved on 29 December 2026.  
+**Implementation PR:** [#174](https://github.com/netignitespace-design/AVIOCLOUD/pull/174) — open, draft, stacked on PR #173.  
+**Branch:** `feat/website-studio-2-phase0-2026-12-30`  
+**Current source head:** `a9c1eda1a190e4fc2fb80f3af0f8687c07b93ba5` (PRD and project-documentation updates follow as separate commits).
+
+### Product direction
+
+The objective is a canvas-first, beginner-friendly native website builder with advanced layout and design control. The approved programme preserves the AVIO-owned document engine, renderer, command/history system and persistence APIs. It does not attempt to clone every Divi feature or replace the builder runtime.
+
+### Initial implementation in PR #174
+
+- Adds first-class website and page selectors in the editor toolbar. Website choices are scoped to the active client; both selectors are guarded against unsaved changes and in-progress saves.
+- Simplifies the workspace rail to Library, Pages, Add, Layers (Advanced), Media and Design; secondary tools are grouped under Tools. The mobile toolbar wraps into compact rows and hides the page selector to avoid horizontal overflow.
+- Separates Add (individual layout/content elements) from Library (sections, saved sections, page layouts, website starters, site parts and saved blocks).
+- Renames copy-based reusable components to **Saved Blocks**, explicitly stating that each insertion is an independent copy. Linked components/slots remain a separate planned system.
+- Adds pointer-captured touch/pen drag support for canvas nodes while retaining mouse HTML drag-and-drop.
+- Stabilises the portal workspace save callback and prevents the editor's initial hydration effect from treating every server page-revision increment as a fresh document load.
+- Fixes a pre-existing duplicate suite terminator in the Website Studio Playwright spec; aligns navigation helpers and adds multi-site and touch-drag scenarios.
+
+### Validation
+
+- Exact PR source head `4e194c51a5b60f282cd654a63991a0dbe6ca568f`: the full `test:website-studio` unit/contract suite passed in an isolated Vercel validation build; TypeScript and Vite production build passed.
+- Playwright test discovery parses the spec and lists 47 scenarios, including website/page switching, mobile toolbar and touch reordering.
+- Browser execution was attempted in the Vercel build environment. Chromium could not launch because required OS libraries are absent and `apt-get` is unavailable. The browser suite is not marked as passed.
+- Exact PR preview deployment for the source/documentation checkpoint is READY. Preview-only; no production deployment or production schema/data changes.
+- GitHub Actions runner capacity is exhausted until 1 January 2027. Full browser acceptance remains a release gate.
+
+### Merge and release boundary
+
+PR #174 depends on PR #173; preserve stack order #169 → #172 → #173 → #174. All are still drafts/unmerged at this checkpoint. No production deployment, production database migration, customer-data mutation, DNS/provider change, payment action, customer email, secret or Vercel project-setting change is authorised by this PRD approval. Production release requires separate explicit approval.

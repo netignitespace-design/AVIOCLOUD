@@ -544,6 +544,14 @@ assert.equal(validateAvioSiteTheme(customTheme).valid, true);
 assert.equal(createAvioThemeCssVariables(customTheme)['--avio-color-primary'], '#123456');
 assert.equal(createAvioThemeCssVariables(customTheme)['--avio-font-heading'], 'Georgia, serif');
 assert.equal(validateAvioSiteTheme({ colors: { primary: 'url(javascript:alert(1))' } }).valid, false);
+const extendedTheme = mergeAvioSiteTheme({
+  colors: { brandHighlight: '#e65a25' },
+  typography: { display: 'Manrope, sans-serif' },
+});
+assert.equal(validateAvioSiteTheme(extendedTheme).valid, true, 'Custom theme tokens with safe names and values must validate');
+assert.equal(createAvioThemeCssVariables(extendedTheme)['--avio-color-brand-highlight'], '#e65a25');
+assert.equal(createAvioThemeCssVariables(extendedTheme)['--avio-font-display'], 'Manrope, sans-serif');
+assert.equal(validateAvioSiteTheme({ colors: { 'brand;bad': '#ffffff' } }).valid, false, 'Theme token keys must not be able to inject CSS declarations');
 
 const themedMarkup = renderToStaticMarkup(React.createElement(AvioPageRenderer, {
   document: legacyImport.document,
