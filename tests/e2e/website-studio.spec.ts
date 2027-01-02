@@ -2348,7 +2348,8 @@ test('custom design variables are validated, saved and available in Inspector to
   await page.getByLabel('New variable value').fill('#e65a25');
   await page.getByRole('button', { name: 'Add variable' }).click();
 
-  await expect(page.getByRole('textbox', { name: 'Value for brandHighlight', exact: true })).toHaveValue('#e65a25');
+  const savedColourToken = page.locator('.avio-native-custom-token-row').filter({ hasText: 'Brand highlight' });
+  await expect(savedColourToken.getByRole('textbox').first()).toHaveValue('#e65a25');
   await page.getByText('A better space for your business.', { exact: true }).click();
   await page.getByRole('button', { name: 'Style', exact: true }).click();
 
@@ -2413,7 +2414,7 @@ test('adds a validated custom brand colour token for use in the Inspector', asyn
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
 
-  await page.getByRole('button', { name: 'Design', exact: true }).click();
+  await openStudioTool(page, 'Site design');
   const tokenName = page.getByRole('textbox', { name: 'New colour token name' });
   await tokenName.fill('bad;token');
   await page.getByRole('button', { name: 'Add colour token' }).click();
