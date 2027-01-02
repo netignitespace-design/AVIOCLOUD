@@ -1227,7 +1227,7 @@ export function AvioPageRenderer({
   };
 
   const handleNodePointerDown = (event: React.PointerEvent<HTMLButtonElement>, nodeId: string, locked: boolean) => {
-    if (event.pointerType !== 'pen' || locked || event.button !== 0) return;
+    if ((event.pointerType !== 'pen' && event.pointerType !== 'touch') || locked || event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
     pointerNodeDragRef.current = { nodeId, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, active: false };
@@ -1573,10 +1573,6 @@ export function AvioPageRenderer({
                 onPointerMove={handleNodePointerMove}
                 onPointerUp={(event) => finishNodePointerDrag(event, true)}
                 onPointerCancel={(event) => finishNodePointerDrag(event, false)}
-                onTouchStart={(event) => handleNodeTouchStart(event, targetNode.id, locked)}
-                onTouchMove={handleNodeTouchMove}
-                onTouchEnd={(event) => finishNodeTouchDrag(event, true)}
-                onTouchCancel={(event) => finishNodeTouchDrag(event, false)}
               ><GripVertical size={14} /></button>}
               {inlineProperty && typeof inlineValue === 'string' && <button
                 type="button"
