@@ -2666,7 +2666,7 @@ export function AvioNativeEditor({
                 </div>
                 <label className="avio-native-field avio-native-block-search"><span>Find anything</span><input value={blockSearch} onChange={(event) => setBlockSearch(event.target.value)} placeholder="Search layout, text, images, forms…" aria-label="Search blocks" /></label>
                 <div className="avio-native-block-categories" role="group" aria-label="Block categories">
-                  {([['all', 'All'], ['layout', 'Layout'], ['text', 'Text'], ['media', 'Media'], ['business', 'Business'], ['site', 'Site'], ['icons', 'Icons']] as const).map(([id, label]) => (
+                  {([['all', 'All'], ['layout', 'Layout'], ['text', 'Text'], ['media', 'Media'], ['business', 'Business'], ['site', 'Site'], ['icons', 'Icons']] as const).filter(([id]) => id !== 'site' || Boolean(globalPartEditingKind)).map(([id, label]) => (
                     <button key={id} type="button" className={blockCategory === id ? 'is-active' : ''} aria-pressed={blockCategory === id} onClick={() => setBlockCategory(id)}>{label}</button>
                   ))}
                 </div>
@@ -2701,7 +2701,7 @@ export function AvioNativeEditor({
                       </div>
                     </section>
                   )}
-                  {(blockCategory === 'all' || blockCategory === 'site') && <><h3>Site</h3>{['NavigationLink'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.currentTarget.closest('.avio-native-workspace')?.classList.add('is-dragging-component'); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={(event) => { setDraggingComponentType(null); event.currentTarget.closest('.avio-native-workspace')?.classList.remove('is-dragging-component'); }} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}</>}
+                  {globalPartEditingKind && (blockCategory === 'all' || blockCategory === 'site') && <><h3>Site</h3>{['NavigationLink'].filter((type) => ((getAvioComponent(type)?.label ?? type) + ' ' + type).toLowerCase().includes(blockSearch.trim().toLowerCase())).map((type) => <button key={type} type="button" draggable onDragStart={(event) => { setDraggingComponentType(type); event.currentTarget.closest('.avio-native-workspace')?.classList.add('is-dragging-component'); event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData('application/x-avio-component', type); }} onDragEnd={(event) => { setDraggingComponentType(null); event.currentTarget.closest('.avio-native-workspace')?.classList.remove('is-dragging-component'); }} onClick={() => addComponent(type)}>{getAvioComponent(type)?.label ?? type}<span>＋</span></button>)}</>}
                 </div>
               </>
             )}
