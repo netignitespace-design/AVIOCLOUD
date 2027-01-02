@@ -1427,6 +1427,7 @@ export function AvioNativeEditor({
     setDocument(backup);
     setSelectedId(backup.rootNodeId);
     setGlobalPartEditingKind(null);
+    setBlockCategory('all');
     setActivePanel('site');
     setStatus('Unsaved changes');
     setSaveError('');
