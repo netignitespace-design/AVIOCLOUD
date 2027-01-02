@@ -1502,7 +1502,8 @@ export function AvioNativeEditor({
       setSaveError(`${getAvioComponent(type)?.label ?? type} cannot be placed here. Select a section or layout container first.`);
       return;
     }
-    commit({ type: 'insert-node', node, ...target }, `Add ${node.meta?.label ?? type}`);
+    const result = commit({ type: 'insert-node', node, ...target }, `Add ${node.meta?.label ?? type}`);
+    if (!result) return;
     setSelectedId(node.id);
     setInspectorTab('content');
     setPanelOpen(false);
@@ -1522,8 +1523,10 @@ export function AvioNativeEditor({
       setSaveError('An icon cannot be placed here. Select a section or layout container first.');
       return;
     }
-    commit({ type: 'insert-node', node, ...target }, 'Add ' + (AVIO_ICON_LIBRARY.find((item) => item.name === name)?.label ?? 'icon'));
+    const result = commit({ type: 'insert-node', node, ...target }, 'Add ' + (AVIO_ICON_LIBRARY.find((item) => item.name === name)?.label ?? 'icon'));
+    if (!result) return;
     setSelectedId(node.id);
+    setInspectorTab('content');
     setPanelOpen(false);
     setInspectorOpen(true);
   };
