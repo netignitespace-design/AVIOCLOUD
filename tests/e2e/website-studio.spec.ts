@@ -1552,6 +1552,9 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await expect(page.getByRole('button', { name: 'Done editing header' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Element hierarchy' })).toContainText('Global header');
   await expect(page.locator('.avio-native-inspector.is-open')).toBeVisible();
+  await openStudioTool(page, 'Content blocks');
+  await expect(page.locator('.avio-native-add-groups')).toContainText('Navigation link');
+  await openStudioTool(page, 'Layers');
   await page.getByRole('button', { name: '＋ Add section or layout' }).click();
   await expect(page.getByRole('dialog', { name: 'Add a section' })).toBeVisible();
   await page.locator('.avio-native-section-template-grid button').first().click();
