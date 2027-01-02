@@ -1492,8 +1492,8 @@ export function AvioNativeEditor({
   };
 
   const addComponent = (type: string) => {
-    if (globalPartEditingKind && selectedId === document.rootNodeId) {
-      setSaveError('Select the global header/footer or one of its nested layout elements before adding content.');
+    if (globalPartEditingKind && selectedId === document.rootNodeId && type !== 'Section') {
+      setSaveError('Add a section to the global header/footer first, then place content inside that section.');
       return;
     }
     const node = defaultNode(type);
