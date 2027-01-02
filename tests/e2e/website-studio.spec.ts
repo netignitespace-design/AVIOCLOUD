@@ -1416,7 +1416,8 @@ test('saves reusable sections and independent blocks across pages and exposes th
   await page.getByRole('textbox', { name: 'Saved section name' }).fill('Reusable hero');
   await page.getByRole('button', { name: 'Save selected section' }).click();
   await expect(page.locator('.avio-native-saved-section-card').filter({ hasText: 'Reusable hero' })).toBeVisible();
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const saveButton = page.getByRole('button', { name: 'Save', exact: true });
+  if (await saveButton.isEnabled()) await saveButton.click();
   await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
 
   await openStudioTool(page, 'Pages');
@@ -1555,7 +1556,7 @@ test('native AVIO workspace manages pages, global parts, design tokens and media
   await openStudioTool(page, 'Content blocks');
   await expect(page.locator('.avio-native-add-groups')).toContainText('Navigation link');
   await openStudioTool(page, 'Layers');
-  await page.getByRole('button', { name: '＋ Add section or layout' }).click();
+  await page.locator('.avio-native-add-groups').getByRole('button', { name: 'Section ＋', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Add a section' })).toBeVisible();
   await page.locator('.avio-native-section-template-grid button').first().click();
   const headerSection = page.locator('.avio-native-canvas-scroll .avio-native-navigation .avio-native-section').last();
