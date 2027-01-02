@@ -3842,6 +3842,9 @@ export function AvioNativeEditor({
                       onChange={(value) => updateStyleProperties({
                         marginLeft: value === 'end' || value === 'center' ? 'auto' : '0px',
                         marginRight: value === 'start' || value === 'center' ? 'auto' : '0px',
+                        width: value === 'start'
+                          ? (selectedStyle.width === 'fit-content' ? '' : String(selectedStyle.width ?? ''))
+                          : String(selectedStyle.width ?? 'fit-content'),
                       })}
                       columns={3}
                     />
