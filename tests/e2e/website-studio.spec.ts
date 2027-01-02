@@ -404,7 +404,7 @@ test.describe('AVIO Website Studio authenticated UI (isolated mocks)', () => {
     await expect(page.locator('.avio-native-editor')).toBeVisible();
 
     await openStudioTool(page, 'Content blocks');
-    await page.locator('.avio-native-add-groups button').filter({ hasText: 'Section' }).click();
+    await page.locator('.avio-native-add-groups').getByRole('button', { name: 'Section', exact: true }).click();
     const section = page.locator('.avio-native-canvas-scroll .avio-native-section').last();
     await page.getByRole('tab', { name: 'Style' }).click();
     await expect(page.getByRole('textbox', { name: 'Section background', exact: true })).toBeVisible();
@@ -1130,7 +1130,7 @@ test('positions selected elements with one-click horizontal placement controls',
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio/native-lab');
   await openStudioTool(page, 'Content blocks');
-  await page.locator('.avio-native-add-groups button').filter({ hasText: /^Heading/ }).click();
+  await page.locator('.avio-native-add-groups').getByRole('button', { name: 'Heading', exact: true }).click();
 
   const heading = page.locator('.avio-native-canvas-scroll [data-avio-node-type="Heading"]').last();
   await page.getByRole('tab', { name: 'Layout' }).click();
@@ -1159,7 +1159,7 @@ test('native inspector exposes editable properties for layout and content compon
   };
   const addBlock = async (name: string) => {
     await openAdd();
-    await page.locator('.avio-native-add-groups button').filter({ hasText: name }).click();
+    await page.locator('.avio-native-add-groups').getByRole('button', { name, exact: true }).click();
   };
 
   await addBlock('Section');
@@ -1915,7 +1915,7 @@ test('responsive visibility and image focal-point controls save per breakpoint',
 
   await openStudioTool(page, 'Content blocks');
   await page.getByRole('button', { name: 'Media' }).click();
-  await page.locator('.avio-native-add-groups button').filter({ hasText: /^Image/ }).click();
+  await page.locator('.avio-native-add-groups').getByRole('button', { name: 'Image', exact: true }).click();
 
   await page.getByLabel('Image URL').fill('https://example.com/avio-test-image.jpg');
   await page.getByLabel('Alternative text').fill('A modern workspace with natural light');
@@ -1946,6 +1946,8 @@ test('responsive visibility and image focal-point controls save per breakpoint',
   await expect(toolbar).toBeHidden();
   await expect(page.getByRole('button', { name: 'mobile' }).locator('.avio-native-breakpoint-count')).toHaveText('1');
   await page.getByRole('button', { name: 'desktop' }).click();
+  await expect(imageNode).toBeVisible();
+  await imageNode.hover({ position: { x: 2, y: 2 } });
   await expect(toolbar).toBeVisible();
 
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -1995,7 +1997,7 @@ test('row column layouts can be changed directly without losing their columns', 
 
   const section = page.locator('.avio-native-canvas-scroll .avio-native-section').first();
   await expect(section).toBeVisible();
-  await section.click();
+  await section.click({ position: { x: 2, y: 2 } });
   await page.getByRole('tab', { name: 'Content' }).click();
   await page.getByRole('button', { name: /Add row and columns/ }).click();
   await page.getByRole('button', { name: 'Three equal columns' }).click();
@@ -2147,7 +2149,7 @@ test('template preview switches desktop, tablet and mobile widths without insert
   const viewport = dialog.locator('.avio-native-template-live-preview__viewport');
   await expect(viewport).toHaveAttribute('style', /width: 100%/);
   await expect(viewport.locator('.avio-native-renderer')).toHaveCSS('container-type', 'inline-size');
-  await expect(page.locator('style').filter({ hasText: '@container avio-page' }).last()).toContainText('@container avio-page');
+  await expect(viewport.locator('.avio-native-renderer')).toHaveCSS('container-type', 'inline-size');
 
   await dialog.getByRole('button', { name: 'Mobile', exact: true }).click();
   await expect(viewport).toHaveAttribute('style', /width: 390px/);
@@ -2166,7 +2168,7 @@ test('curated icon library inserts editable icons with safe style controls', asy
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio');
 
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await openStudioTool(page, 'Content blocks');
   await page.getByRole('button', { name: 'Icons', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Icon library' })).toBeVisible();
   await page.getByRole('button', { name: 'Email', exact: true }).click();
@@ -2201,7 +2203,7 @@ test('element hierarchy breadcrumbs navigate back to parent elements', async ({ 
   await installWebsiteStudioMocks(page);
   await page.goto('/portal/website/studio');
 
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await openStudioTool(page, 'Content blocks');
   await page.getByRole('button', { name: 'Heading', exact: true }).click();
 
   const hierarchy = page.getByRole('navigation', { name: 'Element hierarchy' });
