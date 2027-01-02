@@ -149,7 +149,7 @@ function baseStyle(node: AvioNode): CSSProperties {
   return { ...(node.styles?.base ?? {}), ...(node.meta?.hidden ? { display: 'none' } : {}) } as CSSProperties;
 }
 
-function responsiveCss(document: AvioPageDocument, nodeIndexes: Map<string, number>): string {
+function responsiveCss(document: AvioPageDocument, nodeIndexes: Map<string, number>, containerOnly = false): string {
   const rules: string[] = [];
   for (const breakpoint of ['tablet', 'mobile'] as const) {
     const declarations: string[] = [];
@@ -173,7 +173,7 @@ function responsiveCss(document: AvioPageDocument, nodeIndexes: Map<string, numb
     }
     if (declarations.length) {
       const ruleBody = declarations.join('');
-      rules.push(`@media ${RESPONSIVE_MEDIA[breakpoint]}{${ruleBody}}`);
+      if (!containerOnly) rules.push(`@media ${RESPONSIVE_MEDIA[breakpoint]}{${ruleBody}}`);
       rules.push(`@container avio-page ${RESPONSIVE_MEDIA[breakpoint]}{${ruleBody}}`);
     }
   }
@@ -1386,7 +1386,13 @@ export function AvioPageRenderer({
     }
     positionToolbarForNode(nodeId);
   };
-  const responsiveStyles = React.useMemo(() => responsiveCss(document, nodeIndexes), [document, nodeIndexes]);
+  const responsiveStyles = React.useMemo(() => responsiveCss(document, nodeIndexes, interactive), [document, nodeIndexes, interactive]);
+  const responsiveLayoutCss = React.useMemo(() => {
+    const mediaFallback = interactive ? '' : `@media(max-width:767px){.avio-native-grid:not([data-avio-mobile-grid="true"]),.avio-native-grid-layout:not([data-avio-mobile-grid="true"]){grid-template-columns:minmax(0,1fr)!important;}}
+@media(max-width:767px){.avio-native-row:not([data-avio-mobile-direction="custom"]){flex-direction:column!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column:not([data-avio-mobile-width="custom"]){flex:1 1 auto!important;width:100%!important;max-width:100%!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}.avio-native-row[data-avio-mobile-direction="custom"]>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}}`;
+    return `${mediaFallback}
+@container avio-page (max-width:767px){.avio-native-grid:not([data-avio-mobile-grid="true"]),.avio-native-grid-layout:not([data-avio-mobile-grid="true"]){grid-template-columns:minmax(0,1fr)!important;}.avio-native-row:not([data-avio-mobile-direction="custom"]){flex-direction:column!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column:not([data-avio-mobile-width="custom"]){flex:1 1 auto!important;width:100%!important;max-width:100%!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}.avio-native-row[data-avio-mobile-direction="custom"]>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}}`;
+  }, [interactive]);
   const root = document.nodes[document.rootNodeId];
 
   const resolveCanvasDropIntent = (event: React.DragEvent<HTMLDivElement>) => {
@@ -1468,7 +1474,7 @@ export function AvioPageRenderer({
 
   return (
     <div className={['avio-native-renderer', wireframe ? 'avio-native-renderer--wireframe' : '', className].filter(Boolean).join(' ')} data-avio-renderer data-avio-wireframe={wireframe ? 'true' : undefined} style={{ ...themeVariables, containerType: 'inline-size', containerName: 'avio-page' } as React.CSSProperties}>
-      <style>{`.avio-native-canvas--interactive [data-avio-node-id]{cursor:default;transition:outline-color 120ms ease;}.avio-native-canvas--interactive [data-avio-node-id]:hover:not(:has([data-avio-node-id]:hover)){outline:1px dashed rgba(34,119,255,.65);outline-offset:2px;}.avio-native-canvas--interactive [data-avio-inline-prop]{cursor:text;user-select:text;}avio-native-canvas--interactive [data-avio-drop-position=\"before\"]{box-shadow:inset 0 3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"after\"]{box-shadow:inset 0 -3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"inside\"]{outline:2px solid #2878ff!important;outline-offset:-2px;}.avio-native-canvas--interactive [data-avio-selected=\"true\"]{outline:2px solid #2878ff;outline-offset:2px;}.avio-native-inline-editor{box-sizing:border-box;width:100%;max-width:100%;min-height:2.5em;border:1px solid #2878ff!important;border-radius:4px;background:#fff;color:#172438;padding:8px;font:inherit;resize:vertical;outline:none;}.avio-native-page-root a:not(.avio-native-button){color:var(--avio-color-link,inherit);}.avio-native-page-root .avio-native-navigation a,.avio-native-page-root .avio-native-footer a{color:inherit;text-decoration:none;}@media (max-width:767px){.avio-native-grid:not([data-avio-mobile-grid=\"true\"]),.avio-native-grid-layout:not([data-avio-mobile-grid=\"true\"]){grid-template-columns:minmax(0,1fr)!important;}}\n@media(max-width:767px){.avio-native-row:not([data-avio-mobile-direction="custom"]){flex-direction:column!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column:not([data-avio-mobile-width="custom"]){flex:1 1 auto!important;width:100%!important;max-width:100%!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}.avio-native-row[data-avio-mobile-direction="custom"]>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}}\n@container avio-page (max-width:767px){.avio-native-grid:not([data-avio-mobile-grid="true"]),.avio-native-grid-layout:not([data-avio-mobile-grid="true"]){grid-template-columns:minmax(0,1fr)!important;}.avio-native-row:not([data-avio-mobile-direction="custom"]){flex-direction:column!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column:not([data-avio-mobile-width="custom"]){flex:1 1 auto!important;width:100%!important;max-width:100%!important;}.avio-native-row:not([data-avio-mobile-direction="custom"])>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}.avio-native-row[data-avio-mobile-direction="custom"]>.avio-native-column[data-avio-mobile-width="custom"]{flex-basis:auto!important;}}\n${responsiveStyles}`}</style>
+      <style>{`.avio-native-canvas--interactive [data-avio-node-id]{cursor:default;transition:outline-color 120ms ease;}.avio-native-canvas--interactive [data-avio-node-id]:hover:not(:has([data-avio-node-id]:hover)){outline:1px dashed rgba(34,119,255,.65);outline-offset:2px;}.avio-native-canvas--interactive [data-avio-inline-prop]{cursor:text;user-select:text;}avio-native-canvas--interactive [data-avio-drop-position=\"before\"]{box-shadow:inset 0 3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"after\"]{box-shadow:inset 0 -3px #2878ff;}.avio-native-canvas--interactive [data-avio-drop-position=\"inside\"]{outline:2px solid #2878ff!important;outline-offset:-2px;}.avio-native-canvas--interactive [data-avio-selected=\"true\"]{outline:2px solid #2878ff;outline-offset:2px;}.avio-native-inline-editor{box-sizing:border-box;width:100%;max-width:100%;min-height:2.5em;border:1px solid #2878ff!important;border-radius:4px;background:#fff;color:#172438;padding:8px;font:inherit;resize:vertical;outline:none;}.avio-native-page-root a:not(.avio-native-button){color:var(--avio-color-link,inherit);}.avio-native-page-root .avio-native-navigation a,.avio-native-page-root .avio-native-footer a{color:inherit;text-decoration:none;}${responsiveLayoutCss}\\n${responsiveStyles}`}</style>
       <div
         ref={canvasRef}
         className={['avio-native-canvas', interactive ? 'avio-native-canvas--interactive' : '', pointerDragActive ? 'is-pointer-dragging' : ''].filter(Boolean).join(' ')}
