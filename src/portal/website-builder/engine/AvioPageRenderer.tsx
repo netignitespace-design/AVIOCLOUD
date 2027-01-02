@@ -1178,6 +1178,8 @@ export function AvioPageRenderer({
   }, [document.nodes]);
   const draggingNodeRef = React.useRef<string | null>(null);
   const pointerNodeDragRef = React.useRef<{ nodeId: string; pointerId: number; startX: number; startY: number; active: boolean } | null>(null);
+  const touchNodeDragRef = React.useRef<{ nodeId: string; startX: number; startY: number; active: boolean } | null>(null);
+  const touchDropTargetRef = React.useRef<{ nodeId: string; position: 'inside' | 'before' | 'after'; axis?: 'horizontal' | 'vertical' } | null>(null);
   const canvasRef = React.useRef<HTMLDivElement>(null);
   const [dropTarget, setDropTarget] = React.useState<{ nodeId: string; position: 'inside' | 'before' | 'after'; axis?: 'horizontal' | 'vertical' } | null>(null);
   const [pointerDragActive, setPointerDragActive] = React.useState(false);
@@ -1228,7 +1230,7 @@ export function AvioPageRenderer({
   };
 
   const handleNodePointerDown = (event: React.PointerEvent<HTMLButtonElement>, nodeId: string, locked: boolean) => {
-    if (event.pointerType === 'mouse' || locked || event.button !== 0) return;
+    if (event.pointerType !== 'pen' || locked || event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
     pointerNodeDragRef.current = { nodeId, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, active: false };
@@ -1255,6 +1257,48 @@ export function AvioPageRenderer({
     setPointerDragActive(false);
     setDropTarget(null);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  const handleNodeTouchStart = (event: React.TouchEvent<HTMLButtonElement>, nodeId: string, locked: boolean) => {
+    if (locked || event.changedTouches.length === 0) return;
+    const touch = event.changedTouches[0];
+    event.preventDefault();
+    event.stopPropagation();
+    touchNodeDragRef.current = { nodeId, startX: touch.clientX, startY: touch.clientY, active: false };
+    touchDropTargetRef.current = null;
+    setDropTarget(null);
+  };
+
+  const handleNodeTouchMove = (event: React.TouchEvent<HTMLButtonElement>) => {
+    const drag = touchNodeDragRef.current;
+    const touch = event.touches[0] ?? event.changedTouches[0];
+    if (!drag || !touch) return;
+    if (!drag.active && Math.hypot(touch.clientX - drag.startX, touch.clientY - drag.startY) < 6) return;
+    drag.active = true;
+    event.preventDefault();
+    event.stopPropagation();
+    setPointerDragActive(true);
+    const target = getPointerDropTarget(drag.nodeId, touch.clientX, touch.clientY);
+    touchDropTargetRef.current = target;
+    setDropTarget(target);
+  };
+
+  const finishNodeTouchDrag = (event: React.TouchEvent<HTMLButtonElement>, commitMove: boolean) => {
+    const drag = touchNodeDragRef.current;
+    if (!drag) return;
+    const touch = event.changedTouches[0] ?? event.touches[0];
+    if (commitMove && drag.active) {
+      const target = touch
+        ? getPointerDropTarget(drag.nodeId, touch.clientX, touch.clientY) ?? touchDropTargetRef.current
+        : touchDropTargetRef.current;
+      if (target) onMoveNode?.(drag.nodeId, target.nodeId, target.position);
+    }
+    touchNodeDragRef.current = null;
+    touchDropTargetRef.current = null;
+    setPointerDragActive(false);
+    setDropTarget(null);
     event.preventDefault();
     event.stopPropagation();
   };
@@ -1526,6 +1570,10 @@ export function AvioPageRenderer({
                 onPointerMove={handleNodePointerMove}
                 onPointerUp={(event) => finishNodePointerDrag(event, true)}
                 onPointerCancel={(event) => finishNodePointerDrag(event, false)}
+                onTouchStart={(event) => handleNodeTouchStart(event, targetNode.id, locked)}
+                onTouchMove={handleNodeTouchMove}
+                onTouchEnd={(event) => finishNodeTouchDrag(event, true)}
+                onTouchCancel={(event) => finishNodeTouchDrag(event, false)}
               ><GripVertical size={14} /></button>}
               {inlineProperty && typeof inlineValue === 'string' && <button
                 type="button"
