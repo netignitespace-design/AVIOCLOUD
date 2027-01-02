@@ -5254,10 +5254,4 @@ html.light .avio-native-section-template-grid > button {
   text-overflow: ellipsis;
 }
 
-/* Desktop builder panels are docked, not modal. Keep the canvas interactive beside them. */
-@media (min-width: 960px) {
-  .avio-native-workspace .avio-native-drawer-backdrop {
-    pointer-events: auto !important;
-    opacity: 1 !important;
-  }
-}
+/* Desktop tool panels are non-modal; the mobile backdrop remains scoped to the small-screen layout. */
