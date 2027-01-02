@@ -2909,6 +2909,12 @@ export function AvioNativeEditor({
                 )}
                 {startMode === 'page' && (
                   <>
+                    <section className="avio-native-page-start" aria-label="Start here">
+                      <div className="avio-native-site-starters__heading">
+                        <strong>Start here</strong>
+                        <span>Give this page a name, then choose a ready-made layout or build it yourself.</span>
+                      </div>
+                    </section>
                     {onCreatePage && (
                       <section className="avio-native-page-start" aria-label="Create a page">
                         <div className="avio-native-site-starters__heading">
