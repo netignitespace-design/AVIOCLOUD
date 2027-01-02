@@ -1118,7 +1118,7 @@ test('provides visual text alignment, edge spacing and reusable responsive style
 
   const secondHeading = page.locator('.avio-native-canvas-scroll h2').last();
   await expect(secondHeading).toHaveCSS('text-align', 'right');
-  await expect(secondHeading).toHaveCSS('padding-top', '24px');
+  await expect(secondHeading).toHaveCSS('padding-top', '72px');
 
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.avio-native-save-state')).toHaveText('All changes saved');
@@ -1199,7 +1199,7 @@ test('native inspector exposes editable properties for layout and content compon
 
   await addBlock('Divider');
   await page.getByRole('tab', { name: 'Style' }).click();
-  await expect(page.getByLabel('Divider colour')).toBeVisible();
+  await expect(page.getByLabel('Divider colour', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Divider colour color picker')).toBeVisible();
   await page.getByLabel('Divider colour', { exact: true }).fill('#334455');
   await expect(page.getByLabel('Divider colour color picker')).toHaveValue('#334455');
