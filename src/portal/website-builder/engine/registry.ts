@@ -451,7 +451,7 @@ export const avioComponentRegistry: AvioComponentRegistry = {
     category: 'site',
     description: 'A site footer with brand information and useful links.',
     defaultProps: { brand: 'Your brand', description: '', links: [], copyright: '', background: '#101827', textColor: '#ffffff', layout: 'columns' },
-    slots: { content: { label: 'Content', accepts: ['Section', 'Container', 'Row', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Button', 'Image', 'Spacer', 'Divider', 'Progress', 'VideoEmbed', 'MapEmbed'] } },
+    slots: { content: { label: 'Content', accepts: ['Section', 'Container', 'Row', 'Stack', 'Grid', 'Flex', 'Heading', 'RichText', 'Icon', 'Button', 'CallToAction', 'Testimonial', 'Gallery', 'Accordion', 'PricingTable', 'ContactForm', 'Image', 'Spacer', 'Divider', 'Progress', 'VideoEmbed', 'MapEmbed'] } },
     inlineEditableProps: ['brand', 'description', 'copyright'],
     validateProps: (props) => {
       const issues = propsValidator(['brand'], {
