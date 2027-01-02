@@ -3164,7 +3164,8 @@ html.light .avio-native-canvas-scroll {
 .avio-native-left-panel .avio-native-rail{display:none!important;}
 .avio-native-left-panel .avio-native-panel-content{position:relative;inset:auto;transform:none!important;pointer-events:auto!important;width:100%;padding:18px 16px 24px;border-radius:14px;}
 /* A tool drawer is modal to the canvas: dim the work area and allow an outside click to dismiss it. The backdrop is only mounted while a drawer is open. */
-.avio-native-drawer-backdrop{display:block!important;position:absolute;inset:0;z-index:60;background:rgba(6,9,14,.34);backdrop-filter:blur(1px);cursor:default;}
+.avio-native-drawer-backdrop{display:none!important;pointer-events:none;}
+@media(max-width:959px){.avio-native-drawer-backdrop{display:block!important;position:absolute;inset:0;z-index:60;background:rgba(6,9,14,.34);backdrop-filter:blur(1px);cursor:default;pointer-events:auto;}}
 .avio-native-inspector{position:absolute;z-index:65;top:14px;right:14px;width:min(360px,calc(100vw - 28px));max-height:calc(100% - 28px);overflow:auto;border:1px solid var(--avio-studio-border-strong);border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.42);opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-6px) scale(.985);transition:opacity 150ms ease,transform 150ms ease,visibility 150ms ease;}
 .avio-native-inspector.is-open{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0) scale(1);}
 .avio-native-main{flex:1 1 auto;width:100%;}
